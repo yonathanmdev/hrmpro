@@ -178,26 +178,32 @@ class ReportModel {
     return $formattedData;
   }
 
-  // ─── 📊 የBSC የአፈጻጸም ማጠቃለያ ኩዌሪ (የተስተካከለ) ───────────────────
-private function getPerformanceSummary(string $branchId, array $filters): array {
-    // 📊 3ቱን ደረጃዎች ብቻ ታሳቢ ያደረገው እና GROUP BY ላይ አስተማማኝ የሆነው ኪውሪ
+// ─── 📊 የBSC የአፈጻጸም ማጠቃለያ ኩዌሪ (ሙሉ በሙሉ የተስተካከለ) ───────────────────
+public function getPerformanceSummary(string $branchId, array $filters): array {
+    // 📊 5ቱንም ደረጃዎች በSELECT እና በGROUP BY ላይ እኩል ያደረገ አስተማማኝ ኪውሪ
     $sql = "SELECT 
                 CASE 
-                    -- 1. ከፍተኛ (High)
-                    WHEN TRIM(LOWER(e.level_of_effeciency)) LIKE '%እጅግ ከፍተኛ%' 
-                      OR TRIM(LOWER(e.level_of_effeciency)) LIKE '%outstanding%'
-                      OR TRIM(LOWER(e.level_of_effeciency)) LIKE '%ከፍተኛ%' 
-                      OR TRIM(LOWER(e.level_of_effeciency)) LIKE '%very good%' THEN 'high'
+                    -- 1. በጣም ከፍተኛ (Very High)
+                    WHEN TRIM(LOWER(e.level_of_effeciency)) LIKE '%በጣም ከፍተኛ%' 
+                         OR TRIM(LOWER(e.level_of_effeciency)) LIKE '%outstanding%' 
+                         OR TRIM(LOWER(e.level_of_effeciency)) LIKE '%እጅግ ከፍተኛ%' THEN 'very_high'
                     
-                    -- 2. መካከለኛ (Medium)
+                    -- 2. ከፍተኛ (High)
+                    WHEN TRIM(LOWER(e.level_of_effeciency)) LIKE '%ከፍተኛ%' 
+                         OR TRIM(LOWER(e.level_of_effeciency)) LIKE '%very good%' THEN 'high'
+                    
+                    -- 3. መካከለኛ (Medium)
                     WHEN TRIM(LOWER(e.level_of_effeciency)) LIKE '%መካከለኛ%' 
-                      OR TRIM(LOWER(e.level_of_effeciency)) LIKE '%good%' THEN 'medium'
+                         OR TRIM(LOWER(e.level_of_effeciency)) LIKE '%good%' THEN 'medium'
                     
-                    -- 3. ዝቅተኛ (Low)
+                    -- 4. አጥጋቢ (Safe)
+                    WHEN TRIM(LOWER(e.level_of_effeciency)) LIKE '%አጥጋቢ%' 
+                         OR TRIM(LOWER(e.level_of_effeciency)) LIKE '%satisfactory%' THEN 'safe'
+                    
+                    -- 5. ዝቅተኛ (Low)
                     WHEN TRIM(LOWER(e.level_of_effeciency)) LIKE '%ዝቅተኛ%' 
-                      OR TRIM(LOWER(e.level_of_effeciency)) LIKE '%satisfactory%'
-                      OR TRIM(LOWER(e.level_of_effeciency)) LIKE '%poor%'
-                      OR TRIM(LOWER(e.level_of_effeciency)) LIKE '%እጅግ ዝቅተኛ%' THEN 'low'
+                         OR TRIM(LOWER(e.level_of_effeciency)) LIKE '%poor%' 
+                         OR TRIM(LOWER(e.level_of_effeciency)) LIKE '%እጅግ ዝቅተኛ%' THEN 'low'
                     
                     ELSE 'low'
                 END AS perf_status,
@@ -212,22 +218,26 @@ private function getPerformanceSummary(string $branchId, array $filters): array 
     if (!empty($filters['from'])) { $sql .= " AND e.date_of_employed >= ?"; $params[] = $filters['from']; }
     if (!empty($filters['to'])) { $sql .= " AND e.date_of_employed <= ?"; $params[] = $filters['to']; }
     
-    // 🔥 እዚህ ጋር ሙሉውን የ CASE መዋቅር በ GROUP BY ውስጥ መደገም አለበት (ለደህንነት)
+    // 🔥 የ Group By ስህተት እንዳይመጣ ከላይ ያለው የ CASE መዋቅር 100% እዚህ ጋር መደገም አለበት
     $sql .= " GROUP BY 
                 CASE 
-                    WHEN TRIM(LOWER(e.level_of_effeciency)) LIKE '%እጅግ ከፍተኛ%' OR TRIM(LOWER(e.level_of_effeciency)) LIKE '%outstanding%' OR TRIM(LOWER(e.level_of_effeciency)) LIKE '%ከፍተኛ%' OR TRIM(LOWER(e.level_of_effeciency)) LIKE '%very good%' THEN 'high'
+                    WHEN TRIM(LOWER(e.level_of_effeciency)) LIKE '%በጣም ከፍተኛ%' OR TRIM(LOWER(e.level_of_effeciency)) LIKE '%outstanding%' OR TRIM(LOWER(e.level_of_effeciency)) LIKE '%እጅግ ከፍተኛ%' THEN 'very_high'
+                    WHEN TRIM(LOWER(e.level_of_effeciency)) LIKE '%ከፍተኛ%' OR TRIM(LOWER(e.level_of_effeciency)) LIKE '%very good%' THEN 'high'
                     WHEN TRIM(LOWER(e.level_of_effeciency)) LIKE '%መካከለኛ%' OR TRIM(LOWER(e.level_of_effeciency)) LIKE '%good%' THEN 'medium'
-                    WHEN TRIM(LOWER(e.level_of_effeciency)) LIKE '%ዝቅተኛ%' OR TRIM(LOWER(e.level_of_effeciency)) LIKE '%satisfactory%' OR TRIM(LOWER(e.level_of_effeciency)) LIKE '%poor%' OR TRIM(LOWER(e.level_of_effeciency)) LIKE '%እጅግ ዝቅተኛ%' THEN 'low'
+                    WHEN TRIM(LOWER(e.level_of_effeciency)) LIKE '%አጥጋቢ%' OR TRIM(LOWER(e.level_of_effeciency)) LIKE '%satisfactory%' THEN 'safe'
+                    WHEN TRIM(LOWER(e.level_of_effeciency)) LIKE '%ዝቅተኛ%' OR TRIM(LOWER(e.level_of_effeciency)) LIKE '%poor%' OR TRIM(LOWER(e.level_of_effeciency)) LIKE '%እጅግ ዝቅተኛ%' THEN 'low'
                     ELSE 'low'
                 END";
 
     $results = $this->query($sql, $params);
     
-    // 🔄 ከቪው (`report_performance.php`) ጋር 100% የሚገጥመው አዲሱ አደረጃጀት
+    // 🔄 ሁሉንም 5 ደረጃዎች ያካተተው አዲሱ የዳታ አደረጃጀት
     $formattedData = [
-        'high'   => ['permanent_male' => 0, 'permanent_female' => 0, 'temporary_male' => 0, 'temporary_female' => 0],
-        'medium' => ['permanent_male' => 0, 'permanent_female' => 0, 'temporary_male' => 0, 'temporary_female' => 0],
-        'low'    => ['permanent_male' => 0, 'permanent_female' => 0, 'temporary_male' => 0, 'temporary_female' => 0]
+        'very_high' => ['permanent_male' => 0, 'permanent_female' => 0, 'temporary_male' => 0, 'temporary_female' => 0],
+        'high'      => ['permanent_male' => 0, 'permanent_female' => 0, 'temporary_male' => 0, 'temporary_female' => 0],
+        'medium'    => ['permanent_male' => 0, 'permanent_female' => 0, 'temporary_male' => 0, 'temporary_female' => 0],
+        'safe'      => ['permanent_male' => 0, 'permanent_female' => 0, 'temporary_male' => 0, 'temporary_female' => 0],
+        'low'       => ['permanent_male' => 0, 'permanent_female' => 0, 'temporary_male' => 0, 'temporary_female' => 0]
     ];
 
     foreach ($results as $row) {
