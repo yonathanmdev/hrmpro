@@ -14,11 +14,13 @@ $grand_p_m = 0; $grand_p_f = 0; $grand_p_t = 0;
 $grand_t_m = 0; $grand_t_f = 0; $grand_t_t = 0;
 $grand_all_m = 0; $grand_all_f = 0; $grand_total = 0;
 
-// ለBSC አፈጻጸም ማጠቃለያ የሚሆኑ የረድፍ መለያዎች
+// 🔥 ለBSC አፈጻጸም ማጠቃለያ 5ቱንም ደረጃዎች እንዲይዝ የተደረገው ማሻሻያ
 $performanceRows = [
-    'high'   => 'ከፍተኛ አፈጻጸም ያሳዩ (High)',
-    'medium' => 'መካከለኛ አፈጻጸም ያሳዩ (Medium/Average)',
-    'low'    => 'ዝቅተኛ አፈጻጸም ያሳዩ (Low)'
+    'very_high' => 'በጣም ከፍተኛ አፈጻጸም ያሳዩ (Very High)',
+    'high'      => 'ከፍተኛ አፈጻጸም ያሳዩ (High)',
+    'medium'    => 'መካከለኛ አፈጻጸም ያሳዩ (Medium/Average)',
+    'safe'      => 'አጥጋቢ አፈጻጸም ያሳዩ (Safe)',
+    'low'       => 'ዝቅተኛ አፈጻጸም ያሳዩ (Low)'
 ];
 
 // የባለሙያ መረጃ
@@ -75,7 +77,7 @@ $today      = date('Y-m-d');
       <?php 
       $index = 1;
       foreach ($performanceRows as $key => $label):
-          // ከዳታቤዝ የመጣውን መረጃ መለየት (ባዶ ከሆነ 0 ይሆናል) - ቁልፎቹ: high, medium, low
+          // ከዳታቤዝ የመጣውን መረጃ መለየት (ባዶ ከሆነ 0 ይሆናል) - ቁልፎቹ: very_high, high, medium, safe, low
           $p_male   = isset($reportData[$key]['permanent_male'])   ? (int)$reportData[$key]['permanent_male']   : 0;
           $p_female = isset($reportData[$key]['permanent_female']) ? (int)$reportData[$key]['permanent_female'] : 0;
           $t_male   = isset($reportData[$key]['temporary_male'])   ? (int)$reportData[$key]['temporary_male']   : 0;
@@ -90,10 +92,10 @@ $today      = date('Y-m-d');
           $row_grand_total  = $row_perm_total + $row_temp_total;
 
           // የቁልቁል ጠቅላላ ድምር ማከማቸት
-          $grand_p_m   += $p_male;   
+          $grand_p_m   += $p_male; 
           $grand_p_f   += $p_female; 
           $grand_p_t   += $row_perm_total;
-          $grand_t_m   += $t_male;   
+          $grand_t_m   += $t_male; 
           $grand_t_f   += $t_female; 
           $grand_t_t   += $row_temp_total;
           $grand_all_m += $row_grand_male; 

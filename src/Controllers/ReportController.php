@@ -76,6 +76,11 @@ class ReportController extends BaseController {
         // አሁን $reportType ሁልጊዜም 'discipline' መሆኑ የተረጋገጠ ነው
         $data  = $model->getReport($reportType, $branchId, $filters);
         
+        // 🔥 የቢኤስሲ (Performance) ሪፖርት ከሆነ በቀጥታ ቅድም የሰራነውን ባለ 5 ደረጃ ዘዴ እንዲጠራ እናደርጋለን
+        if ($reportType === 'performance' && method_exists($model, 'getPerformanceSummary')) {
+            $data = $model->getPerformanceSummary($branchId, $filters);
+        }
+        
         $genderSummary = $model->getGenderCounts($branchId, $filters);
         $departments = method_exists($model, 'getDepartments') ? $model->getDepartments($branchId) : [];
 
