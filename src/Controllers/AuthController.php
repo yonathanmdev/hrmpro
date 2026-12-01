@@ -3,10 +3,17 @@ namespace App\Controllers;
 
 use App\Models\User;
 use App\Models\Branch;
-
+use App\Models\PasswordResetModel;
+use App\Helpers\SmsHelper;
 // 1. BaseControllerን እንዲወርስ (Extends) እናደርጋለን
 class AuthController extends BaseController {
+private const MAX_OTP_ATTEMPTS = 5;
 
+private function json(array $data): void {
+    header('Content-Type: application/json');
+    echo json_encode($data);
+    exit();
+}
     public function showLoginForm() {
         // BaseController ውስጥ ያለውን render በመጠቀም ቪው መጥራት
         $this->render('auth/login', [
@@ -194,6 +201,56 @@ public function handleReset() {
     header("Location: " . rtrim($_ENV['BASE_URL'], '/') . "/login");
     exit();
 }
+// GET /reset-by-sms
+public function showResetBySms() {
+    $this->renderPrintable('auth/reset-by-sms', [
+        'title' => 'የይለፍ ቃል መቀየሪያ ኮድ',
+    ]);
+}
+
+// POST /verify-reset-otp  (JSON)
+public function verifyResetOtp() {
+    $in    = json_decode(file_get_contents('php://input'), true) ?? [];
+    $phone = SmsHelper::normalize($in['phone'] ?? '');
+    $otp   = trim($in['otp'] ?? '');
+    $ip    = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
+
+    $fail  = 'ኮዱ ትክክል አይደለም ወይም ጊዜው አልፏል።';
+    $model = new PasswordResetModel($this->db);
+
+    // የ IP ገደብ: በ15 ደቂቃ ከ10 ያልተሳኩ ሙከራዎች በላይ አይፈቀድም
+    if ($model->countRecentFailures($ip, 15) >= 10) {
+        $this->json(['status' => 'error', 'message' => 'ብዙ ሙከራ ተደርጓል። ከ15 ደቂቃ በኋላ ይሞክሩ።']);
+    }
+
+    if (!$phone || !preg_match('/^\d{6}$/', $otp) || empty($_ENV['APP_KEY'])) {
+        $model->recordFailure($ip);
+        $this->json(['status' => 'error', 'message' => $fail]);
+    }
+
+    $row = $model->findActiveOtpByPhone(substr($phone, -9));
+
+    if (!$row || (int) $row['attempts'] >= self::MAX_OTP_ATTEMPTS) {
+        $model->recordFailure($ip);
+        $this->json(['status' => 'error', 'message' => $fail]);
+    }
+
+    $given = hash_hmac('sha256', $otp, $_ENV['APP_KEY']);
+    if (!hash_equals((string) $row['otp_hash'], $given)) {
+        $model->incrementAttempts($row['id']);
+        $model->recordFailure($ip);
+        $this->json(['status' => 'error', 'message' => $fail]);
+    }
+
+    $raw = bin2hex(random_bytes(32));
+    $model->rotateToken($row['id'], hash('sha256', $raw));
+
+    $this->json([
+        'status'   => 'success',
+        'redirect' => rtrim($_ENV['BASE_URL'], '/') . "/reset-password?token={$raw}&id={$row['id']}",
+    ]);
+}
+
     /**
      * መውጫ (Logout)
      */

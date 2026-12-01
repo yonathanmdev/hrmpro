@@ -791,7 +791,85 @@ if ($hireStart) {
                 color-adjust: exact !important;
             }
         }
+/* ═══════════════════════════════════════
+   DOCUMENT HEADER (table style)
+═══════════════════════════════════════ */
+.print-header {
+    padding: 20px 32px 0;
+}
 
+.doc-header {
+    width: 100%;
+    border-collapse: collapse;
+    border: 1.5px solid #000;
+    table-layout: fixed;
+    background: #fff;
+}
+
+.doc-header td {
+    border: 1.5px solid #000;
+    padding: 4px 8px;
+    vertical-align: top;
+}
+
+.dh-label {
+    font-family: 'Times New Roman', serif;
+    font-size: 7.5pt;
+    font-weight: 700;
+    color: #000;
+    text-align: left;
+}
+
+/* Column widths: logo | main | issue | page */
+.dh-logo        { width: 24%; text-align: center; vertical-align: middle !important; }
+.dh-institution { width: 46%; }
+.dh-docno       { width: 30%; text-align: center; }
+.dh-issue       { width: 14%; text-align: center; }
+.dh-page        { width: 16%; text-align: center; }
+
+.dh-logo img {
+    max-width: 100%;
+    max-height: 110px;
+    object-fit: contain;
+}
+
+.dh-institution { text-align: center; }
+.dh-name-am {
+    font-family: 'Noto Serif Ethiopic', serif;
+    font-size: 13pt;
+    font-weight: 700;
+    margin-top: 6px;
+    line-height: 1.3;
+}
+.dh-name-en {
+    font-family: 'Times New Roman', serif;
+    font-size: 12pt;
+    font-weight: 700;
+    margin: 8px 0 4px;
+}
+
+.dh-value {
+    font-family: 'Times New Roman', serif;
+    font-size: 11pt;
+    font-weight: 700;
+    margin-top: 8px;
+}
+.dh-docno .dh-value { font-size: 12pt; font-weight: 600; margin-top: 12px; }
+
+.dh-title { text-align: center; }
+.dh-title-text {
+    font-family: 'Noto Serif Ethiopic', serif;
+    font-size: 11pt;
+    font-weight: 700;
+    margin-top: 10px;
+}
+
+@media print {
+    .doc-header, .doc-header td {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+}
 
      /* ══ META ══ */
 .meta-row {
@@ -1073,29 +1151,53 @@ if ($hireStart) {
 
 <div class="preview-shell">
 <div class="page-wrap">
+<!-- ══ PRINT HEADER ══ -->
+<div class="print-header">
+    <table class="doc-header">
+        <tr>
+            <!-- Logo (spans both rows) -->
+            <td class="dh-logo" rowspan="2">
+                <img src="<?= rtrim($_ENV['BASE_URL'] ?? '', '/') ?>/serve-file?file=<?= htmlspecialchars($_SESSION['user']['logo_url']) ?>&type=image"
+                     alt="Logo">
+            </td>
 
-    <!-- ══ PRINT HEADER ══ -->
-    <div class="print-header">
-        <div class="letterhead">
-            <div class="letterhead-logo">
-                <img src="<?= rtrim($_ENV['BASE_URL'] ?? '', '/') ?>/images/region-logo.png"
-     
-     class="img-fluid">
-            </div>
-            <div class="letterhead-org">
-                <div class="org-name">በአማራ ብሔራዊ ክልላዊ መንግስት <?= $_SESSION['user']['branch_name'] ?></div>
-                <div class="org-name">AMHARA NATIONAL REGIONAL STATE <?= htmlspecialchars(mb_strtoupper($_SESSION['user']['alt_name'] ?? '', 'UTF-8')) ?></div>
-              
-               
-            </div>
-        <div class="letterhead-logo">
-                <img src="<?= rtrim($_ENV['BASE_URL'] ?? '', '/') ?>/serve-file?file=<?= htmlspecialchars($_SESSION['user']['logo_url']) ?>&type=image" 
-                   class="img-fluid">
-            </div>
-        </div>
-        <div class="letterhead-accent"></div>
-    </div><!-- /.print-header -->
+            <!-- Institution name -->
+            <td class="dh-institution" colspan="2">
+                <div class="dh-label">Institution Name</div>
+                <div class="dh-name-am"><?= htmlspecialchars($_SESSION['user']['branch_name'] ?? '') ?></div>
+                <div class="dh-name-en">
+                    <?= htmlspecialchars(mb_strtoupper($_SESSION['user']['alt_name'] ?? '', 'UTF-8')) ?>
+                </div>
+            </td>
 
+            <!-- Document No. -->
+            <td class="dh-docno" colspan="2">
+                <div class="dh-label">Document No.</div>
+                <div class="dh-value">OF/BH/001</div>
+            </td>
+        </tr>
+        <tr>
+            <!-- Title -->
+            <td class="dh-title" colspan="2">
+                <div class="dh-label">Title</div>
+                <div class="dh-title-text">የሥራ ልምድ ማስረጃ</div>
+            </td>
+
+            <!-- Issue No. -->
+            <td class="dh-issue">
+                <div class="dh-label">Issue No.</div>
+                <div class="dh-value">1</div>
+            </td>
+
+            <!-- Page No. -->
+            <td class="dh-page">
+                <div class="dh-label">Page No.</div>
+                <div class="dh-value">Page 1 of 1</div>
+            </td>
+        </tr>
+    </table>
+</div><!-- /.print-header -->
+  
 
     <!-- ═══════════════════════════════════════
          REPORT TITLE BAND

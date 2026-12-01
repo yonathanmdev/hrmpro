@@ -132,7 +132,11 @@ class UserController extends BaseController {
             header("Location: " . $_ENV['BASE_URL'] . "/register-user");
             exit();
         }
-
+if (!\App\Helpers\SmsHelper::normalize($phone)) {
+    $_SESSION['error'] = "እባክዎ ትክክለኛ ስልክ ቁጥር ያስገቡ! (09XXXXXXXX)";
+    header("Location: " . $_ENV['BASE_URL'] . "/register-user");
+    exit();
+}
         // 3. UUID and password hash
         $uuid           = Uuid::uuid4()->toString();
         $txtPassword = $password;
@@ -156,23 +160,32 @@ class UserController extends BaseController {
                 $registeredBy
             );
 
-            if ($result) {
-                \App\Helpers\AuditHelper::log('user_created', 'user', $uuid, null, [
-                    'organization_id' => $organization_id,
-                    'branch_id'       => $mainBranchId,
-                    'first_name'      => $firstName,
-                    'father_name'     => $fatherName,
-                    'grand_father_name' => $gFatherName,
-                    'phone'           => $phone,
-                    'email'           => $email,
-                    'role'            => $role,
-                    'registered_by'   => $registeredBy
-                ]);
+           if ($result) {
+    \App\Helpers\AuditHelper::log('user_created', 'user', $uuid, null, [
+        'organization_id'   => $organization_id,
+        'branch_id'         => $mainBranchId,
+        'first_name'        => $firstName,
+        'father_name'       => $fatherName,
+        'grand_father_name' => $gFatherName,
+        'phone'             => $phone,
+        'email'             => $email,
+        'role'              => $role,
+        'registered_by'     => $registeredBy
+    ]);
 
-                $_SESSION['success'] = "ተጠቃሚው በተሳካ ሁኔታ ተመዝግቧል!";
-                header("Location: " . $_ENV['BASE_URL'] . "/register-user");
-                exit();
-            } else {
+    $msg = "ተጠቃሚው በተሳካ ሁኔታ ተመዝግቧል!";
+
+    if (!empty($_POST['send_sms_code'])) {
+       $smsOk = $this->sendSmsResetCode($uuid, $phone, $email, $registeredBy, 'Welcome to HRM. Your code to set a password is');
+        $msg  .= $smsOk
+            ? " የይለፍ ቃል መቀየሪያ ኮድ በኤስኤምኤስ ተልኳል።"
+            : " ነገር ግን ኤስኤምኤስ መላክ አልተሳካም፤ ከተጠቃሚ ዝርዝር ውስጥ እንደገና ይላኩ።";
+    }
+
+    $_SESSION['success'] = $msg;
+    header("Location: " . $_ENV['BASE_URL'] . "/register-user");
+    exit();
+} else {
                 $_SESSION['error'] = "ምዝገባው አልተሳካም፤ እባክዎ እንደገና ይሞክሩ።";
                 header("Location: " . $_ENV['BASE_URL'] . "/register-user");
                 exit();
@@ -282,14 +295,14 @@ public function handleUpdateUser()
     exit();
 }
 // in UserController, alongside showRegisterForm()
-
 public function adminSendResetLink() {
     AuthHelper::checkRole(['system_admin', 'org_admin']);
 
     header('Content-Type: application/json');
 
-    $input  = json_decode(file_get_contents('php://input'), true);
-    $userId = $input['user_id'] ?? null;
+    $input       = json_decode(file_get_contents('php://input'), true) ?? [];
+    $userId      = $input['user_id'] ?? null;
+    $channel     = $input['channel'] ?? 'email';
     $requestedBy = $_SESSION['user']['id'] ?? null;
 
     if (empty($userId)) {
@@ -297,8 +310,13 @@ public function adminSendResetLink() {
         exit();
     }
 
+    if (!in_array($channel, ['email', 'sms'], true)) {
+        echo json_encode(['status' => 'error', 'message' => 'Invalid channel.']);
+        exit();
+    }
+
     $userModel = new User($this->db);
-    $user = $userModel->findById($userId); // implement if not already present: SELECT * FROM users WHERE id = ?
+    $user = $userModel->findById($userId);
 
     if (!$user) {
         echo json_encode(['status' => 'error', 'message' => 'User not found.']);
@@ -306,29 +324,58 @@ public function adminSendResetLink() {
     }
 
     $resetModel = new \App\Models\PasswordResetModel($this->db);
-    $resetModel->invalidateForUser($user['id']);
 
-    $rawToken  = bin2hex(random_bytes(32));
-    $tokenHash = hash('sha256', $rawToken);
-    $id        = Uuid::uuid4()->toString();
+    if ($channel === 'sms') {
+        // ---------- SMS: 6-digit code ----------
+        if (empty($user['phone']) || !\App\Helpers\SmsHelper::normalize($user['phone'])) {
+            echo json_encode(['status' => 'error', 'message' => 'ተጠቃሚው ትክክለኛ ስልክ ቁጥር የለውም።']);
+            exit();
+        }
 
-    $resetModel->create($id, $user['id'], $tokenHash, $requestedBy);
+        if (empty($_ENV['APP_KEY'])) {
+            error_log('APP_KEY is not set in .env');
+            echo json_encode(['status' => 'error', 'message' => 'Server configuration error.']);
+            exit();
+        }
 
-   $resetLink = rtrim($_ENV['APP_URL'], '/') . "/reset-password?token={$rawToken}&id={$id}";
-    $fullName  = trim($user['first_name'] . ' ' . $user['father_name']);
+        // SMS cost / flooding limit (must run before the helper creates a new row)
+        if ($resetModel->countRecentSms($user['id'], 60) >= 3) {
+            echo json_encode(['status' => 'error', 'message' => 'በሰዓት ከ3 ጊዜ በላይ ኮድ መላክ አይቻልም። ቆይተው ይሞክሩ።']);
+            exit();
+        }
 
-    $sent = \App\Helpers\MailHelper::sendResetLink($user['email'], $fullName, $resetLink);
+       $sent = $this->sendSmsResetCode($user['id'], $user['phone'], $user['email'], $requestedBy);
 
-    if ($sent) {
-        echo json_encode(['status' => 'success', 'message' => "ማስፈንጠሪያ ወደ ተጠቃሚው ኢሜይል ተልኳል።"]);
+        $okMsg   = 'ኮድ ወደ ተጠቃሚው ስልክ ተልኳል።';
+        $failMsg = 'ኤስኤምኤስ መላክ አልተሳካም።';
+
     } else {
-        echo json_encode(['status' => 'error', 'message' => 'ኢሜይል መላክ አልተሳካም።']);
+        // ---------- Email: link ----------
+        if (empty($user['email'])) {
+            echo json_encode(['status' => 'error', 'message' => 'ተጠቃሚው ኢሜይል የለውም።']);
+            exit();
+        }
+
+        $id = Uuid::uuid4()->toString();
+        $resetModel->invalidateForUser($user['id']);
+
+        $rawToken  = bin2hex(random_bytes(32));
+        $tokenHash = hash('sha256', $rawToken);
+        $resetModel->create($id, $user['id'], $tokenHash, $requestedBy);
+
+        $resetLink = rtrim($_ENV['APP_URL'], '/') . "/reset-password?token={$rawToken}&id={$id}";
+        $fullName  = trim($user['first_name'] . ' ' . $user['father_name']);
+
+        $sent    = \App\Helpers\MailHelper::sendResetLink($user['email'], $fullName, $resetLink);
+        $okMsg   = 'ማስፈንጠሪያ ወደ ተጠቃሚው ኢሜይል ተልኳል።';
+        $failMsg = 'ኢሜይል መላክ አልተሳካም።';
     }
+
+    echo json_encode($sent
+        ? ['status' => 'success', 'message' => $okMsg]
+        : ['status' => 'error',   'message' => $failMsg]);
     exit();
 }
-
- 
-
 
 
 public function delete(): void
@@ -573,5 +620,36 @@ public function showDeletedLists() {
         error_log("Purge Error: " . $e->getMessage());
         echo json_encode(['status' => 'error', 'message' => 'መሰረዝ አልተቻለም።']);
     }
+}private function sendSmsResetCode(
+    string $userId,
+    string $phone,
+    string $email,
+    ?string $requestedBy,
+   string $intro = 'Your password reset code is'
+): bool {
+    if (empty($_ENV['APP_KEY']) || !\App\Helpers\SmsHelper::normalize($phone)) {
+        return false;
+    }
+
+    $resetModel = new \App\Models\PasswordResetModel($this->db);
+    $resetModel->invalidateForUser($userId);
+
+    $id      = Uuid::uuid4()->toString();
+    $otp     = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+    $otpHash = hash_hmac('sha256', $otp, $_ENV['APP_KEY']);
+    $dummy   = hash('sha256', bin2hex(random_bytes(32)));
+
+    $resetModel->createOtp($id, $userId, $dummy, $otpHash, $requestedBy);
+
+   $message = "HRM: {$intro} {$otp} (valid 10 min). Do not share it.\n"
+         . "Username: {$email}\n"
+         . rtrim($_ENV['APP_URL'], '/') . "/reset-by-sms";
+
+    $sent = \App\Helpers\SmsHelper::send($phone, $message);
+
+    if (!$sent) {
+        $resetModel->invalidateForUser($userId);
+    }
+    return $sent;
 }
 }
