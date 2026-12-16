@@ -44,7 +44,7 @@ public function create(string $id, string $userId, string $tokenHash, ?string $r
 public function createOtp(string $id, string $userId, string $tokenHash, string $otpHash, ?string $requestedBy = null): bool {
     $sql = "INSERT INTO password_resets
               (id, user_id, requested_by, token_hash, otp_hash, channel, attempts, expires_at, used, created_at)
-            VALUES (?, ?, ?, ?, ?, 'sms', 0, DATE_ADD(NOW(), INTERVAL 10 MINUTE), 0, NOW())";
+            VALUES (?, ?, ?, ?, ?, 'sms', 0, DATE_ADD(NOW(), INTERVAL 60 MINUTE), 0, NOW())";
     return $this->db->prepare($sql)->execute([$id, $userId, $requestedBy, $tokenHash, $otpHash]);
 }
 
@@ -72,7 +72,7 @@ public function incrementAttempts(string $id): void {
 public function rotateToken(string $id, string $newTokenHash): void {
     $this->db->prepare(
         "UPDATE password_resets
-         SET token_hash = ?, otp_hash = NULL, expires_at = DATE_ADD(NOW(), INTERVAL 15 MINUTE)
+         SET token_hash = ?, otp_hash = NULL, expires_at = DATE_ADD(NOW(), INTERVAL 30 MINUTE)
          WHERE id = ?"
     )->execute([$newTokenHash, $id]);
 }

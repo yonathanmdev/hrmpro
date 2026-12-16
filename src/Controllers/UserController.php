@@ -641,7 +641,7 @@ public function showDeletedLists() {
 
     $resetModel->createOtp($id, $userId, $dummy, $otpHash, $requestedBy);
 
-   $message = "HRM: {$intro} {$otp} (valid 10 min). Do not share it.\n"
+   $message = "HRM: {$intro} {$otp} (valid 1 hour). Do not share it.\n"
          . "Username: {$email}\n"
          . rtrim($_ENV['APP_URL'], '/') . "/reset-by-sms";
 

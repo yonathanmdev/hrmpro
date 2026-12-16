@@ -10,6 +10,13 @@ use Ramsey\Uuid\Uuid;
 use \App\Traits\FileUploadTrait;
 class EmployeeRegistrationController extends BaseController {
     use FileUploadTrait;
+
+    private const EMPLOYEE_FILES = [
+        'employee_image' => ['images', 'የሰራተኛው ፎቶ', 5],
+        'employee_file201' => ['documents', 'የ201 ፋይል', 150],
+        'guarantor_letter' => ['documents', 'የተያዥ ደብዳቤ', 150],
+    ];
+
     public function showForm() {
          AuthHelper::checkRole(['hr_director', 'hr_officer']);
         $user = $_SESSION['user'] ?? [];
@@ -93,6 +100,7 @@ class EmployeeRegistrationController extends BaseController {
         'params'        => $params,   // ← add this
         'source'        => $source,   // ← add this for convenience,
         'guarantor'     => $guarantor, // ← add guarantor data
+        'uploadLimits'  => $this->employeeUploadLimits(),
     ];
 
         $this->render('employee-edit', $data);
@@ -101,17 +109,20 @@ class EmployeeRegistrationController extends BaseController {
 public function handleEdit($params = []) {
     AuthHelper::checkRole(['hr_director', 'hr_officer']);
 
-    $source = $_POST['source'] ?? '';
+    $source = $_POST['source'] ?? $_GET['source'] ?? '';
     $uuid   = $_POST['uuid'] ?? null;
 
     $allowedSources = ['employee-registration', 'employee-active'];
-    if (!in_array($source, $allowedSources)) {
+    if (!in_array($source, $allowedSources, true)) {
         $source = 'employee-registration';
     }
 
     $redirectUrl = rtrim($_ENV['BASE_URL'], '/') . '/' . $source;
 
+    // An oversized POST also drops the hidden employee ID.
+    $this->checkEmployeeUploads($redirectUrl);
     if (!$uuid) {
+        $_SESSION['error'] = 'የሰራተኛው መለያ አልተገኘም። እባክዎ ቅጹን እንደገና ይክፈቱ።';
         header("Location: " . $redirectUrl);
         exit();
     }
@@ -146,10 +157,7 @@ public function handleEdit($params = []) {
     $newJobId   = trim($_POST['job_property_id'] ?? '');
     $employeeId = trim($currentEmployee['employee_id']);
 
-    // ── Handle employee_image and file201 uploads (optional on edit) ─────────
-    $imageName   = $this->uploadFile('employee_image', 'images')   ?? $currentEmployee['employee_image'];
-    $file201Name = $this->uploadFile('employee_file201', 'documents') ?? $currentEmployee['employee_file201'];
-
+    $uploads = [];
     try {
         $positionModel = new Position($this->db);
         $position      = $positionModel->getPositionById($newJobId);
@@ -171,7 +179,8 @@ public function handleEdit($params = []) {
         $existingGuarantor = $guarantorModel->getByEmployeeId($uuid);
         $guarantorData     = null;
 
-        if ($position['wastna'] === 'ተያዥ የሚያስፈልገዉ') {
+        $needsGuarantor = $position['wastna'] === 'ተያዥ የሚያስፈልገዉ';
+        if ($needsGuarantor) {
             $guarantorName  = trim($_POST['guarantor_name'] ?? '');
             $guarantorPhone = trim($_POST['guarantor_phone'] ?? '');
 
@@ -180,60 +189,26 @@ public function handleEdit($params = []) {
                 header("Location: " . $redirectUrl);
                 exit();
             }
-// ── ADD: phone format check ───────────────────────────────────────
-if (!preg_match('/^[0-9]{10}$/', $guarantorPhone)) {
-    $_SESSION['error'] = 'የተያዥ ስልክ ቁጥር ትክክለኛ 10 አሃዝ መሆን አለበት።';
-    header("Location: " . $redirectUrl);
-    exit();
-}
-            $newFileUploaded = !empty($_FILES['guarantor_letter']['name']) &&
-                               $_FILES['guarantor_letter']['error'] !== UPLOAD_ERR_NO_FILE;
 
-            if ($newFileUploaded) {
-                // New file uploaded — replace old one
-                $guarantorLetter = $this->uploadFile('guarantor_letter', 'documents');
-
-                if (!$guarantorLetter) {
-                    $errorCode = $_FILES['guarantor_letter']['error'] ?? UPLOAD_ERR_NO_FILE;
-                    $_SESSION['error'] = 'የተያዥ ፋይል ሊያያዝ አልቻለም። ' . $this->getUploadErrorMessage($errorCode);
-                    header("Location: " . $redirectUrl);
-                    exit();
-                }
-
-                // Delete old file from disk
-                if (!empty($existingGuarantor['guarantor_letter'])) {
-                    $oldPath = dirname(__DIR__, 2) . '/storage/uploads/documents/' . $existingGuarantor['guarantor_letter'];
-                    if (file_exists($oldPath)) unlink($oldPath);
-                }
-
-            } elseif (!empty($existingGuarantor['guarantor_letter'])) {
-                // No new file — keep existing
-                $guarantorLetter = $existingGuarantor['guarantor_letter'];
-
-            } else {
-                // No new file and no existing file — required
+            if (empty($existingGuarantor['guarantor_letter'])
+                && ($_FILES['guarantor_letter']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
                 $_SESSION['error'] = 'እባክዎ የዋስትና ደብዳቤ ያስገቡ።';
                 header("Location: " . $redirectUrl);
                 exit();
             }
+        }
 
+        $uploads = $this->storeEmployeeUploads($needsGuarantor, $redirectUrl);
+        $imageName = $uploads['employee_image'] ?? $currentEmployee['employee_image'];
+        $file201Name = $uploads['employee_file201'] ?? $currentEmployee['employee_file201'];
+        if ($needsGuarantor) {
             $guarantorData = [
                 'id'              => $existingGuarantor['id'] ?? Uuid::uuid4()->toString(),
                 'employee_id'     => $uuid,
                 'guarantor_name'  => $guarantorName,
                 'guarantor_phone' => $guarantorPhone,
-                'guarantor_letter'=> $guarantorLetter,
+                'guarantor_letter'=> $uploads['guarantor_letter'] ?? $existingGuarantor['guarantor_letter'],
             ];
-
-        } else {
-            // Job changed to non-guarantor — soft delete and remove file
-            if ($existingGuarantor) {
-                if (!empty($existingGuarantor['guarantor_letter'])) {
-                    $oldPath = dirname(__DIR__, 2) . '/storage/uploads/documents/' . $existingGuarantor['guarantor_letter'];
-                    if (file_exists($oldPath)) unlink($oldPath);
-                }
-                $guarantorModel->softDeleteByEmployeeId($uuid);
-            }
         }
 
         // ── Build $data ───────────────────────────────────────────────────────
@@ -266,12 +241,27 @@ if (!preg_match('/^[0-9]{10}$/', $guarantorPhone)) {
             'remark'                => trim($_POST['remark'] ?? '') ?: null,
         ];
 
-        // ── Persist ───────────────────────────────────────────────────────────
-    if ($employeeModel->updateEmployee($uuid, $data, $guarantorData)) {
-    // ── Already there ─────────────────────────────────────────────
-    if ($oldJobId != $newJobId) {
-        $employeeModel->assignJob($newJobId, $branchId, (string) $oldJobId);
+        $removeGuarantor = !$needsGuarantor && !empty($existingGuarantor);
+        $saved = $employeeModel->updateEmployee($uuid, $data, $guarantorData, $removeGuarantor);
+    } catch (\PDOException $e) {
+        error_log("Employee Edit Error: " . $e->getMessage());
+        $saved = false;
+    }
 
+    if (!$saved) {
+        $this->cleanupFiles($uploads);
+        $_SESSION['error'] = 'የሰራተኛ ማስተካከያ ሂደት አልተሳካም።';
+        header("Location: " . $redirectUrl);
+        exit();
+    }
+
+    // The previous letter must stay available until the employee update commits.
+    $this->cleanupUploadedFile(
+        isset($uploads['guarantor_letter']) || $removeGuarantor,
+        $existingGuarantor['guarantor_letter'] ?? null
+    );
+
+    if ($oldJobId != $newJobId) {
         \App\Helpers\AuditHelper::log(
             action:     'employee_job_changed',
             entityType: 'employee',
@@ -304,7 +294,7 @@ if (!preg_match('/^[0-9]{10}$/', $guarantorPhone)) {
             ],
             metadata: ['changed_by' => $user['id']]
         );
-    } elseif ($existingGuarantor && $position['wastna'] !== 'ተያዥ የሚያስፈልገዉ') {
+    } elseif ($removeGuarantor) {
         \App\Helpers\AuditHelper::log(
             action:     'guarantor_removed',
             entityType: 'employee',
@@ -340,17 +330,85 @@ if (!preg_match('/^[0-9]{10}$/', $guarantorPhone)) {
 
     $_SESSION['success'] = 'ሰራተኛው መረጃ በትክክል ተስተካከለ።';
 
-} else {
-    $_SESSION['error'] = 'የሰራተኛ ማስተካከያ ሂደት አልተሳካም።';
-} 
-    } catch (\PDOException $e) {
-        error_log("Employee Edit Error: " . $e->getMessage());
-        $_SESSION['error'] = "ማስተካከያው አልተሳካም። እንደገና ይሞክሩ።";
-    }
-
     header("Location: " . $redirectUrl);
     exit();
 }
+
+    private function employeeUploadLimits(): array {
+        $fileLimit = $this->iniSizeInBytes('upload_max_filesize') ?: PHP_INT_MAX;
+        $limits = ['post' => $this->iniSizeInBytes('post_max_size')];
+        foreach (self::EMPLOYEE_FILES as $field => [, , $maxMB]) {
+            $limits[$field] = min($maxMB * 1024 * 1024, $fileLimit);
+        }
+        return $limits;
+    }
+
+    private function checkEmployeeUploads(string $redirectUrl): void {
+        // PHP discards both $_POST and $_FILES when the request exceeds post_max_size.
+        $limits = $this->employeeUploadLimits();
+        if ($limits['post'] > 0 && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > $limits['post']) {
+            $maxMB = $limits['post'] / 1024 / 1024;
+            $_SESSION['error'] = "የቅጹና የፋይሎቹ አጠቃላይ መጠን ከ{$maxMB} MB በልጧል። እባክዎ የፋይሎቹን መጠን ይቀንሱና እንደገና ይሞክሩ።";
+            header("Location: " . $redirectUrl);
+            exit();
+        }
+
+        foreach (self::EMPLOYEE_FILES as $field => [, $label]) {
+            $file = $_FILES[$field] ?? [];
+            $error = $file['error'] ?? UPLOAD_ERR_NO_FILE;
+            if ($error === UPLOAD_ERR_NO_FILE) {
+                continue;
+            }
+            if (in_array($error, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)
+                || ($file['size'] ?? 0) > $limits[$field]) {
+                $maxMB = $limits[$field] / 1024 / 1024;
+                $_SESSION['error'] = "{$label} ከ{$maxMB} MB መብለጥ የለበትም።";
+            } elseif ($error !== UPLOAD_ERR_OK) {
+                $_SESSION['error'] = "{$label} መጫን አልተቻለም። እባክዎ እንደገና ይሞክሩ።";
+            } else {
+                continue;
+            }
+            header("Location: " . $redirectUrl);
+            exit();
+        }
+    }
+
+    // Required fields have already been checked. Only an omitted file can keep its old value.
+    private function storeEmployeeUploads(bool $needsGuarantor, string $redirectUrl): array {
+        $uploads = [];
+        foreach (self::EMPLOYEE_FILES as $field => [$folder, $label]) {
+            if (($field === 'guarantor_letter' && !$needsGuarantor)
+                || ($_FILES[$field]['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+                continue;
+            }
+
+            $fileName = $this->uploadFile($field, $folder);
+            if ($fileName === null) {
+                $this->cleanupFiles($uploads);
+                $_SESSION['error'] = "{$label} ማስቀመጥ አልተቻለም። የፋይሉን አይነት ያረጋግጡና እንደገና ይሞክሩ።";
+                header("Location: " . $redirectUrl);
+                exit();
+            }
+            $uploads[$field] = $fileName;
+        }
+        return $uploads;
+    }
+
+    private function iniSizeInBytes(string $setting): int {
+        $value = trim(ini_get($setting));
+        if (function_exists('ini_parse_quantity')) {
+            return ini_parse_quantity($value);
+        }
+
+        // PHP 8.1 has no ini_parse_quantity().
+        return (int) $value * match (strtolower(substr($value, -1))) {
+            'g' => 1024 ** 3,
+            'm' => 1024 ** 2,
+            'k' => 1024,
+            default => 1,
+        };
+    }
+
     public function handleRegistration() {
     AuthHelper::checkRole(['hr_director', 'hr_officer']);
 
@@ -369,7 +427,9 @@ if (!preg_match('/^[0-9]{10}$/', $guarantorPhone)) {
         exit();
     }
 
-    // ── 1. Server-side validation ────────────────────────────────────────────
+    $redirectUrl = rtrim($_ENV['BASE_URL'], '/') . '/employee-registration';
+    $this->checkEmployeeUploads($redirectUrl);
+
     $validationErrors = $this->validateEmployeeData($_POST);
     if (!empty($validationErrors)) {
         $_SESSION['error'] = implode('<br>', $validationErrors);
@@ -377,7 +437,6 @@ if (!preg_match('/^[0-9]{10}$/', $guarantorPhone)) {
         exit();
     }
 
-    // ── 2. Required file presence checks ────────────────────────────────────
     if (empty($_FILES['employee_image']['name']) || $_FILES['employee_image']['error'] === UPLOAD_ERR_NO_FILE) {
         $_SESSION['error'] = 'እባክዎ የሰራተኛ ፎቶ ይምረጡ።';
         header("Location: " . rtrim($_ENV['BASE_URL'], '/') . "/employee-registration");
@@ -390,26 +449,8 @@ if (!preg_match('/^[0-9]{10}$/', $guarantorPhone)) {
         exit();
     }
 
-    // ── 3. Upload required files ─────────────────────────────────────────────
-    $imageName   = $this->uploadFile('employee_image', 'images');
-    $file201Name = $this->uploadFile('employee_file201', 'documents');
-
-    if (!$imageName || !$file201Name) {
-        $messages = [];
-
-        if (!$imageName) {
-            $messages[] = 'Photo: ' . $this->getUploadErrorMessage($_FILES['employee_image']['error'] ?? UPLOAD_ERR_NO_FILE);
-        }
-        if (!$file201Name) {
-            $messages[] = 'File201: ' . $this->getUploadErrorMessage($_FILES['employee_file201']['error'] ?? UPLOAD_ERR_NO_FILE);
-        }
-
-        $_SESSION['error'] = 'ፋይል ሊያያዝ አልቻለም። ' . implode(' | ', $messages);
-        header("Location: " . rtrim($_ENV['BASE_URL'], '/') . "/employee-registration");
-        exit();
-    }
-
-    // ── 4. Position fetch + guarantor handling ───────────────────────────────
+    // Check the position and guarantor before storing any files.
+    $uploads = [];
     try {
         $positionModel = new Position($this->db);
         $position      = $positionModel->getPositionById(trim($_POST['job_property_id'] ?? ''));
@@ -428,9 +469,9 @@ if (!preg_match('/^[0-9]{10}$/', $guarantorPhone)) {
 
         $guarantorName   = null;
         $guarantorPhone  = null;
-        $guarantorLetter = null;
+        $needsGuarantor = $position['wastna'] === 'ተያዥ የሚያስፈልገዉ';
 
-        if ($position['wastna'] === 'ተያዥ የሚያስፈልገዉ') {
+        if ($needsGuarantor) {
             $guarantorName  = trim($_POST['guarantor_name'] ?? '');
             $guarantorPhone = trim($_POST['guarantor_phone'] ?? '');
 
@@ -451,19 +492,11 @@ if (!preg_match('/^[0-9]{10}$/', $guarantorPhone)) {
                 header("Location: " . rtrim($_ENV['BASE_URL'], '/') . "/employee-registration");
                 exit();
             }
-
-            $guarantorLetter = $this->uploadFile('guarantor_letter', 'documents');
-
-            if (!$guarantorLetter) {
-                $errorCode = $_FILES['guarantor_letter']['error'] ?? UPLOAD_ERR_NO_FILE;
-                $_SESSION['error'] = 'የተያዥ ፋይል ሊያያዝ አልቻለም። ' . $this->getUploadErrorMessage($errorCode);
-                header("Location: " . rtrim($_ENV['BASE_URL'], '/') . "/employee-registration");
-                exit();
-            }
-
         }
 
-        // ── 5. Build data arrays ─────────────────────────────────────────────
+        $uploads = $this->storeEmployeeUploads($needsGuarantor, $redirectUrl);
+
+        // Build employee and guarantor records.
         $employeeUuid = Uuid::uuid4()->toString();
 
         $data = [
@@ -493,24 +526,23 @@ if (!preg_match('/^[0-9]{10}$/', $guarantorPhone)) {
             'effeciency'            => $this->normalizeDecimal($_POST['effeciency'] ?? null),
             'level_of_effeciency'   => trim($_POST['level_of_effeciency'] ?? '') ?: null,
             'no_of_files_in_folder' => isset($_POST['no_of_files_in_folder']) ? (int) $_POST['no_of_files_in_folder'] : 0,
-            'employee_image'        => $imageName,
-            'employee_file201'      => $file201Name,
+            'employee_image'        => $uploads['employee_image'],
+            'employee_file201'      => $uploads['employee_file201'],
             'remark'                => trim($_POST['remark'] ?? '') ?: null,
             'reg_by'                => $user['id'],
         ];
 
         $guarantorData = null;
-        if ($position['wastna'] === 'ተያዥ የሚያስፈልገዉ') {
+        if ($needsGuarantor) {
             $guarantorData = [
                 'id'              => Uuid::uuid4()->toString(),
                 'employee_id'     => $employeeUuid,
                 'guarantor_name'  => $guarantorName,
                 'guarantor_phone' => $guarantorPhone,
-                'guarantor_letter'=> $guarantorLetter,
+                'guarantor_letter'=> $uploads['guarantor_letter'],
             ];
         }
 
-        // ── 6. Persist ───────────────────────────────────────────────────────
         $employeeModel = new EmployeeRegistration($this->db);
 
         if ($employeeModel->createEmployee($data, $guarantorData)) {
@@ -526,12 +558,12 @@ if (!preg_match('/^[0-9]{10}$/', $guarantorPhone)) {
 
             $_SESSION['success'] = 'ሰራተኛው መረጃ በትክክል ተመዝግቧል።';
         } else {
-            $this->cleanupFiles($imageName, $file201Name, $guarantorLetter);
+            $this->cleanupFiles($uploads);
             $_SESSION['error'] = 'የሰራተኛ መመዝገቢያ ሂደት አልተሳካም።';
         }
 
     } catch (\PDOException $e) {
-        $this->cleanupFiles($imageName, $file201Name, $guarantorLetter ?? null);
+        $this->cleanupFiles($uploads);
         error_log("Employee Registration Error: " . $e->getMessage());
         $_SESSION['error'] = "ምዝገባው አልተሳካም። እንደገና ይሞክሩ።";
     }
@@ -541,22 +573,11 @@ if (!preg_match('/^[0-9]{10}$/', $guarantorPhone)) {
 }
 
 // ── Helper: delete uploaded files on failure ─────────────────────────────────
-private function cleanupFiles(?string $imageName, ?string $file201Name, ?string $guarantorLetter): void {
-    $map = [
-        'images'    => $imageName,
-        'documents' => $file201Name,
-        'documents' => $guarantorLetter,
-    ];
-
-    foreach ($map as $folder => $fileName) {
-        if (!empty($fileName)) {
-            $path = dirname(__DIR__, 2) . '/storage/uploads/' . $folder . '/' . $fileName;
-            if (file_exists($path)) {
-                unlink($path);
-            }
+    private function cleanupFiles(array $uploads): void {
+        foreach ($uploads as $field => $fileName) {
+            $this->cleanupUploadedFile(true, $fileName, self::EMPLOYEE_FILES[$field][0]);
         }
     }
-}
 
     private function normalizeDecimal($value): ?string {
         if ($value === null || trim($value) === '') {
@@ -767,6 +788,7 @@ $jobs = [];
             'employees' => $employees,
         ];
 
+        $data['uploadLimits'] = $this->employeeUploadLimits();
         $this->render('employee-registration', $data);
     }
 public function showOnBoardingForm($params = []) {
