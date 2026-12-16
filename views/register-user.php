@@ -71,6 +71,12 @@ echo htmlspecialchars($roleMap[$role] ?? 'ባለሙያ');
           title="Reset Password">
       <i class="fas fa-sync-alt"></i>
   </button> 
+  <button class="btn btn-outline-success btn-sm reset-password-sms"
+        data-id="<?= $row['id'] ?>"
+        data-name="<?= htmlspecialchars($row['first_name'].' '.$row['father_name']) ?>"
+        title="Reset by SMS">
+    <i class="fas fa-sms"></i>
+</button>
               <button class="btn btn-outline-danger btn-sm delete-user" 
                       data-id="<?= $row['id'] ?>"  data-name="<?= htmlspecialchars($row['first_name']).' '.htmlspecialchars($row['father_name']).' '.htmlspecialchars($row['grand_father_name']) ?>"  title="ሰርዝ">
 
@@ -215,6 +221,12 @@ echo htmlspecialchars($roleMap[$role] ?? 'ባለሙያ');
     <input type="password" class="form-control form-control-sm" placeholder="Password ያስገቡ" name="password" required>
   </div>
   </div>
+  <div class="form-check mb-3">
+    <input class="form-check-input" type="checkbox" name="send_sms_code" id="send_sms_code" value="1" checked>
+    <label class="form-check-label" for="send_sms_code">
+        Send a password-reset code to the user's phone by SMS
+    </label>
+</div>
   </div>
 </div>
         <!-- Footer -->
@@ -231,23 +243,20 @@ echo htmlspecialchars($roleMap[$role] ?? 'ባለሙያ');
 
     </div>
   </div>
-</div>
-<script nonce="<?php echo $GLOBALS['nonce']; ?>">
-  // public/assets/js/reset-password.js  (or wherever your other button handlers live)
-
+</div><script nonce="<?php echo $GLOBALS['nonce']; ?>">
 document.addEventListener('click', function (e) {
-    const btn = e.target.closest('.reset-password');
+    const btn = e.target.closest('.reset-password, .reset-password-sms');
     if (!btn) return;
 
     const userId   = btn.dataset.id;
     const userName = btn.dataset.name;
-    const userEmail = btn.dataset.email;
+    const channel  = btn.classList.contains('reset-password-sms') ? 'sms' : 'email';
 
-    const confirmed = confirm(
-        `የ "${userName}" የይለፍ ቃል መቀየሪያ ማስፈንጠሪያ በኢሜይል ይላካል። እርግጠኛ ነዎት?`
-    );
+    const confirmMsg = channel === 'sms'
+        ? `ለ "${userName}" የይለፍ ቃል መቀየሪያ ኮድ በSMS ይላካል። እርግጠኛ ነዎት?`
+        : `የ "${userName}" የይለፍ ቃል መቀየሪያ ማስፈንጠሪያ በኢሜይል ይላካል። እርግጠኛ ነዎት?`;
 
-    if (!confirmed) return;
+    if (!confirm(confirmMsg)) return;
 
     btn.disabled = true;
     const originalHtml = btn.innerHTML;
@@ -256,17 +265,22 @@ document.addEventListener('click', function (e) {
     fetch(`${BASE_URL}/admin-reset-password`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ user_id: userId })
+        body: JSON.stringify({ user_id: userId, channel: channel })
     })
-    .then(res => res.json())
+    .then(async res => {
+        const text = await res.text();
+        console.log('HTTP', res.status, text);   // <-- this is what we need
+        return JSON.parse(text);
+    })
     .then(data => {
         if (data.status === 'success') {
             alert(data.message);
         } else {
-            alert('ስህተት: ' + (data.message || 'ማስፈንጠሪያውን መላክ አልተሳካም።'));
+            alert('ስህተት: ' + (data.message || 'መላክ አልተሳካም።'));
         }
     })
-    .catch(() => {
+    .catch(err => {
+        console.error('Reset error:', err);
         alert('የኔትወርክ ስህተት። እባክዎ እንደገና ይሞክሩ።');
     })
     .finally(() => {

@@ -480,8 +480,8 @@ if (session_status() === PHP_SESSION_NONE) {
                     </div>
                 </div>
 
-                <a href="forgot_password" class="forgot-link">Forgot your password?</a>
-
+                <a href="<?= rtrim($_ENV['BASE_URL'] ?? '', '/') ?>/reset-by-sms" class="forgot-link">የይለፍ ቃል ረስተዋል? በSMS ኮድ ይቀይሩ
+    </a>
                 <div class="form-footer">
                     <label class="remember">
                         <input type="checkbox" id="remember" name="remember">

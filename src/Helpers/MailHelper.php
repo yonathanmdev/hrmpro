@@ -10,6 +10,10 @@ class MailHelper {
     public static function sendResetLink(string $toEmail, string $toName, string $resetLink, int $expiryMinutes = 30): bool {
         $mail = new PHPMailer(true);
         try {
+              // 1. TEMPORARY debug line: put it first inside try
+        error_log('MAIL cfg: host=' . ($_ENV['MAIL_HOST'] ?? 'NOT SET')
+            . ' port=' . ($_ENV['MAIL_PORT'] ?? 'NOT SET')
+            . ' user=' . ($_ENV['MAIL_USERNAME'] ?? 'NOT SET'));
             $mail->isSMTP();
             $mail->Host       = $_ENV['MAIL_HOST'];
             $mail->SMTPAuth   = true;
@@ -30,10 +34,11 @@ class MailHelper {
 
             $mail->send();
             return true;
-        } catch (Exception $e) {
-            error_log("Mail send failed: " . $mail->ErrorInfo);
-            return false;
-        }
+           // 2. REPLACE your old catch (Exception $e) block with this one
+    } catch (\Throwable $e) {
+        error_log("Mail send failed: " . $e->getMessage() . ' | ' . $mail->ErrorInfo);
+        return false;
+    }
     }
 
     private static function buildResetEmailHtml(string $name, string $link, int $minutes, string $systemName): string {

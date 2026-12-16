@@ -196,7 +196,7 @@ $this->assignJob($data['job_property_id'], $data['branch_id']);            // In
         return $stmt->fetch(\PDO::FETCH_ASSOC);
     }
 
-    public function updateEmployee(string $uuid, array $data, ?array $guarantorData = null): bool {
+    public function updateEmployee(string $uuid, array $data, ?array $guarantorData = null, bool $removeGuarantor = false): bool {
         try {
             // Start transaction
             $this->db->beginTransaction();
@@ -285,11 +285,17 @@ if ($oldJobId != $newJobId) {
                 }
             }
 */
-            // Commit transaction
-          if ($guarantorData !== null) {
-            $guarantorModel = new EmployeeGuarantor($this->db);
-            $guarantorModel->upsertWithinTransaction($guarantorData);
-        }  $this->db->commit();
+            // Save or remove the guarantor in the same transaction as the employee files.
+            if ($guarantorData !== null || $removeGuarantor) {
+                $guarantorModel = new EmployeeGuarantor($this->db);
+                $saved = $removeGuarantor
+                    ? $guarantorModel->softDeleteByEmployeeId($uuid)
+                    : $guarantorModel->upsertWithinTransaction($guarantorData);
+                if (!$saved) {
+                    throw new \Exception("Failed to update guarantor");
+                }
+            }
+            $this->db->commit();
             return true;
 
         } catch (\Exception $e) {
