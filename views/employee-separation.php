@@ -5,14 +5,18 @@ use App\Models\EmployeeSeparation;
 $is_employee_separation_page = true;
 $escape = static fn ($value): string => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $baseUrl = rtrim($_ENV['BASE_URL'], '/');
+$promotion = $promotion ?? false;
 $editingRequest = is_array($editingRequest ?? null) ? $editingRequest : null;
 $editing = $editingRequest !== null;
 $draft = ($draft ?? []) + ($editingRequest ?? []) + ($editingRequest['form_details'] ?? []);
-$formUrl = $baseUrl . ($editing ? '/employee-separation-update' : '/employee-separation-submit');
+$formUrl = $baseUrl . ($editing ? '/employee-separation-update'
+    : ($promotion ? '/employee-promotion-submit' : '/employee-separation-submit'));
 $backUrl = $editing
     ? $baseUrl . '/employee-separation-request/' . rawurlencode($editingRequest['id'])
-    : $baseUrl . '/employee-separation-requests';
-$reason = $draft['reason'] ?? '';
+    : $baseUrl . ($promotion ? '/employee-promotion-requests' : '/employee-separation-requests');
+$reason = $promotion ? 'promotion' : ($draft['reason'] ?? '');
+$formTitle = $promotion ? 'የደረጃ ዕድገት መመዝገቢያ'
+    : ($editing ? 'የመልቀቂያ ጥያቄ ማስተካከያ' : 'መልቀቂያ መሙያ');
 $movement = $draft['movement'] ?? '';
 $movementReasons = EmployeeSeparation::INTERNAL_REASONS;
 $canChooseMovement = in_array($reason, $movementReasons, true);
@@ -40,10 +44,10 @@ $requestedPositionUnavailable = $requestedPosition !== '' && !in_array($requeste
     <div class="container-fluid">
         <div class="card card-primary card-outline">
             <div class="card-header d-flex flex-wrap justify-content-between align-items-center">
-                <h1 class="h6 m-0 font-weight-bold"><?= $editing ? 'የመልቀቂያ ጥያቄ ማስተካከያ' : 'መልቀቂያ መሙያ' ?></h1>
+                <h1 class="h6 m-0 font-weight-bold"><?= $escape($formTitle) ?></h1>
                 <a href="<?= $escape($backUrl) ?>" class="btn btn-sm btn-outline-secondary">
                     <i class="fas <?= $editing ? 'fa-arrow-left' : 'fa-list' ?> mr-1" aria-hidden="true"></i>
-                    <?= $editing ? 'ወደ ጥያቄው ተመለስ' : 'የመልቀቂያ መዝገብ' ?>
+                    <?= $editing ? 'ወደ ጥያቄው ተመለስ' : ($promotion ? 'የደረጃ ዕድገት ጥያቄዎች' : 'የመልቀቂያ መዝገብ') ?>
                 </a>
             </div>
             <div class="card-body">
@@ -77,15 +81,19 @@ $requestedPositionUnavailable = $requestedPosition !== '' && !in_array($requeste
                     <input type="hidden" name="expected_position_id" value="<?= $escape($employee['job_property_id']) ?>">
                     <input type="hidden" name="expected_assignment_start_date" value="<?= $escape($employee['assignment_start_date'] ?? '') ?>">
                     <div class="form-row">
-                        <div class="form-group col-md-6">
-                            <label for="separationReason">የመልቀቂያ ምክንያት</label>
-                            <select name="reason" id="separationReason" class="form-control" required>
-                                <option value="">ምክንያት ይምረጡ</option>
-                                <?php foreach ($reasons as $value => $label): ?>
-                                    <option value="<?= $escape($value) ?>" <?= $reason === $value ? 'selected' : '' ?>><?= $escape($label) ?></option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
+                        <?php if ($promotion): ?>
+                            <input type="hidden" name="reason" value="promotion">
+                        <?php else: ?>
+                            <div class="form-group col-md-6">
+                                <label for="separationReason">የመልቀቂያ ምክንያት</label>
+                                <select name="reason" id="separationReason" class="form-control" required>
+                                    <option value="">ምክንያት ይምረጡ</option>
+                                    <?php foreach ($reasons as $value => $label): ?>
+                                        <option value="<?= $escape($value) ?>" <?= $reason === $value ? 'selected' : '' ?>><?= $escape($label) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                        <?php endif; ?>
                         <div class="form-group col-md-6">
                             <label for="separationEffectiveDate">የሚፀናበት ቀን (ዓ.ም.)</label>
                             <input type="text" class="ethiopian-date form-control" id="separationEffectiveDate"

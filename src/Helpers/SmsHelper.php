@@ -46,10 +46,8 @@ public static function send(string $phoneNumber, string $message): bool
     $error    = curl_error($ch);
     // curl_close() removed: no-op since PHP 8.0, deprecated in 8.5
 
-    // Log the gateway reply, but never the message text (it contains the OTP)
-    error_log("SMS to {$to}: HTTP {$code} | {$error} | " . (is_string($response) ? $response : ''));
-
     if ($response === false || $code < 200 || $code >= 300) {
+        error_log("SMS gateway request failed (HTTP {$code}): {$error}");
         return false;
     }
 
@@ -58,6 +56,7 @@ public static function send(string $phoneNumber, string $message): bool
     if (is_array($json)) {
         $status = strtolower((string)($json['status'] ?? $json['success'] ?? ''));
         if (in_array($status, ['error', 'failed', 'fail', 'false', '0'], true)) {
+            error_log('SMS gateway rejected the message.');
             return false;
         }
     }

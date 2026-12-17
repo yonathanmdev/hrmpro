@@ -52,8 +52,9 @@ class ReportController extends BaseController {
         AuthHelper::checkRole(['hr_director', 'hr_officer']);
 
         $reportType = $params['uuid'] ?? '';
+        $organizationId = $_SESSION['user']['organization_id'] ?? '';
         $branchId = $_SESSION['user']['branch_id'] ?? '';
-        if ($branchId === '' || ($params['record_id'] ?? '') !== $branchId) {
+        if ($organizationId === '' || $branchId === '' || ($params['record_id'] ?? '') !== $branchId) {
             http_response_code(403);
             echo 'የቅርንጫፉን ሪፖርት ለማየት ፈቃድ የለዎትም።';
             return;
@@ -65,11 +66,11 @@ class ReportController extends BaseController {
             'department' => $_GET['department'] ?? null,
         ];
 
-        $model = new ReportModel($this->db);
+        $model = new ReportModel($this->db, $organizationId, $branchId);
         
-        $data = $model->getReport($reportType, $branchId, $filters);
+        $data = $model->getReport($reportType, $filters);
         
-        $genderSummary = $model->getGenderCounts($branchId, $filters);
+        $genderSummary = $model->getGenderCounts($filters);
         $departments = method_exists($model, 'getDepartments') ? $model->getDepartments($branchId) : [];
 
         // 🔄 የቪው መምሪያ ሎጂክ

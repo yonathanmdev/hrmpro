@@ -17,7 +17,7 @@ final class EmployeeArchiveRestoreMigration
             IF @hrm_archive_restore_uuid IS NULL AND @hrm_archive_restore_separation IS NULL THEN
                 INSERT INTO employee_identities (uuid, employee_id) VALUES (NEW.uuid, NEW.employee_id);
             ELSEIF NOT (BINARY NEW.uuid <=> BINARY @hrm_archive_restore_uuid)
-                OR NEW.status <> 'Active' OR NEW.is_deleted <> 0
+                OR NEW.status <> 'Active' OR NEW.is_deleted NOT IN (0, 3)
                 OR NOT EXISTS (
                     SELECT 1 FROM employee_separation_archive a
                     INNER JOIN employee_separations s ON s.id = a.separation_id AND s.employee_uuid = a.uuid
@@ -27,7 +27,7 @@ final class EmployeeArchiveRestoreMigration
                     WHERE a.uuid = NEW.uuid AND BINARY a.separation_id = BINARY @hrm_archive_restore_separation
                         AND a.organization_id = NEW.organization_id AND a.branch_id = NEW.branch_id
                         AND a.job_property_id = NEW.job_property_id AND BINARY a.employee_id = BINARY NEW.employee_id
-                        AND a.is_deleted = 0 AND a.status IN ('Active', 'inactive')
+                        AND a.is_deleted = NEW.is_deleted AND a.status IN ('Active', 'inactive')
                 ) THEN
                 SIGNAL SQLSTATE '23000' SET MESSAGE_TEXT = 'Employee archive restoration could not be verified';
             END IF;
@@ -72,7 +72,12 @@ final class EmployeeArchiveRestoreMigration
         if ($body === $this->normalize(self::RESTORE_TRIGGER_BODY)) {
             return false;
         }
-        if ($body !== $this->normalize(self::ORIGINAL_TRIGGER_BODY)) {
+        // Also accept the previous restoration trigger, which only handled records with flag 0.
+        $previousRestoreBody = strtr(self::RESTORE_TRIGGER_BODY, [
+            'NEW.is_deleted NOT IN (0, 3)' => 'NEW.is_deleted <> 0',
+            'a.is_deleted = NEW.is_deleted' => 'a.is_deleted = 0',
+        ]);
+        if ($body !== $this->normalize(self::ORIGINAL_TRIGGER_BODY) && $body !== $this->normalize($previousRestoreBody)) {
             throw new RuntimeException('The employee identity registration trigger has an unexpected definition.');
         }
 

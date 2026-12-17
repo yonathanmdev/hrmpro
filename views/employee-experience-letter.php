@@ -175,18 +175,24 @@ foreach ($assignmentExperiences as $experience) {
     $assignmentEnds[$experience['id']] = $end;
     $assignmentsByOfficeAndType[$experienceOffice($experience)][$experience['employment_type']][] = [$experience['start_date'], $end];
 }
+$baseUrl = rtrim($_ENV['BASE_URL'] ?? '', '/');
+$logo = $_SESSION['user']['logo_url'] ?? '';
 ?>
 <!DOCTYPE html>
 <html lang="am" dir="ltr"><head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= htmlspecialchars($_SESSION['user']['branch_name']);?> — የሥራ ልምድ</title>
+    <script src="<?= htmlspecialchars($baseUrl . '/public/js/employee-experience-letter.js') ?>" defer></script>
 
     <style>
         /* ═══════════════════════════════════════
            FONTS
         ═══════════════════════════════════════ */
-        @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+Ethiopic:wght@400;500;600;700&family=Noto+Sans+Ethiopic:wght@300;400;500;600&display=swap');
+        @font-face {
+            font-family: 'Abyssinica Letter';
+            src: url('<?= htmlspecialchars($baseUrl . '/public/fonts/abyssinica-sil/AbyssinicaSIL-Regular.ttf') ?>') format('truetype');
+        }
 
         /* ═══════════════════════════════════════
            CSS VARIABLES
@@ -203,8 +209,10 @@ foreach ($assignmentExperiences as $experience) {
             --line:         #d1d5db;
             --line-light:   #f3f4f6;
             --page-bg:      #ffffff;
+            --letter-serif: 'Noto Serif Ethiopic', 'Abyssinica Letter', serif;
             --header-h:     160px;
             --footer-h:     48px;
+            --letter-spacing: 1;
         }
 
         /* ═══════════════════════════════════════
@@ -213,7 +221,7 @@ foreach ($assignmentExperiences as $experience) {
         *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
         html, body {
-            font-family: 'Noto Sans Ethiopic', 'Noto Serif Ethiopic', serif;
+            font-family: 'Noto Sans Ethiopic', var(--letter-serif);
             font-size: 10pt;
             color: var(--ink);
             background: #e5e7eb;
@@ -225,9 +233,10 @@ foreach ($assignmentExperiences as $experience) {
            SCREEN PREVIEW WRAPPER
         ═══════════════════════════════════════ */
         .preview-shell {
-            max-width: 900px;
+            width: 210mm;
+            max-width: 100%;
             margin: 24px auto;
-            padding: 0;
+            overflow-x: auto;
         }
 
         /* ═══════════════════════════════════════
@@ -300,7 +309,7 @@ foreach ($assignmentExperiences as $experience) {
             border-right: 1px solid var(--line);
         }
         .org-name {
-            font-family: 'Noto Serif Ethiopic', serif;
+            font-family: var(--letter-serif);
             font-size: 14pt;
             font-weight: 700;
             color: var(--brand);
@@ -326,11 +335,11 @@ foreach ($assignmentExperiences as $experience) {
            REPORT TITLE BAND
         ═══════════════════════════════════════ */
         .report-title-band {
-            padding: 18px 32px 14px;
+            padding: calc(18px * var(--letter-spacing)) 32px calc(14px * var(--letter-spacing));
             border-bottom: 1px solid var(--line);
         }
         .report-title-band h1 {
-            font-family: 'Noto Serif Ethiopic', serif;
+            font-family: var(--letter-serif);
             font-size: 14pt;
             font-weight: 700;
             color: var(--brand);
@@ -338,7 +347,7 @@ foreach ($assignmentExperiences as $experience) {
         .report-meta {
             display: flex;
             gap: 24px;
-            margin-top: 10px;
+            margin-top: calc(10px * var(--letter-spacing));
             flex-wrap: wrap;
         }
         .report-meta-item {
@@ -363,7 +372,7 @@ foreach ($assignmentExperiences as $experience) {
            EMPLOYEE SUMMARY CARD
         ═══════════════════════════════════════ */
         .employee-card {
-            margin: 18px 32px;
+            margin: calc(18px * var(--letter-spacing)) 32px;
             display: grid;
             grid-template-columns: auto 1fr;
             gap: 0;
@@ -378,7 +387,7 @@ foreach ($assignmentExperiences as $experience) {
             print-color-adjust: exact;
         }
         .employee-card-body {
-            padding: 14px 18px;
+            padding: calc(14px * var(--letter-spacing)) 18px;
             display: flex;
             gap: 24px;
             flex-wrap: wrap;
@@ -412,7 +421,7 @@ foreach ($assignmentExperiences as $experience) {
             gap: 3px;
         }
         .employee-name {
-            font-family: 'Noto Serif Ethiopic', serif;
+            font-family: var(--letter-serif);
             font-size: 12pt;
             font-weight: 700;
             color: var(--brand);
@@ -466,7 +475,7 @@ foreach ($assignmentExperiences as $experience) {
             display: flex;
             align-items: baseline;
             gap: 6px;
-            padding: 7px 12px;
+            padding: calc(7px * var(--letter-spacing)) 12px;
             border-bottom: 1px solid var(--line);
             font-size: 9pt;
             color: var(--ink);
@@ -502,7 +511,7 @@ foreach ($assignmentExperiences as $experience) {
             display: flex;
             align-items: center;
             gap: 10px;
-            margin: 20px 32px 0;
+            margin: calc(20px * var(--letter-spacing)) 32px 0;
         }
         .section-heading .bar {
             width: 4px;
@@ -514,7 +523,7 @@ foreach ($assignmentExperiences as $experience) {
             print-color-adjust: exact;
         }
         .section-heading h2 {
-            font-family: 'Noto Serif Ethiopic', serif;
+            font-family: var(--letter-serif);
             font-size: 11pt;
             font-weight: 700;
             color: var(--brand);
@@ -624,7 +633,7 @@ foreach ($assignmentExperiences as $experience) {
             margin-bottom: 4px;
         }
         .exp-title {
-            font-family: 'Noto Serif Ethiopic', serif;
+            font-family: var(--letter-serif);
             font-size: 10.5pt;
             font-weight: 700;
             color: var(--brand);
@@ -693,7 +702,7 @@ foreach ($assignmentExperiences as $experience) {
         }
         .stat-cell:last-child { border-right: 0; }
         .stat-value {
-            font-family: 'Noto Serif Ethiopic', serif;
+            font-family: var(--letter-serif);
             font-size: 15pt;
             font-weight: 700;
             color: var(--brand);
@@ -737,7 +746,7 @@ foreach ($assignmentExperiences as $experience) {
             align-items: center;
         }
 
-        /* Page number placeholder (populated by JS for screen; @page for print) */
+        /* Page number shared by the preview and printout. */
         .page-num {
             font-size: 7.5pt;
             color: var(--ink-muted);
@@ -747,12 +756,63 @@ foreach ($assignmentExperiences as $experience) {
            PRINT BUTTON (screen only)
         ═══════════════════════════════════════ */
         .print-controls {
-            max-width: 900px;
-            margin: 0 auto 16px;
+            width: 210mm;
+            max-width: 100%;
+            margin: 0 auto;
+            position: sticky;
+            top: 0;
+            z-index: 2;
             display: flex;
-            justify-content: flex-end;
-            gap: 10px;
-            padding: 0 4px;
+            flex-wrap: wrap;
+            align-items: end;
+            justify-content: space-between;
+            gap: 8px 16px;
+            padding: 10px 12px;
+            background: #e5e7eb;
+        }
+        .letter-layout,
+        .letter-layout-actions {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: end;
+            gap: 8px;
+        }
+        .letter-layout {
+            gap: 8px 16px;
+        }
+        .letter-layout-field {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            min-width: 115px;
+            font-size: 9pt;
+        }
+        .letter-layout-field output {
+            font-variant-numeric: tabular-nums;
+            min-width: 4ch;
+            text-align: right;
+        }
+        .letter-layout-field input {
+            grid-column: 1 / -1;
+            width: 100%;
+            accent-color: var(--brand);
+        }
+        .layout-button {
+            padding: 7px 10px;
+            border: 1px solid var(--brand);
+            border-radius: 6px;
+            background: #fff;
+            color: var(--brand);
+            font: inherit;
+            font-size: 9pt;
+            cursor: pointer;
+        }
+        .layout-button:disabled {
+            opacity: .6;
+            cursor: wait;
+        }
+        .letter-layout-message {
+            width: 100%;
+            font-size: 9pt;
         }
         .btn-print {
             display: inline-flex;
@@ -771,64 +831,9 @@ foreach ($assignmentExperiences as $experience) {
             transition: background .2s;
         }
         .btn-print:hover { background: var(--brand-mid); }
+        .btn-print:disabled { opacity: .6; cursor: wait; }
         .btn-print svg { width: 16px; height: 16px; }
 
-        /* ═══════════════════════════════════════
-           @MEDIA PRINT
-        ═══════════════════════════════════════ */
-        @media print {
-            html, body {
-                background: white;
-                font-size: 9.5pt;
-            }
-
-            .preview-shell { margin: 0; max-width: 100%; }
-            .page-wrap {
-                box-shadow: none;
-                border-radius: 0;
-                margin-bottom: 0;
-            }
-            .print-controls { display: none; }
-
-            /* Header and footer repeat on every page */
-            .print-header {
-                position: running(header);
-            }
-            .print-footer {
-                position: running(footer);
-            }
-
-            @page {
-                size: A4 portrait;
-                margin: 0;
-
-                @top-center { content: element(header); }
-                @bottom-center { content: element(footer); }
-            }
-
-            /* Fallback for browsers that don't support running elements */
-            .print-header, .print-footer { position: static; }
-
-            .exp-item {
-                page-break-inside: avoid;
-                break-inside: avoid;
-            }
-
-            .employee-card {
-                page-break-inside: avoid;
-                break-inside: avoid;
-            }
-
-            /* Reapply gradient/color for print */
-            .letterhead-accent,
-            .employee-card-accent,
-            .exp-type-badge,
-            .exp-dot {
-                -webkit-print-color-adjust: exact !important;
-                print-color-adjust: exact !important;
-                color-adjust: exact !important;
-            }
-        }
 /* ═══════════════════════════════════════
    DOCUMENT HEADER (table style)
 ═══════════════════════════════════════ */
@@ -866,14 +871,14 @@ foreach ($assignmentExperiences as $experience) {
 .dh-page        { width: 16%; text-align: center; }
 
 .dh-logo img {
-    max-width: 100%;
-    max-height: 110px;
+    width: 100%;
+    height: 19mm;
     object-fit: contain;
 }
 
 .dh-institution { text-align: center; }
 .dh-name-am {
-    font-family: 'Noto Serif Ethiopic', serif;
+    font-family: var(--letter-serif);
     font-size: 13pt;
     font-weight: 700;
     margin-top: 6px;
@@ -896,23 +901,16 @@ foreach ($assignmentExperiences as $experience) {
 
 .dh-title { text-align: center; }
 .dh-title-text {
-    font-family: 'Noto Serif Ethiopic', serif;
+    font-family: var(--letter-serif);
     font-size: 11pt;
     font-weight: 700;
     margin-top: 10px;
 }
 
-@media print {
-    .doc-header, .doc-header td {
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
-    }
-}
-
      /* ══ META ══ */
 .meta-row {
     display: flex; flex-direction: column; align-items: flex-end;
-    font-size: 9pt; color: #444; margin-bottom: 10px; text-align: right;
+    font-size: 9pt; color: #444; margin-bottom: calc(10px * var(--letter-spacing)); text-align: right;
 }
 .meta-row .ref { font-style: italic; }
 
@@ -936,7 +934,7 @@ foreach ($assignmentExperiences as $experience) {
            EXPERIENCE TABLE
         ═══════════════════════════════════════ */
         .experience-table-wrap {
-            margin: 14px 32px 0;
+            margin: calc(14px * var(--letter-spacing)) 32px 0;
             border: 1px solid var(--line);
             border-radius: 6px;
             overflow: hidden;
@@ -957,7 +955,7 @@ foreach ($assignmentExperiences as $experience) {
         }
 
         .experience-table th {
-            padding: 11px 10px;
+            padding: calc(11px * var(--letter-spacing)) 10px;
             text-align: center;
             font-weight: 700;
             border-right: 1px solid rgba(255,255,255,.15);
@@ -969,7 +967,7 @@ foreach ($assignmentExperiences as $experience) {
         }
 
         .experience-table td {
-            padding: 10px 8px;
+            padding: calc(10px * var(--letter-spacing)) 8px;
             border-top: 1px solid var(--line);
             vertical-align: middle;
         }
@@ -1028,62 +1026,6 @@ foreach ($assignmentExperiences as $experience) {
             font-style: italic;
         }
 
-        /* print */
-        @media print {
-
-            .experience-table-wrap {
-                break-inside: auto;
-                page-break-inside: auto;
-            }
-
-            .experience-table tr {
-                break-inside: avoid;
-                page-break-inside: avoid;
-            }
-
-            .experience-table thead {
-                display: table-header-group;
-            }
-
-            .experience-table tfoot {
-                display: table-footer-group;
-            }
-
-            body {
-                margin: 0;
-                padding: 0;
-            }
-
-            .page-wrap {
-                page-break-after: always;
-                overflow: visible !important;
-            }
-
-            .print-header,
-            .print-footer {
-                width: 100%;
-            }
-
-            .print-footer {
-                margin-top: 20px;
-            }
-
-            table,
-            tr,
-            td,
-            th {
-                page-break-inside: avoid !important;
-            }
-
-            .signature-block,
-            .employee-card,
-            .total-exp-box,
-            .experience-table-wrap {
-                page-break-inside: avoid !important;
-                break-inside: avoid !important;
-            }
-        }
-
         .badge-now {
             display: inline-block;
             padding: 2px 7px;
@@ -1105,8 +1047,8 @@ foreach ($assignmentExperiences as $experience) {
         }
 
         .total-exp-box {
-            margin-top: 14px;
-            padding: 14px 16px;
+            margin-top: calc(14px * var(--letter-spacing));
+            padding: calc(14px * var(--letter-spacing)) 16px;
             border: 1px solid var(--line);
             border-left: 4px solid var(--brand);
             border-radius: 6px;
@@ -1123,11 +1065,11 @@ foreach ($assignmentExperiences as $experience) {
 
         .main-letter-title {
             text-align: center;
-            font-family: 'Noto Serif Ethiopic', serif;
+            font-family: var(--letter-serif);
             font-size: 14pt;
             font-weight: 700;
             color: var(--brand);
-            margin: 16px 0 10px;
+            margin: calc(16px * var(--letter-spacing)) 0 calc(10px * var(--letter-spacing));
             line-height: 1.7;
         }
 
@@ -1136,7 +1078,7 @@ foreach ($assignmentExperiences as $experience) {
         ═══════════════════════════════════════ */
         .closing-greeting {
             text-align: right;
-            margin: 20px 32px 6px;
+            margin: calc(20px * var(--letter-spacing)) 32px calc(6px * var(--letter-spacing));
             font-size: 10pt;
             font-weight: 600;
             color: var(--ink);
@@ -1146,7 +1088,7 @@ foreach ($assignmentExperiences as $experience) {
            SIGNATURE BLOCK
         ═══════════════════════════════════════ */
         .signature-block {
-            margin: 8px 32px 0;
+            margin: calc(8px * var(--letter-spacing)) 32px 0;
             display: flex;
             justify-content: flex-end;
             page-break-inside: avoid;
@@ -1172,12 +1114,113 @@ foreach ($assignmentExperiences as $experience) {
             font-size: 8pt;
             color: var(--ink-muted);
         }
+
+        .letter-sheet {
+            width: 210mm;
+            /* Leave a fraction of a millimetre for printer rounding. */
+            height: 296.8mm;
+            display: grid;
+            grid-template-rows: auto minmax(0, 1fr) auto;
+            gap: 3mm;
+            padding: 8mm 0 6mm;
+        }
+        .letter-sheet .print-header {
+            padding-top: 0;
+        }
+        .letter-sheet .print-footer {
+            margin-top: 0;
+        }
+        .letter-body,
+        .letter-page-content,
+        .letter-section,
+        .letter-closing {
+            display: flow-root;
+            overflow-wrap: anywhere;
+        }
+        .letter-sheet .letter-body {
+            min-height: 0;
+            min-width: 0;
+            overflow: hidden;
+        }
+        .letter-page-content {
+            zoom: var(--letter-content-scale, 1);
+        }
+        .letter-measurement {
+            position: absolute;
+            top: 0;
+            left: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+        .letter-section .experience-table {
+            table-layout: fixed;
+        }
+        .study-table td:first-child {
+            width: 40px;
+        }
+        .letter-closing .total-exp-box {
+            margin-inline: 32px;
+        }
+        .dh-page .dh-value,
+        .page-footer-right {
+            white-space: nowrap;
+        }
+
+        @page {
+            size: A4 portrait;
+            margin: 0;
+        }
+
+        @media print {
+            html, body {
+                background: white;
+            }
+            .print-controls {
+                display: none;
+            }
+            .preview-shell {
+                max-width: none;
+                margin: 0;
+                overflow: visible;
+            }
+            .page-wrap {
+                box-shadow: none;
+                border-radius: 0;
+                margin: 0;
+            }
+            .letter-sheet {
+                break-inside: avoid;
+            }
+            .letter-sheet + .letter-sheet {
+                break-before: page;
+            }
+            .experience-table tr,
+            .letter-closing {
+                break-inside: avoid;
+            }
+        }
     </style>
 </head>
 <body>
 
 <!-- ══ PRINT CONTROLS (screen only) ══ -->
 <div class="print-controls">
+    <div class="letter-layout" role="group" aria-label="የገጽ አቀማመጥ">
+        <div class="letter-layout-field">
+            <label for="letter-content-size">የይዘት መጠን</label>
+            <output for="letter-content-size" id="letter-content-size-value">100%</output>
+            <input id="letter-content-size" type="range" min="75" max="115" value="100" disabled>
+        </div>
+        <div class="letter-layout-field">
+            <label for="letter-spacing">ክፍተት</label>
+            <output for="letter-spacing" id="letter-spacing-value">100%</output>
+            <input id="letter-spacing" type="range" min="65" max="120" value="100" disabled>
+        </div>
+        <div class="letter-layout-actions">
+            <button class="layout-button" type="button" id="letter-fit-page" disabled>በአንድ ገጽ አስማማ</button>
+            <button class="layout-button" type="button" id="letter-reset-layout" disabled>መደበኛ አቀማመጥ</button>
+        </div>
+    </div>
     <button class="btn-print" id="print-btn">
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
@@ -1185,9 +1228,10 @@ foreach ($assignmentExperiences as $experience) {
         </svg>
         አትም
     </button>
+    <p class="letter-layout-message" id="letter-layout-message" role="status" hidden></p>
 </div>
 
-<div class="preview-shell">
+<div class="preview-shell" id="letter-preview">
 <div class="page-wrap">
 <!-- ══ PRINT HEADER ══ -->
 <div class="print-header">
@@ -1195,8 +1239,10 @@ foreach ($assignmentExperiences as $experience) {
         <tr>
             <!-- Logo (spans both rows) -->
             <td class="dh-logo" rowspan="2">
-                <img src="<?= rtrim($_ENV['BASE_URL'] ?? '', '/') ?>/serve-file?file=<?= htmlspecialchars($_SESSION['user']['logo_url']) ?>&type=image"
-                     alt="Logo">
+                <?php if ($logo !== ''): ?>
+                    <img src="<?= htmlspecialchars($baseUrl . '/serve-file?' . http_build_query(['file' => $logo, 'type' => 'image'])) ?>"
+                         alt="Logo">
+                <?php endif; ?>
             </td>
 
             <!-- Institution name -->
@@ -1230,12 +1276,14 @@ foreach ($assignmentExperiences as $experience) {
             <!-- Page No. -->
             <td class="dh-page">
                 <div class="dh-label">Page No.</div>
-                <div class="dh-value">Page 1 of 1</div>
+                <div class="dh-value" data-letter-page-number></div>
             </td>
         </tr>
     </table>
 </div><!-- /.print-header -->
-  
+
+<div class="letter-body">
+<div class="letter-page-content">
 
     <!-- ═══════════════════════════════════════
          REPORT TITLE BAND
@@ -1247,7 +1295,7 @@ foreach ($assignmentExperiences as $experience) {
 <div class="meta-row">
     <span class="ref">
         ቁጥር:
-        <span class="ref-number-field" contenteditable="true" data-placeholder="_____/_____/___"><?= htmlspecialchars($employee['ref_number'] ?? '') ?></span>
+        <span class="ref-number-field" contenteditable="plaintext-only" data-placeholder="_____/_____/___"><?= htmlspecialchars($employee['ref_number'] ?? '') ?></span>
     </span>
     <span>
         ቀን:
@@ -1343,6 +1391,7 @@ foreach ($assignmentExperiences as $experience) {
     <!-- ═══════════════════════════════════════
          EXPERIENCE TABLE
     ═══════════════════════════════════════ -->
+    <section class="letter-section">
     <div class="section-heading">
         <div class="bar"></div>
         <h2>የሥራ ልምድ ዝርዝር</h2>
@@ -1542,9 +1591,11 @@ $employmentTypeLabels = [
         </table>
 
     </div>
+    </section>
 <?php if (!empty($delegateExperiences)): ?>
 
-<div class="section-heading" style="margin-top:18px;">
+<section class="letter-section">
+<div class="section-heading">
     <div class="bar"></div>
     <h2>በውክልና የሰሩበት ጊዜ</h2>
 </div>
@@ -1597,11 +1648,13 @@ $employmentTypeLabels = [
         </tbody>
     </table>
 </div>
+</section>
 
 <?php endif; ?>
     <?php if (!empty($studyLeaveRows)): ?>
 
-    <div class="section-heading" style="margin-top:18px;">
+    <section class="letter-section">
+    <div class="section-heading">
         <div class="bar"></div>
         <h2>በት/ት ላይ የቆዩበት ጊዜ</h2>
     </div>
@@ -1646,9 +1699,11 @@ $employmentTypeLabels = [
         </table>
 
     </div>
+    </section>
 
     <?php endif; ?>
 
+    <div class="letter-closing">
     <?php if ($grandTotalDays > 0): ?>
 
     <?php $netYMD = daysToYMD($grandTotalDays); ?>
@@ -1656,11 +1711,8 @@ $employmentTypeLabels = [
     <div class="total-exp-box">
         <span class="label">በአጠቃላይ
 
-        <?= formatDurationBadges($netYMD) ?> ያገለገሉ መሆናቸውን እንገልጻለን።
-        <?php if (!$positionEnd): ?>
-            ያገለገሉ እና አሁንም በማገልገል ላይ ያሉ መሆናቸውን እንገልጻለን።
-        <?php endif; ?>
-        <?= formatDurationBadges($netYMD) ?> ያገለገሉ መሆናቸውን እየገለጽን አሁንም በማገልገል ላይ ያሉ መሆናቸውን እንገልጻለን።
+        <?= formatDurationBadges($netYMD) ?>
+        <?= $positionEnd ? 'ያገለገሉ መሆናቸውን እንገልጻለን።' : 'ያገለገሉ እና አሁንም በማገልገል ላይ ያሉ መሆናቸውን እንገልጻለን።' ?>
         </span>
     </div>
 
@@ -1676,6 +1728,9 @@ $employmentTypeLabels = [
             <div class="sig-label"><?= $_SESSION['user']['first_name'].' '.$_SESSION['user']['father_name'] ?></div>
         </div>
     </div><!-- /.signature-block -->
+    </div><!-- /.letter-closing -->
+</div><!-- /.letter-page-content -->
+</div><!-- /.letter-body -->
 
     <!-- ══ PRINT FOOTER ══ -->
     <div class="print-footer">
@@ -1689,23 +1744,12 @@ $employmentTypeLabels = [
                     &nbsp;|&nbsp; ፖ.ሳ.ቁ <?= htmlspecialchars($_SESSION['user']['postal_code']) ?>
                 <?php endif; ?>
             </span>
-            <span class="page-footer-right page-num">ገጽ 1</span>
+            <span class="page-footer-right page-num" data-letter-footer-number></span>
         </div>
     </div><!-- /.print-footer -->
 
 </div><!-- /.page-wrap -->
 </div><!-- /.preview-shell -->
 
-<script nonce="<?php echo $GLOBALS['nonce']; ?>">
-    document.addEventListener('DOMContentLoaded', () => {
-        // Print button
-        const btn = document.getElementById('print-btn');
-        if (btn) btn.addEventListener('click', () => window.print());
-
-        // Page number in footer (screen preview only — CSS counters handle print)
-        const pageNums = document.querySelectorAll('.page-num');
-        pageNums.forEach(el => { el.textContent = 'ገጽ 1'; });
-    });
-</script>
 </body>
 </html>

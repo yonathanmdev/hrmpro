@@ -9,7 +9,7 @@ class DashboardOverview
     public const EMPLOYEE_CATEGORIES = ['employees', 'study-leave', 'annual-leave'];
     public const ADMIN_CATEGORIES = ['users', 'active-users', 'branches'];
 
-    private const STAFF_SCOPE = "e.organization_id = :organization AND e.branch_id = :branch
+    public const STAFF_SCOPE = "e.organization_id = :organization AND e.branch_id = :branch
         AND e.is_deleted <> 2 AND e.status NOT IN ('inactive', 'Onboarding')";
     private const STUDY_LEAVE = "e.status = 'Study Leave'";
     private const ANNUAL_LEAVE = "e.status = 'On Leave'";

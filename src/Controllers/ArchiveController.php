@@ -95,17 +95,12 @@ class ArchiveController extends BaseController {
                     'cert_type'    => $cert_type,
                     'file_url'     => $newFileName,   // null = keep old file in model
                     'updated_by'   => $registered_by,
-                    'employee_id'  => $employee_uuid, // for discipline update
                 ];
 
                 $result = $model->update($editData);
 
                 if ($result) {
                     $uploadedFileName = null;
-    $model->updateDisciplineIfNeeded(
-        $editData['employee_id'],  // this key exists
-        $editData['cert_type']
-    );
                     // ─── UPDATE AUDIT LOG ─────────────────────────────────
                     \App\Helpers\AuditHelper::log('archive_document_updated', 'archive', $document_id, null, [
                         'document_id'   => $document_id,
@@ -161,11 +156,6 @@ class ArchiveController extends BaseController {
 
             if ($result) {
                 $uploadedFileName = null;
-           if ($result) {
-    $model->updateDisciplineIfNeeded(
-        $archiveData['employee_id'],  // this key exists
-        $archiveData['cert_type']
-    );
                 // ─── CREATE AUDIT LOG ─────────────────────────────────
                 \App\Helpers\AuditHelper::log('archive_document_created', 'archive', $generatedId, null, [
                     'document_id'      => $generatedId,
@@ -192,20 +182,11 @@ class ArchiveController extends BaseController {
                     unlink($fullPath);
                 }
             }
-            if (!empty($newFileName)) {
-                $fullPath = dirname(__DIR__, 2) . '/storage/uploads/documents/' . $newFileName;
-                if (file_exists($fullPath)) {
-                    unlink($fullPath);
-                }
-            }
-
             $_SESSION['error'] = 'ስህተት ተፈጥሯል፡ ' . $e->getMessage();
             header("Location: " . $redirect_back);
             exit();
         }
     }
-}
-
 public function delete(): void
 {
     AuthHelper::checkRole(['hr_director', 'hr_officer']);
@@ -216,11 +197,10 @@ public function delete(): void
     $employeeId = trim((string) ($data['employeeId'] ?? ''));
     $reason = trim($data['reason']      ?? '');
     $password = $data['confirm_password'] ?? '';
-    $source = 'INDIVIDUAL';
     $adminId = (string) ($_SESSION['user']['id'] ?? '');
 
      // Validate input
-        if (!$id || !$reason || !$password || !$source) {
+        if (!Uuid::isValid($id) || !Uuid::isValid($employeeId) || !$reason || !$password) {
             echo json_encode([
                 'status'  => 'error',
                 'message' => 'ሁሉም መስኮች አስፈላጊ ናቸው።'
@@ -252,7 +232,7 @@ public function delete(): void
 
     try {
         $model  = new ArchiveModel($this->db);
-        $result = $model->deleteRecord($id, $employeeId, $adminId, $reason, $source);
+        $result = $model->deleteRecord($id, $employeeId, $organizationId, $branchId, $adminId);
 
         if ($result['status'] === 'success') {
             \App\Helpers\AuditHelper::log(

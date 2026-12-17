@@ -51,6 +51,7 @@
 const btn = document.getElementById('verify'), msg = document.getElementById('msg');
 
 function submitCode() {
+    if (btn.disabled) return;
     msg.textContent = '';
     btn.disabled = true;
     fetch('<?= rtrim($_ENV['BASE_URL'] ?? '', '/') ?>/verify-reset-otp', {

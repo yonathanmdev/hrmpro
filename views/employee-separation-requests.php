@@ -1,7 +1,8 @@
 <?php
 $escape = static fn ($value): string => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $formatDate = $formatDate ?? static fn ($value): string => $value ? substr($value, 0, 10) : '—';
-$requestsUrl = rtrim($_ENV['BASE_URL'], '/') . '/employee-separation-requests';
+$promotion = $promotion ?? false;
+$requestsUrl = rtrim($_ENV['BASE_URL'], '/') . ($promotion ? '/employee-promotion-requests' : '/employee-separation-requests');
 $detailUrl = rtrim($_ENV['BASE_URL'], '/') . '/employee-separation-request/';
 $reportUrl = rtrim($_ENV['BASE_URL'], '/') . '/employee-separation-report';
 $statusFilter = $statusFilter ?? 'all';
@@ -34,15 +35,15 @@ $branchName = $_SESSION['user']['branch_name'] ?? '';
     <div class="container-fluid">
         <div class="card card-primary card-outline">
             <div class="card-header d-flex flex-wrap justify-content-between align-items-center">
-                <h1 class="h6 m-0 font-weight-bold">የመልቀቂያ መዝገብ</h1>
+                <h1 class="h6 m-0 font-weight-bold"><?= $promotion ? 'የደረጃ ዕድገት ጥያቄዎች' : 'የመልቀቂያ መዝገብ' ?></h1>
                 <div class="mt-2 mt-sm-0">
                     <a href="<?= $escape($reportUrl) ?>" class="btn btn-sm btn-outline-primary">
                         <i class="fas fa-chart-bar mr-1" aria-hidden="true"></i> የመልቀቂያ ሪፖርት
                     </a>
                     <?php if ($role === 'hr_officer'): ?>
                         <button type="button" class="btn btn-sm btn-primary ml-1" data-toggle="modal"
-                                data-target="#employeeSearchModal" data-source="employee-separation">
-                            <i class="fas fa-plus mr-1" aria-hidden="true"></i> መልቀቂያ መሙያ
+                                data-target="#employeeSearchModal" data-source="<?= $promotion ? 'promotion' : 'employee-separation' ?>">
+                            <i class="fas fa-plus mr-1" aria-hidden="true"></i> <?= $promotion ? 'ደረጃ ዕድገት መመዝገብ' : 'መልቀቂያ መሙያ' ?>
                         </button>
                     <?php endif; ?>
                 </div>

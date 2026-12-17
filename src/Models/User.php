@@ -107,6 +107,25 @@ public function findById($id){
     $stmt->execute([$id]);
     return $stmt->fetch();
 }
+public function findPasswordResetTarget(string $id, array $admin): array|false
+{
+    $sql = "SELECT u.id, u.first_name, u.father_name, u.phone, u.email FROM users u
+        WHERE u.id = ? AND u.status = 'active' AND u.is_deleted = 0";
+    $params = [$id];
+    if ($admin['role'] === 'org_admin') {
+        $organization = $admin['organization_id'] ?? '';
+        $branch = $admin['branch_id'] ?? '';
+        if ($organization === '' || $branch === '') {
+            return false;
+        }
+        $sql .= " AND u.organization_id = ? AND (u.branch_id = ? OR (u.role = 'org_admin' AND EXISTS (
+            SELECT 1 FROM branches b WHERE b.id = u.branch_id AND b.organization_id = u.organization_id AND b.parent_id = ?)))";
+        $params = [$id, $organization, $branch, $branch];
+    }
+    $stmt = $this->db->prepare($sql);
+    $stmt->execute($params);
+    return $stmt->fetch(PDO::FETCH_ASSOC);
+}
 public function updateUser($id, $data)
 {
     // $id መኖሩን እና ባዶ አለመሆኑን ማረጋገጥ
@@ -152,10 +171,11 @@ public function verifyPassword(string $userId, string $password): bool
     return password_verify($password, $user['password']);
 }
 
-public function updatePassword(string $userId, string $hashedPassword, string $txtPassword): bool {
-    $sql = "UPDATE users SET password = ?, txt_password = ? WHERE id = ?";
+public function updatePassword(string $userId, string $hashedPassword): bool {
+    $sql = "UPDATE users SET password = ?, txt_password = NULL WHERE id = ? AND status = 'active' AND is_deleted = 0";
     $stmt = $this->db->prepare($sql);
-    return $stmt->execute([$hashedPassword, $txtPassword, $userId]);
+    $stmt->execute([$hashedPassword, $userId]);
+    return $stmt->rowCount() === 1;
 }
 public function softDelete(string $id, string $userId, string $reason, $source): array
 {

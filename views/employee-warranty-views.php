@@ -1,13 +1,12 @@
-<?php 
-use App\Helpers\EthiopianDateHelper; 
-$is_employee_warranty_edit_page = true; 
+<?php
+use App\Helpers\EthiopianDateHelper;
 
-// Convert start_date to Ethiopian calendar
-$startDateEth = [];
-if (!empty($warranty['created_at'])) {
-    $startDateParts = explode('-', $warranty['created_at']);
-    $startDateEth = EthiopianDateHelper::toEthCalendar($startDateParts[2], $startDateParts[1], $startDateParts[0]);
-}
+$is_employee_warranty_page = true;
+$baseUrl = rtrim($_ENV['BASE_URL'], '/');
+$letterUrl = $baseUrl . '/employee-warranty-letter/' . rawurlencode($warranty['id']);
+$escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
+$date = EthiopianDateHelper::parseGregorianDate(substr($warranty['created_at'] ?? '', 0, 10));
+$startDateEth = $date ? EthiopianDateHelper::toEthCalendar($date->format('d'), $date->format('m'), $date->format('Y')) : null;
 ?>
 <section class="content">
   <div class="container-fluid">
@@ -15,19 +14,22 @@ if (!empty($warranty['created_at'])) {
       <div class="card-header">
         <h3 class="card-title font-weight-bold">ዋስትና ማንሳት </h3>
         <div class="card-tools">
-          <a href="<?= rtrim($_ENV['BASE_URL'], '/') ?>/employee-warranty" class="btn btn-secondary text-white">
-           <i class="fas fa-times fa-lg"></i>
+          <a href="<?= $escape($letterUrl) ?>" class="btn btn-outline-primary btn-sm" target="_blank" rel="noopener">
+            <i class="fas fa-file-alt mr-1" aria-hidden="true"></i> ደብዳቤ
+          </a>
+          <a href="<?= $escape($baseUrl . '/employee-has-warranty') ?>" class="btn btn-secondary btn-sm" aria-label="ዝጋ">
+            <i class="fas fa-times" aria-hidden="true"></i>
           </a>
         </div>
       </div>
 
       <div class="card-body">
-        <form action="<?= rtrim($_ENV['BASE_URL'], '/') ?>/employee-warranty-release-process" 
+        <form action="<?= $escape($baseUrl . '/employee-warranty-release-process') ?>"
               method="POST" 
               enctype="multipart/form-data" 
               id="warrantyEditForm"
-              onsubmit="return confirm('እርግጠኛ ነዎት? ይህን ዋስትና ማንሳት ይፈልጋሉ?');">
-         
+              data-warranty-confirm="ይህን ዋስትና ማንሳት ይፈልጋሉ?">
+         <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
          <input type="hidden" name="employee_id" value="<?= htmlspecialchars($employee['uuid'] ?? '') ?>">
          <input type="hidden" name="record_id" value="<?= htmlspecialchars($warranty['id'] ?? '') ?>">
 
@@ -36,7 +38,7 @@ if (!empty($warranty['created_at'])) {
               <div class="form-group">
                 <label class="d-block">ፎቶ</label>
                 <?php if (!empty($employee['employee_image'])): ?>
-                    <img src="<?= rtrim($_ENV['BASE_URL'], '/') ?>/serve-file?file=<?= htmlspecialchars($employee['employee_image']) ?>&type=image" 
+                    <img src="<?= $escape($baseUrl . '/serve-file?' . http_build_query(['file' => $employee['employee_image'], 'type' => 'image'])) ?>"
                          alt="Employee Photo" 
                          class="img-thumbnail rounded shadow-sm" 
                          style="width: 140px; height: 150px; object-fit: cover; border: 2px solid #dee2e6;">
@@ -53,7 +55,7 @@ if (!empty($warranty['created_at'])) {
                 <div class="col-md-6">
                   <div class="form-group">
                     <label for="employee_name" class="text-primary">ሰራተኛ (Full Name)</label>
-                    <input type="text" class="form-control bg-light font-weight-bold" 
+                    <input type="text" class="form-control bg-light font-weight-bold" id="employee_name"
                            value="<?= htmlspecialchars(trim(($employee['first_name'] ?? '') . ' ' . ($employee['father_name'] ?? '') . ' ' . ($employee['g_father_name'] ?? ''))) ?>" 
                            readonly>
                   </div>
@@ -90,7 +92,7 @@ if (!empty($warranty['created_at'])) {
                         <!-- Valid From -->
                         <div class="col-md-6">
                             <div class="form-group">
-                                <label for="valid_from">
+                                <label for="warranty_type">
                                      የዋስትና ዓይነት
                                 </label>
                                 <input type="text" name="warranty_type" id="warranty_type"
@@ -101,13 +103,7 @@ if (!empty($warranty['created_at'])) {
  <div class="col-md-6">
               <div class="form-group">
                 <label for="eth_start_date"><i class="far fa-calendar-check"></i> የተሰጥበት ቀን</label>
-                <input type="text" 
-                       class="ethiopian-date form-control border-info" 
-                       name="eth_start_date" 
-                       data-rule="past" 
-                       placeholder="ቀን/ወር/ዓ.ም" 
-                       readonly 
-                       style="background-color: #fff; cursor: pointer;"
+                <input type="text" class="form-control bg-light" id="eth_start_date" readonly
                        value="<?= !empty($startDateEth) ? EthiopianDateHelper::getMonthName($startDateEth['month']) . ' ' . $startDateEth['day'] . ' ' . $startDateEth['year'] : '' ?>" >
               </div>
             </div>
@@ -131,8 +127,8 @@ if (!empty($warranty['created_at'])) {
                     <label class="font-weight-bold mb-2 text-nowrap">
                         <i class="fas fa-file-pdf text-danger"></i> የዋስትና ሰነድ
                     </label>
-                    <a href="<?= rtrim($_ENV['BASE_URL'], '/') ?>/serve-file?file=<?= htmlspecialchars($warranty['file_url']) ?>&type=document"
-                       target="_blank"
+                    <a href="<?= $escape($baseUrl . '/serve-file?' . http_build_query(['file' => $warranty['file_url'], 'type' => 'document'])) ?>"
+                       target="_blank" rel="noopener"
                        class="btn btn-outline-info btn-sm w-100">
                         <i class="fas fa-eye"></i> ፋይሉን ይመልከቱ
                     </a>
@@ -147,7 +143,8 @@ if (!empty($warranty['created_at'])) {
                         <i class="fas fa-upload text-primary"></i> ዋስትና የተነሳበት ሰነድ
                     </label>
                     <div class="custom-file">
-                        <input type="file" name="warranty_file" class="custom-file-input" id="attachment" required>
+                        <input type="file" name="warranty_file" class="custom-file-input" id="attachment"
+                               accept=".pdf,.jpeg,.jpg,.png" required>
                         <label class="custom-file-label" for="attachment">ሰነድ ይምረጡ...</label>
                     </div>
                 </div>
@@ -160,11 +157,11 @@ if (!empty($warranty['created_at'])) {
 
           <div class="row mt-4">
             <div class="col-md-12 d-flex justify-content-end">
-                <a href="<?= rtrim($_ENV['BASE_URL'], '/') ?>/employee-warranty" class="btn btn-default mr-2 px-4">
+                <a href="<?= $escape($baseUrl . '/employee-has-warranty') ?>" class="btn btn-default mr-2 px-4">
                     ዝጋ
                 </a>
                 <button type="submit" class="btn btn-primary px-4">
-                    <i class="fas fa-save"></i> መረጃውን መዝግብ
+                    <i class="fas fa-unlock-alt" aria-hidden="true"></i> ዋስትናውን አንሳ
                 </button>
             </div>
           </div>

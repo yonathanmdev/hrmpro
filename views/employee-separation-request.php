@@ -5,6 +5,8 @@ $escape = static fn ($value): string => htmlspecialchars((string) $value, ENT_QU
 $formatDate = $formatDate ?? static fn ($value): string => $value ? substr($value, 0, 10) : '—';
 $baseUrl = rtrim($_ENV['BASE_URL'], '/');
 $status = $record['status'];
+$promotion = $record['reason'] === 'promotion';
+$requestsUrl = $baseUrl . ($promotion ? '/employee-promotion-requests' : '/employee-separation-requests');
 $details = $record['form_details'] ?? [];
 $trainingProfession = trim($details['training_profession'] ?? '');
 $unusedLeaveDays = $details['unused_leave_days'] ?? null;
@@ -17,6 +19,7 @@ $badges = [
     'reopened' => 'warning',
 ];
 $internal = $record['movement'] === 'internal';
+$title = $promotion ? 'የደረጃ ዕድገት ዝርዝር' : ($internal ? 'የመደብ ሽግግር ዝርዝር' : 'የመልቀቂያ ዝርዝር');
 $appliedInternal = $internal && $status === 'completed';
 $canApprove = $canApprove ?? true;
 $effectiveDate = EthiopianDateHelper::parseGregorianDate($record['effective_date']);
@@ -58,9 +61,9 @@ $positionLabel = static function (?string $name, ?string $code): string {
     <div class="container-fluid">
         <div class="card card-primary card-outline">
             <div class="card-header d-flex flex-wrap justify-content-between align-items-center">
-                <h1 class="h6 m-0 font-weight-bold"><?= $internal ? 'የመደብ ሽግግር ዝርዝር' : 'የመልቀቂያ ዝርዝር' ?></h1>
+                <h1 class="h6 m-0 font-weight-bold"><?= $escape($title) ?></h1>
                 <div class="mt-2 mt-sm-0">
-                    <a href="<?= $escape($baseUrl . '/employee-separation-requests') ?>" class="btn btn-sm btn-outline-secondary">ወደ መዝገብ ተመለስ</a>
+                    <a href="<?= $escape($requestsUrl) ?>" class="btn btn-sm btn-outline-secondary">ወደ መዝገብ ተመለስ</a>
                     <?php if (!$internal && $status === 'approved' && !empty($hasArchive)): ?>
                         <a href="<?= $escape($baseUrl . '/employee-separation-archive/' . rawurlencode($record['id'])) ?>" class="btn btn-sm btn-outline-primary">
                             <i class="fas fa-archive mr-1" aria-hidden="true"></i> የሠራተኛውን ማህደር እይ

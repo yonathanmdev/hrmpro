@@ -140,10 +140,6 @@ class EmployeeOnleaveController extends BaseController
         $today = $this->leaveToday()->format('Y-m-d');
         $this->render('employee-leave-take', compact('employee', 'balances', 'today', 'csrfToken', 'draft',
             'usage', 'trackingFilter', 'employeeFilter'));
-    // Check first before using $employee data
-    if (!$employee) {
-        header("Location:" . $_ENV['BASE_URL'] . "/dashboard?error=employee_not_found");
-        exit;
     }
 
     public function storeLeaveUsage(): void

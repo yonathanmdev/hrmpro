@@ -27,6 +27,12 @@ class EmployeeSeparationController extends BaseController
         $this->renderForm($organization, $branch, $params['uuid'] ?? '');
     }
 
+    public function showPromotionForm(array $params = []): void
+    {
+        [$organization, $branch] = $this->scope(['hr_officer']);
+        $this->renderForm($organization, $branch, $params['uuid'] ?? '', promotion: true);
+    }
+
     public function showEdit(array $params = []): void
     {
         AuthHelper::checkRole(['hr_officer']);
@@ -38,15 +44,17 @@ class EmployeeSeparationController extends BaseController
         $this->renderForm($record['organization_id'], $record['branch_id'], $record['employee_uuid'], $record);
     }
 
-    private function renderForm(string $organization, string $branch, string $uuid, ?array $editingRequest = null): void
-    {
+    private function renderForm(
+        string $organization, string $branch, string $uuid, ?array $editingRequest = null, bool $promotion = false
+    ): void {
         $today = $this->today();
+        $requestsPath = $promotion ? '/employee-promotion-requests' : '/employee-separation-requests';
         try {
             $model = new EmployeeSeparation($this->db);
             $employee = Uuid::isValid($uuid) ? $model->findEmployee($organization, $branch, $uuid) : false;
             if (!$employee) {
                 $_SESSION['error'] = 'በሥራ ላይ ያለ ሠራተኛ ይምረጡ።';
-                $this->redirect('/employee-separation-requests');
+                $this->redirect($requestsPath);
             }
             $positions = array_filter((new Position($this->db))->getActiveJobsByBranch($branch),
                 static fn (array $job): bool => $job['id'] !== $employee['job_property_id']);
@@ -57,15 +65,15 @@ class EmployeeSeparationController extends BaseController
         } catch (PDOException $e) {
             error_log('Could not open separation form: ' . $e->getMessage());
             $_SESSION['error'] = 'የመልቀቂያ ቅጹን መክፈት አልተቻለም።';
-            $this->redirect('/employee-separation-requests');
+            $this->redirect($requestsPath);
         }
 
-        $draftKey = $editingRequest['id'] ?? $uuid;
+        $draftKey = $editingRequest['id'] ?? ($promotion ? 'promotion/' . $uuid : $uuid);
         $draft = $_SESSION['separation_draft'][$draftKey] ?? [];
         unset($_SESSION['separation_draft'][$draftKey]);
         $csrfToken = $this->csrfToken();
         $this->render('employee-separation', compact('employee', 'positions', 'draft', 'today', 'csrfToken',
-            'unusedLeaveDays', 'trainingProfession', 'editingRequest') + $this->viewLabels());
+            'unusedLeaveDays', 'trainingProfession', 'editingRequest', 'promotion') + $this->viewLabels());
     }
 
     public function submit(): void
@@ -73,29 +81,35 @@ class EmployeeSeparationController extends BaseController
         $this->saveForm(false);
     }
 
+    public function submitPromotion(): void
+    {
+        $this->saveForm(false, promotion: true);
+    }
+
     public function update(): void
     {
         $this->saveForm(true);
     }
 
-    private function saveForm(bool $editing): void
+    private function saveForm(bool $editing, bool $promotion = false): void
     {
         [$organization, $branch] = $this->postScope(['hr_officer']);
         $employee = $this->postText('employee_uuid');
         $id = $editing ? $this->postText('request_id') : Uuid::uuid4()->toString();
         if (!Uuid::isValid($employee) || !Uuid::isValid($id)) {
             $_SESSION['error'] = 'ትክክለኛ ሠራተኛና ጥያቄ ይምረጡ።';
-            $this->redirect('/employee-separation-requests');
+            $this->redirect($promotion ? '/employee-promotion-requests' : '/employee-separation-requests');
         }
-        $draftKey = $editing ? $id : $employee;
-        $formPath = $editing ? '/employee-separation-edit/' . $id : '/employee-separation/' . $employee;
+        $draftKey = $editing ? $id : ($promotion ? 'promotion/' . $employee : $employee);
+        $formPath = $editing ? '/employee-separation-edit/' . $id
+            : ($promotion ? '/employee-promotion/' : '/employee-separation/') . $employee;
         $revision = $this->postRevision();
         if ($editing && $revision === null) {
             $_SESSION['error'] = $this->domainMessage(new DomainException('request_changed'));
             $this->redirect($formPath);
         }
 
-        $reason = $this->postText('reason');
+        $reason = $promotion ? 'promotion' : $this->postText('reason');
         $movement = in_array($reason, EmployeeSeparation::INTERNAL_REASONS, true) ? $this->postText('movement') : 'external';
         $effectiveDate = $this->postText('effective_date');
         $paidThrough = $this->postText('last_salary_paid_through');
@@ -167,6 +181,16 @@ class EmployeeSeparationController extends BaseController
 
     public function showRequests(): void
     {
+        $this->renderRequests();
+    }
+
+    public function showPromotionRequests(): void
+    {
+        $this->renderRequests(promotion: true);
+    }
+
+    private function renderRequests(bool $promotion = false): void
+    {
         [$organization, $branch] = $this->scope(self::HR_ROLES);
         $status = $_GET['status'] ?? '';
         $statusFilter = is_string($status) && isset(self::STATUSES[$status]) ? $status : 'all';
@@ -182,7 +206,8 @@ class EmployeeSeparationController extends BaseController
         try {
             $pagination = (new EmployeeSeparation($this->db))->paginateRequests(
                 $organization, $branch, $statusFilter === 'all' ? null : $statusFilter, $search, $page, $perPage,
-                ['reason' => self::REASONS, 'status' => self::STATUSES]
+                ['reason' => self::REASONS, 'status' => self::STATUSES],
+                $promotion ? 'promotion' : null
             );
             $records = $pagination['records'];
         } catch (PDOException $e) {
@@ -190,7 +215,7 @@ class EmployeeSeparationController extends BaseController
             $loadError = true;
             http_response_code(500);
         }
-        $this->render('employee-separation-requests', compact('records', 'statusFilter', 'search', 'pageSizes', 'pagination', 'loadError')
+        $this->render('employee-separation-requests', compact('records', 'statusFilter', 'search', 'pageSizes', 'pagination', 'loadError', 'promotion')
             + $this->viewLabels());
     }
 
@@ -416,6 +441,7 @@ class EmployeeSeparationController extends BaseController
             'invalid_education_evidence' => 'የትምህርት ማስረጃው ከተመዘገበው ጋር ተመሳሳይ ወይም የተለየ መሆኑን ይምረጡ።',
             'invalid_training_profession' => 'በአዲሱ የትምህርት ማስረጃ ላይ ያለውን ሙያ እስከ 255 ፊደላት ድረስ ያስገቡ።',
             'employee_unavailable' => 'ሠራተኛው በዚህ ቅርንጫፍ በሥራ ላይ አልተገኘም።',
+            'external_employee_on_leave' => 'ለውጭ መልቀቂያ፣ የሠራተኛው ወደ ሥራ መመለስ በቅድሚያ መመዝገብ አለበት።',
             'pending_request' => 'ለዚህ ሠራተኛ አስቀድሞ ውሳኔ የሚጠብቅ ጥያቄ አለ።',
             'position_unavailable' => 'የተመረጠው አዲስ መደብ አሁን ክፍት አይደለም። ሌላ መደብ ይምረጡ።',
             'previous_position_unavailable' => 'የቀድሞው መደብ አሁን መመለስ አይቻልም። መደቡ ክፍትና በሥራ ላይ መሆኑን ያረጋግጡ።',
