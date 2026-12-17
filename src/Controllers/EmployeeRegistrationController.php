@@ -137,13 +137,6 @@ public function handleEdit($params = []) {
         exit();
     }
 
-    $validationErrors = $this->validateEmployeeData($_POST);
-    if (!empty($validationErrors)) {
-        $_SESSION['error'] = implode('<br>', $validationErrors);
-        header("Location: " . $redirectUrl);
-        exit();
-    }
-
     $employeeModel   = new EmployeeRegistration($this->db);
     $currentEmployee = $employeeModel->getEmployeeByUuid($uuid);
 
@@ -153,8 +146,26 @@ public function handleEdit($params = []) {
         exit();
     }
 
+    $approvedAssignmentStart = $currentEmployee['approved_assignment_start_date'] ?? null;
+    $validationData = $_POST;
+    if ($approvedAssignmentStart) {
+        $validationData['date_of_employed'] = $currentEmployee['original_hire_date'] ?? $currentEmployee['date_of_employed'];
+    }
+    $validationErrors = $this->validateEmployeeData($validationData);
+    if (!empty($validationErrors)) {
+        $_SESSION['error'] = implode('<br>', $validationErrors);
+        header("Location: " . $redirectUrl);
+        exit();
+    }
+
     $oldJobId   = $currentEmployee['job_property_id'];
     $newJobId   = trim($_POST['job_property_id'] ?? '');
+    $expectedJobId = $_POST['original_job_property_id'] ?? $oldJobId;
+    if ($expectedJobId !== $oldJobId || ($currentEmployee['status'] === 'inactive' && $newJobId !== $oldJobId)) {
+        $_SESSION['error'] = 'የሠራተኛውን የመደብ መረጃ ከፍተው ያረጋግጡ።';
+        header("Location: " . $redirectUrl);
+        exit();
+    }
     $employeeId = trim($currentEmployee['employee_id']);
 
     $uploads = [];
@@ -224,6 +235,7 @@ public function handleEdit($params = []) {
             'phone_number'          => trim($_POST['phone_number'] ?? '') ?: null,
             'yegabcha_huneta'       => trim($_POST['yegabcha_huneta'] ?? ''),
             'job_property_id'       => $newJobId,
+            'date_of_employed'      => $approvedAssignmentStart ?? (trim($_POST['date_of_employed'] ?? '') ?: null),
             'date_of_employed'      => trim($_POST['date_of_employed'] ?? '') ?: null,
             'level_of_education'    => trim($_POST['level_of_education'] ?? ''),
             'department'            => trim($_POST['department'] ?? '') ?: null,
@@ -241,6 +253,8 @@ public function handleEdit($params = []) {
             'remark'                => trim($_POST['remark'] ?? '') ?: null,
         ];
 
+        // ── Persist ───────────────────────────────────────────────────────────
+    if ($employeeModel->updateEmployee($uuid, $data, $guarantorData, $expectedJobId)) {
         $removeGuarantor = !$needsGuarantor && !empty($existingGuarantor);
         $saved = $employeeModel->updateEmployee($uuid, $data, $guarantorData, $removeGuarantor);
     } catch (\PDOException $e) {

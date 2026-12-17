@@ -71,6 +71,30 @@ function calcNetExperience(int $totalDays, string $expStart, ?string $expEnd, ar
     ];
 }
 
+function calcNetExperienceOutsideAssignments(string $start, string $end, array $assignments, array $studyLeaves): int {
+    $uncovered = [];
+    foreach ($assignments as [$assignmentStart, $assignmentEnd]) {
+        $uncoveredEnd = min($end, $assignmentStart);
+        if ($start < $uncoveredEnd) {
+            $uncovered[] = [$start, $uncoveredEnd];
+        }
+        $start = max($start, $assignmentEnd);
+        if ($start >= $end) {
+            break;
+        }
+    }
+    if ($start < $end) {
+        $uncovered[] = [$start, $end];
+    }
+
+    $netDays = 0;
+    foreach ($uncovered as [$periodStart, $periodEnd]) {
+        $duration = calcDuration($periodStart, $periodEnd);
+        $netDays += calcNetExperience($duration['total_days'], $periodStart, $periodEnd, $studyLeaves)['net_days'];
+    }
+    return $netDays;
+}
+
 function daysToYMD(int $days): array {
     $start = new DateTime('@0');
     $end   = new DateTime('@' . ($days * 86400));
@@ -131,11 +155,25 @@ $todayParts = explode('-', $todayStr);
 $todayEth   = EthiopianDateHelper::toEthCalendar($todayParts[2], $todayParts[1], $todayParts[0]);
 
 // ── Hire date in Ethiopian calendar ──────────────────────────────────────────
-$hireStart = $employee['date_of_employed'] ?? null;
+$hireStart = $employee['original_hire_date'] ?? $employee['date_of_employed'] ?? null;
 $hireEth   = null;
 if ($hireStart) {
     $hp      = explode('-', $hireStart);
     $hireEth = EthiopianDateHelper::toEthCalendar($hp[2], $hp[1], $hp[0]);
+}
+$positionStart = $positionPeriod['start_date'] ?? $employee['date_of_employed'] ?? $hireStart;
+$positionEnd = $positionPeriod['end_date'] ?? null;
+$archivedPositionExperienceIds = $positionPeriod['experience_ids'] ?? [];
+$experienceOffice = static fn (array $experience): string => mb_strtolower(trim($experience['company_name'] ?? ''), 'UTF-8');
+$assignmentEnds = [];
+$assignmentsByOfficeAndType = [];
+$assignmentExperiences = array_filter($experiences ?? [], static fn (array $experience): bool =>
+    !empty($experience['end_date']) && in_array($experience['id'] ?? null, $archivedPositionExperienceIds, true));
+usort($assignmentExperiences, static fn (array $a, array $b): int => $a['start_date'] <=> $b['start_date']);
+foreach ($assignmentExperiences as $experience) {
+    $end = (new DateTimeImmutable($experience['end_date']))->modify('+1 day')->format('Y-m-d');
+    $assignmentEnds[$experience['id']] = $end;
+    $assignmentsByOfficeAndType[$experienceOffice($experience)][$experience['employment_type']][] = [$experience['start_date'], $end];
 }
 ?>
 <!DOCTYPE html>
@@ -1240,7 +1278,7 @@ if ($hireStart) {
             <div class="report-meta-item">
                 <span class="meta-value">
                    የ<?= htmlspecialchars($_SESSION['user']['branch_name'] ?? '') ?>
-                   የስራ ባልደረባ የሆኑት አቶ/ወ/ሮ/ወ/ሪት
+                   የስራ ባልደረባ <?= $positionEnd ? 'የነበሩት' : 'የሆኑት' ?> አቶ/ወ/ሮ/ወ/ሪት
                    <?= htmlspecialchars(trim(($employee['first_name'] ?? '') . ' ' . ($employee['father_name'] ?? '') . ' ' . ($employee['g_father_name'] ?? ''))) ?>
                    የተባሉት ሠራተኛ የስራ ልምድ ማስረጃ ይሠጠኝ በማለት በቀን
                    <?= EthiopianDateHelper::getMonthName($todayEth['month']) ?> <?= $todayEth['day'] ?> <?= $todayEth['year'] ?> ዓ.ም
@@ -1336,29 +1374,28 @@ if ($hireStart) {
             <!-- ═══════════════════════════════
                  MAIN EMPLOYMENT
             ═══════════════════════════════ -->
-            <?php if (!empty($employee['date_of_employed'])): ?>
+            <?php if ($positionStart && (!$positionEnd || $positionEnd >= $positionStart)): ?>
 
                 <?php
-                $expStart = $employee['date_of_employed'];
+                $expStart = $positionStart;
+                $hasStudyCutoff = !$positionEnd && $isOnStudyLeave && $activeLeave;
+                $expEnd = $positionEnd ?? ($hasStudyCutoff ? $activeLeave['start_date'] : $todayStr);
+                $priorLeaves = $studyLeaves;
 
-                if ($isOnStudyLeave && $activeLeave) {
-                    $expEnd = $activeLeave['start_date'];
-
+                if ($hasStudyCutoff) {
                     $priorLeaves = array_values(array_filter(
                         $studyLeaves,
                         fn($l) => $l['start_date'] !== $activeLeave['start_date']
                     ));
-                } else {
-                    $expEnd = $todayStr;
-                    $priorLeaves = $studyLeaves;
                 }
 
-                $rawDuration = calcDuration($expStart, $expEnd);
+                $durationEnd = $positionEnd ? (new DateTimeImmutable($positionEnd))->modify('+1 day')->format('Y-m-d') : $expEnd;
+                $rawDuration = calcDuration($expStart, $durationEnd);
 
                 $net = calcNetExperience(
                     $rawDuration['total_days'],
                     $expStart,
-                    $expEnd,
+                    $durationEnd,
                     $priorLeaves
                 );
 
@@ -1390,7 +1427,7 @@ if ($hireStart) {
 
                         እስከ
 
-                        <?php if ($isOnStudyLeave && $activeLeave): ?>
+                        <?php if ($positionEnd || $hasStudyCutoff): ?>
 
                             <?= EthiopianDateHelper::getMonthName($endEth['month']) ?>
                             <?= $endEth['day'] ?>
@@ -1418,19 +1455,25 @@ if ($hireStart) {
                 <?php foreach ($regularExperiences as $exp): ?>
 
                     <?php
+                    $assignmentEnd = $assignmentEnds[$exp['id'] ?? ''] ?? null;
+                    $durationEnd = $assignmentEnd ?? $exp['end_date'] ?? null;
                     $rawDuration = calcDuration(
                         $exp['start_date'],
-                        $exp['end_date'] ?? null
+                        $durationEnd
                     );
 
                     $net = calcNetExperience(
                         $rawDuration['total_days'],
                         $exp['start_date'],
-                        $exp['end_date'] ?? null,
+                        $durationEnd,
                         $studyLeaves
                     );
 
-                    $grandTotalDays += $net['net_days'];
+                    $covered = $assignmentsByOfficeAndType[$experienceOffice($exp)][$exp['employment_type'] ?? ''] ?? [];
+                    // Retain the row's individual duration while counting its overlapping assignment days once in the total.
+                    $grandTotalDays += !$assignmentEnd && $covered
+                        ? calcNetExperienceOutsideAssignments($exp['start_date'], $durationEnd ?? $todayStr, $covered, $studyLeaves)
+                        : $net['net_days'];
                     $grandDeducted  += $net['deducted_days'];
 
                     $sp = explode('-', $exp['start_date']);
@@ -1613,6 +1656,10 @@ $employmentTypeLabels = [
     <div class="total-exp-box">
         <span class="label">በአጠቃላይ
 
+        <?= formatDurationBadges($netYMD) ?> ያገለገሉ መሆናቸውን እንገልጻለን።
+        <?php if (!$positionEnd): ?>
+            ያገለገሉ እና አሁንም በማገልገል ላይ ያሉ መሆናቸውን እንገልጻለን።
+        <?php endif; ?>
         <?= formatDurationBadges($netYMD) ?> ያገለገሉ መሆናቸውን እየገለጽን አሁንም በማገልገል ላይ ያሉ መሆናቸውን እንገልጻለን።
         </span>
     </div>

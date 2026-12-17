@@ -49,7 +49,7 @@
       <!-- Notifications Dropdown Menu -->
       
       <li class="nav-item dropdown">
-        <a class="nav-link" data-toggle="dropdown" href="#">
+        <a class="nav-link" id="notification-bell" data-toggle="dropdown" href="#">
           <i class="far fa-bell"></i>
           <span class="badge badge-danger navbar-badge" id="total-count">0</span>
         </a>
@@ -77,6 +77,12 @@
           <a href="<?= rtrim($_ENV['BASE_URL'], '/') ?>/employee-deletion-requests" class="dropdown-item" id="employee-deletion-request-item">
              <i class="fas fa-dollar-sign mr-2"></i> ያልጸደቀ ሰራተኛ መረጃ መሰረዝ
             <span class="float-right badge badge-danger" id="employee-deletion-request-count">0</span>
+          </a>
+          <div class="dropdown-divider" id="employee-separation-request-divider" hidden></div>
+          <a href="<?= htmlspecialchars(rtrim($_ENV['BASE_URL'], '/') . '/employee-separation-requests?status=pending') ?>"
+             class="dropdown-item" id="employee-separation-request-item" hidden>
+            <i class="fas fa-user-tag mr-2" aria-hidden="true"></i> ያልጸደቁ የመልቀቂያ ጥያቄዎች
+            <span class="float-right badge badge-danger" id="employee-separation-request-count">0</span>
           </a>
             <?php endif; ?>
           <div class="dropdown-divider"></div>

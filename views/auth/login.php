@@ -13,6 +13,8 @@ if (session_status() === PHP_SESSION_NONE) {
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500&display=swap">
     <link rel="stylesheet" href="public/plugins/fontawesome-free/css/all.min.css">
+    <link rel="stylesheet" href="public/css/request-loader.css">
+    <script src="public/js/request-loader.js" defer></script>
     <style>
         *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -392,6 +394,7 @@ if (session_status() === PHP_SESSION_NONE) {
     </style>
 </head>
 <body>
+<?php require __DIR__ . '/../partials/request-loader.php'; ?>
 
 <div class="page">
 

@@ -76,13 +76,34 @@ function fetchEmployeeDeletionRequestCount() {
         })
         .catch(error => console.error('Employee Deletion Request notification error:', error));
 }
+function fetchEmployeeSeparationRequestCount() {
+    const item = document.getElementById('employee-separation-request-item');
+    const badge = document.getElementById('employee-separation-request-count');
+    const divider = document.getElementById('employee-separation-request-divider');
+    if (!item || !badge) return;
+
+    fetch(NOTIFICATION_URLS.employee_separation_request, { headers: { Accept: 'application/json' } })
+        .then(response => {
+            if (!response.ok) throw new Error('Employee separation count is unavailable.');
+            return response.json();
+        })
+        .then(({ count }) => {
+            const pending = Number(count) || 0;
+            item.hidden = pending <= 0;
+            if (divider) divider.hidden = item.hidden;
+            badge.textContent = pending;
+            updateTotalCount();
+        })
+        .catch(error => console.error('Employee separation notification error:', error));
+}
 function updateTotalCount() {
     // የሁለቱንም ድምር ለመያዝ
     const onboarding = parseInt(document.getElementById('onboarding-count')?.textContent) || 0;
     const scholarship = parseInt(document.getElementById('scholarship-count')?.textContent) || 0;
     const debtSuspension = parseInt(document.getElementById('debt-suspension-count')?.textContent) || 0;
     const employeeDeletionRequest = parseInt(document.getElementById('employee-deletion-request-count')?.textContent) || 0;
-    const total = onboarding + scholarship + debtSuspension + employeeDeletionRequest;
+    const employeeSeparationRequest = parseInt(document.getElementById('employee-separation-request-count')?.textContent) || 0;
+    const total = onboarding + scholarship + debtSuspension + employeeDeletionRequest + employeeSeparationRequest;
     const badge = document.getElementById('total-count');
     const label = document.getElementById('total-notifications');
 
@@ -106,7 +127,9 @@ function fetchAllNotifications() {
     fetchScholarshipCount(); // አዲሱ ጥሪ
     fetchDebtSuspensionCount();
     fetchEmployeeDeletionRequestCount();
+    fetchEmployeeSeparationRequestCount();
 }
 
 fetchAllNotifications();
+document.getElementById('notification-bell')?.addEventListener('click', fetchEmployeeSeparationRequestCount);
 setInterval(fetchAllNotifications, 30000); // በየ 30 ሰከንዱ ቼክ ያደርጋል

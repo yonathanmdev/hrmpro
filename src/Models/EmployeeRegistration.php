@@ -11,23 +11,28 @@ class EmployeeRegistration {
     }
 public function assignJob(string $newJobId, string $branchId, ?string $oldJobId = null): void
 {
-    // 🔒 lock new job
-    $stmt = $this->db->prepare("
-        SELECT id, allow_multiple, vacancy_count, current_filled
-        FROM job_property
-        WHERE id = ?
-        AND branch_id = ?
-        AND is_deleted = 0
-        AND status = 'active'
-        FOR UPDATE
-    ");
-    $stmt->execute([$newJobId, $branchId]);
-    $newJob = $stmt->fetch(\PDO::FETCH_ASSOC);
-
-    if (!$newJob) {
-        throw new \Exception("Invalid job");
+    if ($newJobId === $oldJobId) {
+        return;
     }
 
+    $jobIds = $oldJobId ? [$oldJobId, $newJobId] : [$newJobId];
+    sort($jobIds, SORT_STRING);
+    $stmt = $this->db->prepare("
+        SELECT id, allow_multiple, vacancy_count, current_filled, is_deleted, status
+        FROM job_property
+        WHERE id = ? AND branch_id = ?
+        FOR UPDATE
+    ");
+    $jobs = [];
+    foreach ($jobIds as $id) {
+        $stmt->execute([$id, $branchId]);
+        $jobs[$id] = $stmt->fetch(PDO::FETCH_ASSOC);
+        $stmt->closeCursor();
+    }
+
+    $newJob = $jobs[$newJobId];
+    if (!$newJob || (int) $newJob['is_deleted'] !== 0 || $newJob['status'] !== 'active') {
+        throw new \Exception("Invalid job");
     // 🔁 if changing job → release old job
     if ($oldJobId && $oldJobId !== $newJobId) {
 
@@ -52,10 +57,13 @@ public function assignJob(string $newJobId, string $branchId, ?string $oldJobId 
         }
     }
 
-    // ➕ increment new job
+    if ($oldJobId && $jobs[$oldJobId]) {
+        $this->db->prepare('UPDATE job_property SET current_filled = GREATEST(COALESCE(current_filled, 0) - 1, 0) WHERE id = ?')
+            ->execute([$oldJobId]);
+    }
     $stmt = $this->db->prepare("
         UPDATE job_property
-        SET current_filled = current_filled + 1
+        SET current_filled = GREATEST(COALESCE(current_filled, 0), 0) + 1
         WHERE id = ?
     ");
     $stmt->execute([$newJobId]);
@@ -178,9 +186,13 @@ $this->assignJob($data['job_property_id'], $data['branch_id']);            // In
     }
 
     public function getEmployeeByUuid(string $uuid) {
+        $hireDate = EmployeeSeparation::originalHireDateSql();
+        $approvedDate = self::approvedAssignmentStartSql();
         $sql = "
             SELECT 
                 e.*,
+                {$hireDate} AS original_hire_date,
+                {$approvedDate} AS approved_assignment_start_date,
                 jp.job_name,
                 jp.salary,
                 jp.dereja,
@@ -196,13 +208,24 @@ $this->assignJob($data['job_property_id'], $data['branch_id']);            // In
         return $stmt->fetch(\PDO::FETCH_ASSOC);
     }
 
+    private static function approvedAssignmentStartSql(): string
+    {
+        return "(SELECT s.effective_date FROM employee_separations s
+            WHERE s.employee_uuid = e.uuid AND s.organization_id = e.organization_id AND s.branch_id = e.branch_id
+              AND s.movement = 'internal' AND s.status = 'completed'
+            ORDER BY s.effective_date DESC, s.registered_date DESC, s.id DESC LIMIT 1)";
+    }
+
+    public function updateEmployee(string $uuid, array $data, ?array $guarantorData = null, ?string $expectedJobId = null): bool {
     public function updateEmployee(string $uuid, array $data, ?array $guarantorData = null, bool $removeGuarantor = false): bool {
         try {
             // Start transaction
             $this->db->beginTransaction();
 
-            // Get current employee data for comparison
-            $currentEmployee = $this->getEmployeeByUuid($uuid);
+            $lock = $this->db->prepare('SELECT branch_id, job_property_id, status FROM employees_table WHERE uuid = ? FOR UPDATE');
+            $lock->execute([$uuid]);
+            $currentEmployee = $lock->fetch(PDO::FETCH_ASSOC);
+            $lock->closeCursor();
             if (!$currentEmployee) {
                 throw new \Exception("Employee not found");
             }
@@ -210,14 +233,22 @@ $this->assignJob($data['job_property_id'], $data['branch_id']);            // In
             $normalizedFullName = AmharicNormalizer::normalize($fullNameRaw);
             $oldJobId = $currentEmployee['job_property_id'];
             $newJobId = $data['job_property_id'];
-// 🔥 handle job safely
-$oldJobId = $currentEmployee['job_property_id'];
-$newJobId = $data['job_property_id'];
+            if ($expectedJobId !== null && $expectedJobId !== $oldJobId) {
+                throw new \Exception("Employee position changed since the edit form was opened");
+            }
+            if ($oldJobId !== $newJobId) {
+                if ($currentEmployee['status'] === 'inactive') {
+                    throw new \Exception("Inactive employee cannot occupy another position");
+                }
+                $this->assignJob($newJobId, $currentEmployee['branch_id'], $oldJobId);
+            }
 
-// ── Only reassign job if it actually changed
-if ($oldJobId != $newJobId) {
-    $this->assignJob($newJobId, $currentEmployee['branch_id'], $oldJobId);
-}
+            $approvedDate = self::approvedAssignmentStartSql();
+            $period = $this->db->prepare("SELECT {$approvedDate} FROM employees_table e WHERE e.uuid = ?");
+            $period->execute([$uuid]);
+            $assignmentStart = $period->fetchColumn() ?: $data['date_of_employed'];
+            $period->closeCursor();
+
             // Update employee
             $sql = "UPDATE employees_table SET
                 employee_id = ?, pension_number = ?, first_name = ?, father_name = ?, g_father_name = ?, mother_name = ?,
@@ -241,7 +272,7 @@ if ($oldJobId != $newJobId) {
                 $data['phone_number'],
                 $data['yegabcha_huneta'],
                 $data['job_property_id'],
-                $data['date_of_employed'],
+                $assignmentStart,
                 $data['level_of_education'],
                 $data['department'],
                 $data['employment_situation'],
@@ -300,7 +331,9 @@ if ($oldJobId != $newJobId) {
 
         } catch (\Exception $e) {
             // Rollback transaction on error
-            $this->db->rollBack();
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
             error_log("Employee update transaction failed: " . $e->getMessage());
             return false;
         }
@@ -363,7 +396,9 @@ public function autoSearch(string $term, string $branchId, ?string $source = nul
     $cleanTerm = AmharicNormalizer::normalize($term);
 
     // Determine the status condition based on the source
-    $statusCondition = ($source === 'onleave') ? "e.status = 'Active'" : "e.status != 'Onboarding'";
+    $statusCondition = in_array($source, ['onleave', 'annual-leave-take', 'employee-separation'], true)
+        ? "e.status = 'Active'" : "e.status != 'Onboarding'";
+    $deletionCondition = $source === 'employee-separation' ? 'e.is_deleted = 0' : 'e.is_deleted != 2';
 
     // The query follows the order: branch_id, then status, then is_deleted
     $sql = "SELECT 
@@ -377,7 +412,7 @@ public function autoSearch(string $term, string $branchId, ?string $source = nul
             FROM employees_table e
             WHERE e.branch_id = ? 
             AND $statusCondition
-            AND e.is_deleted != 2
+            AND $deletionCondition
             AND e.full_name_normalized LIKE ? 
            LIMIT 10";
 

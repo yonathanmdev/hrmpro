@@ -11,4 +11,6 @@ storage/
 /public/.htaccess
 .env
 *.sql
+!database/annual-leave-usage.sql
+!database/employee-separation.sql
 .env

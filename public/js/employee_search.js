@@ -48,22 +48,29 @@ $(document).ready(function() {
                 if (employees.length > 0) {
                     employees.forEach(emp => {
                         // ስሙን በ loop ውስጥ ነው መገንባት ያለብን
-                        const full_name = `${emp.first_name} ${emp.father_name} ${emp.g_father_name}`;
+                        const fullName = [emp.first_name, emp.father_name, emp.g_father_name].filter(Boolean).join(' ');
                     
                         const $btn = $(`
                             <button type="button" class="list-group-item list-group-item-action py-2 d-flex justify-content-between align-items-center">
-                                <span>${full_name}</span>
-                                <span class="badge badge-light border text-muted">${emp.employee_id || ''}</span>
+                                <span></span>
+                                <span class="badge badge-light border text-muted"></span>
                             </button>
                         `);
+                        $btn.children().eq(0).text(fullName);
+                        $btn.children().eq(1).text(emp.employee_id || '');
 
                         $btn.on('click', function() {
                             $(this).addClass('active');
                             
                             // Adjusting the redirect location dynamically if the source matches 'onleave'
-                            let destinationUrl = `${BASE_URL}/employee-experience/${emp.uuid}`;
+                            const employeeId = encodeURIComponent(emp.uuid);
+                            let destinationUrl = `${BASE_URL}/employee-experience/${employeeId}`;
                             if (sanitizedSource === 'onleave') {
-                                destinationUrl = `${BASE_URL}/employee-leave/${emp.uuid}`;
+                                destinationUrl = `${BASE_URL}/employee-leave/${employeeId}`;
+                            } else if (sanitizedSource === 'annual-leave-take') {
+                                destinationUrl = `${BASE_URL}/employee-leave-take/${employeeId}`;
+                            } else if (sanitizedSource === 'employee-separation') {
+                                destinationUrl = `${window.BASE_URL}/employee-separation/${employeeId}`;
                             }
                               if (sanitizedSource === 'promotion') {
                                 destinationUrl = `${BASE_URL}/employee-promotion/${emp.uuid}`;

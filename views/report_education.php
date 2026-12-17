@@ -6,27 +6,28 @@ $branchId = $branchId ?? ($_SESSION['user']['branch_id'] ?? null);
 // የቢሮ ስም
 $branchName = $genderSummary['branch_name'] ?? '$branchName';
 $reportTitle = 'የሠራተኞች የትምህርት ደረጃ ማጠቃለያ ሪፖርት';
+$data = $data ?? [];
 
-// --- የትምህርት ደረጃዎችን ከዳታቤዝ እሴቶች ጋር ማጣመር ---
-// ማሳሰቢያ፡ በዳታቤዝህ ውስጥ 'Level_of_Education' ላይ የተቀመጡትን እሴቶች እዚህ ድርድር (Array) ውስጥ አስረናቸዋል
 $educationLevels = [
-    ['id' => '01', 'title' => 'የቀለም (8ኛ ያጠናቀቀ)', 'db_val' => '8ኛ_ያጠናቀቀ'],
-    ['id' => '02', 'title' => 'ከ1ኛ - 8ኛ ክፍል (10ኛ ያጠናቀቀ)', 'db_val' => '10ኛ_ያጠናቀቀ'],
-    ['id' => '03', 'title' => 'ከ9ኛ - 10ኛ ክፍል (12ኛ ያጠናቀቀ)', 'db_val' => '12ኛ_ያጠናቀቀ'],
-    ['id' => '04', 'title' => 'ከ11ኛ - 12ኛ ክፍል (10+1)', 'db_val' => '10+1'],
-    ['id' => '05', 'title' => '10+1', 'db_val' => '10+1'],
-    ['id' => '06', 'title' => '10+2', 'db_val' => '10+2'],
-    ['id' => '07', 'title' => '10+3', 'db_val' => '10+3'],
-    ['id' => '08', 'title' => 'Level 1 ያጠናቀቀ', 'db_val' => 'ደረጃ_1'],
-    ['id' => '09', 'title' => 'Level 2 ያጠናቀቀ', 'db_val' => 'ደረጃ_2'],
-    ['id' => '10', 'title' => 'Level 3 ያጠናቀቀ', 'db_val' => 'ደረጃ_3'],
-    ['id' => '11', 'title' => 'Level 4 ያጠናቀቀ', 'db_val' => 'ደረጃ_4'],
-    ['id' => '12', 'title' => 'Level 5 ያጠናቀቀ', 'db_val' => 'ደረጃ_5'],
-    ['id' => '13', 'title' => 'ዲፕሎማ ያጠናቀቀ', 'db_val' => 'ዲፕሎማ_ያጠናቀቀ'],
-    ['id' => '14', 'title' => 'የመጀመሪያ ዲግሪ', 'db_val' => 'የመጀመሪያ_ዲግሪ'],
-    ['id' => '15', 'title' => 'ሁለተኛ_ዲግሪ', 'db_val' => 'ሁለተኛ_ዲግሪ'],
-    ['id' => '16', 'title' => 'ዶክትሬት (PhD)', 'db_val' => 'ዶክትሬት']
+    '8ኛ_ያጠናቀቀ' => 'የቀለም (8ኛ ያጠናቀቀ)',
+    '10ኛ_ያጠናቀቀ' => 'ከ1ኛ - 8ኛ ክፍል (10ኛ ያጠናቀቀ)',
+    '12ኛ_ያጠናቀቀ' => 'ከ9ኛ - 10ኛ ክፍል (12ኛ ያጠናቀቀ)',
+    '10+1' => '10+1',
+    '10+2' => '10+2',
+    '10+3' => '10+3',
+    'ደረጃ_1' => 'Level 1 ያጠናቀቀ',
+    'ደረጃ_2' => 'Level 2 ያጠናቀቀ',
+    'ደረጃ_3' => 'Level 3 ያጠናቀቀ',
+    'ደረጃ_4' => 'Level 4 ያጠናቀቀ',
+    'ደረጃ_5' => 'Level 5 ያጠናቀቀ',
+    'ዲፕሎማ_ያጠናቀቀ' => 'ዲፕሎማ ያጠናቀቀ',
+    'የመጀመሪያ_ዲግሪ' => 'የመጀመሪያ ዲግሪ',
+    'ሁለተኛ_ዲግሪ' => 'ሁለተኛ ዲግሪ',
+    'ዶክትሬት' => 'ዶክትሬት (PhD)'
 ];
+foreach (array_keys(array_diff_key($data, $educationLevels)) as $key) {
+    $educationLevels[$key] = $key === '' ? 'ያልተገለጸ' : str_replace('_', ' ', (string) $key);
+}
 
 // የባለሙያ መረጃ
 $hr_firstnameu  = $_SESSION['user']['first_name'] ?? 'ያልታወቀ';
@@ -98,10 +99,10 @@ $today      = date('Y-m-d');
         <?php 
         // ለጠቅላላ የሪፖርቱ ድምር ማጠራቀሚያዎች
         $grand_ku_w = $grand_ku_s = $grand_gi_w = $grand_gi_s = 0;
+        $grand_all_m = $grand_all_f = $grand_total = 0;
+        $index = 1;
 
-        foreach ($educationLevels as $level): 
-          $val = $level['db_val'];
-
+        foreach ($educationLevels as $val => $label):
           // ከባክኤንድ በ $data የመጣውን የቁጥር ስሌት ማገናኛ (ቁጥሮቹ ከሌሉ 0 ይሆናሉ)
           $ku_wend  = $data[$val]['permanent_male'] ?? 0;
           $ku_set   = $data[$val]['permanent_female'] ?? 0;
@@ -111,17 +112,20 @@ $today      = date('Y-m-d');
           $gi_set   = $data[$val]['temporary_female'] ?? 0;
           $gi_sum   = $gi_wend + $gi_set;
 
-          $tot_wend = $ku_wend + $gi_wend;
-          $tot_set  = $ku_set + $gi_set;
-          $tot_sum  = $ku_sum + $gi_sum;
+          $tot_wend = $data[$val]['total_male'] ?? 0;
+          $tot_set  = $data[$val]['total_female'] ?? 0;
+          $tot_sum  = $data[$val]['total_count'] ?? 0;
 
           // ለግራንድ ቶታል መደመር
           $grand_ku_w += $ku_wend; $grand_ku_s += $ku_set;
           $grand_gi_w += $gi_wend; $grand_gi_s += $gi_set;
+          $grand_all_m += $tot_wend;
+          $grand_all_f += $tot_set;
+          $grand_total += $tot_sum;
         ?>
         <tr>
-          <td><?= $level['id'] ?></td>
-          <td style="text-align: left; padding-left: 10px; font-weight: 500;"><?= htmlspecialchars($level['title']) ?></td>
+          <td><?= sprintf('%02d', $index++) ?></td>
+          <td style="text-align: left; padding-left: 10px; font-weight: 500;"><?= htmlspecialchars($label) ?></td>
           
           <td><?= number_format($ku_wend) ?></td>
           <td><?= number_format($ku_set) ?></td>
@@ -145,9 +149,9 @@ $today      = date('Y-m-d');
           <td><?= number_format($grand_gi_w) ?></td>
           <td><?= number_format($grand_gi_s) ?></td>
           <td style="background-color: #e0e0e0;"><?= number_format($grand_gi_w + $grand_gi_s) ?></td>
-          <td style="color: #0056b3;"><?= number_format($grand_ku_w + $grand_gi_w) ?></td>
-          <td style="color: #28a745;"><?= number_format($grand_ku_s + $grand_gi_s) ?></td>
-          <td style="color: #dc3545; background-color: #dcdcdc;"><?= number_format($grand_ku_w + $grand_ku_s + $grand_gi_w + $grand_gi_s) ?></td>
+          <td style="color: #0056b3;"><?= number_format($grand_all_m) ?></td>
+          <td style="color: #28a745;"><?= number_format($grand_all_f) ?></td>
+          <td style="color: #dc3545; background-color: #dcdcdc;"><?= number_format($grand_total) ?></td>
         </tr>
       </tbody>
     </table>

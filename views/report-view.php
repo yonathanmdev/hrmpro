@@ -20,6 +20,9 @@ $sumk   = $kuwend + $kuset;
 $giwend = $genderSummary['temporary_male'] ?? 0;
 $giset  = $genderSummary['temporary_female'] ?? 0;
 $sumg   = $giwend + $giset;
+$totalMale = $genderSummary['total_male'] ?? ($kuwend + $giwend);
+$totalFemale = $genderSummary['total_female'] ?? ($kuset + $giset);
+$totalEmployees = $genderSummary['total_count'] ?? ($totalMale + $totalFemale);
 
 // የባለሙያ መረጃ
 $hr_firstnameu  = $_SESSION['user']['first_name'] ?? 'ያልታወቀ';
@@ -102,9 +105,9 @@ $today      = date('Y-m-d');
           <td><?= number_format($giwend) ?></td>
           <td><?= number_format($giset) ?></td>
           <td style="font-weight: bold; background-color: #fcfcfc;"><?= number_format($sumg) ?></td>
-          <td style="font-weight: bold; color: #0056b3;"><?= number_format($kuwend + $giwend) ?></td>
-          <td style="font-weight: bold; color: #28a745;"><?= number_format($kuset + $giset) ?></td>
-          <td style="font-weight: bold; color: #dc3545; background-color: #f5f5f5;"><?= number_format($sumk + $sumg) ?></td>
+          <td style="font-weight: bold; color: #0056b3;"><?= number_format($totalMale) ?></td>
+          <td style="font-weight: bold; color: #28a745;"><?= number_format($totalFemale) ?></td>
+          <td style="font-weight: bold; color: #dc3545; background-color: #f5f5f5;"><?= number_format($totalEmployees) ?></td>
         </tr>
       </tbody>
     </table>

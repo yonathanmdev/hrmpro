@@ -51,18 +51,12 @@ class ReportController extends BaseController {
     private function generateReportView(array $params) {
         AuthHelper::checkRole(['hr_director', 'hr_officer']);
 
-        // 🔄 የመጣውን የሪፖርት አይነት በጥንቃቄ መቀበል
-        $reportType = $params['uuid']      ?? ''; 
-        $branchId   = $params['record_id'] ?? ''; 
-
-        // 💡 ዋናው ማስተካከያ፦ ገና መረጃው እንደመጣ ወዲያውኑ ወደ ትክክለኛው 'discipline' እንቀይረዋለን!
-        if ($reportType == 'discipline') {
-            $reportType = 'discipline';
-        }
-
-        // 🛡️ የደህንነት ማረጋገጫ ማሻሻያ
-        if (empty($branchId)) {
-            die('ስህተት፦ የቅርንጫፍ መለያ (Branch ID) ባዶ ነው።');
+        $reportType = $params['uuid'] ?? '';
+        $branchId = $_SESSION['user']['branch_id'] ?? '';
+        if ($branchId === '' || ($params['record_id'] ?? '') !== $branchId) {
+            http_response_code(403);
+            echo 'የቅርንጫፉን ሪፖርት ለማየት ፈቃድ የለዎትም።';
+            return;
         }
 
         $filters = [
@@ -73,13 +67,7 @@ class ReportController extends BaseController {
 
         $model = new ReportModel($this->db);
         
-        // አሁን $reportType ሁልጊዜም 'discipline' መሆኑ የተረጋገጠ ነው
-        $data  = $model->getReport($reportType, $branchId, $filters);
-        
-        // 🔥 የቢኤስሲ (Performance) ሪፖርት ከሆነ በቀጥታ ቅድም የሰራነውን ባለ 5 ደረጃ ዘዴ እንዲጠራ እናደርጋለን
-        if ($reportType === 'performance' && method_exists($model, 'getPerformanceSummary')) {
-            $data = $model->getPerformanceSummary($branchId, $filters);
-        }
+        $data = $model->getReport($reportType, $branchId, $filters);
         
         $genderSummary = $model->getGenderCounts($branchId, $filters);
         $departments = method_exists($model, 'getDepartments') ? $model->getDepartments($branchId) : [];
