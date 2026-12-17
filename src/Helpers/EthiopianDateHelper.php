@@ -2,7 +2,52 @@
 
 namespace App\Helpers;
 
+use DateTimeImmutable;
+use DateTimeZone;
+
 class EthiopianDateHelper {
+    public const TIME_ZONE = 'Africa/Addis_Ababa';
+
+    public static function parseGregorianDate(mixed $value): ?DateTimeImmutable
+    {
+        if (!is_string($value) || !preg_match('/^[1-9]\d{3}-\d{2}-\d{2}$/D', $value)) {
+            return null;
+        }
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value, new DateTimeZone(self::TIME_ZONE));
+        return $date && $date->format('Y-m-d') === $value ? $date : null;
+    }
+
+    public static function countWeekdays(DateTimeImmutable $start, DateTimeImmutable $return): int
+    {
+        if ($return <= $start) {
+            return 0;
+        }
+
+        $days = $start->diff($return)->days;
+        $weekdays = intdiv($days, 7) * 5;
+        $firstWeekday = (int) $start->format('N') - 1;
+        // Departure is included. The return date is the first day back at work.
+        for ($offset = 0; $offset < $days % 7; $offset++) {
+            if (($firstWeekday + $offset) % 7 < 5) {
+                $weekdays++;
+            }
+        }
+        return $weekdays;
+    }
+
+    public static function excludedWeekdays(DateTimeImmutable $start, DateTimeImmutable $return, array $values): array
+    {
+        $dates = [];
+        foreach ($values as $value) {
+            $date = self::parseGregorianDate($value);
+            if ($date && $date >= $start && $date < $return && (int) $date->format('N') <= 5) {
+                $dates[$value] = true;
+            }
+        }
+        $excluded = array_keys($dates);
+        sort($excluded, SORT_STRING);
+        return $excluded;
+    }
 
     public static function toEthCalendar($day, $month, $year) {
         // Your logic starts here

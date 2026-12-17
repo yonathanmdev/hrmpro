@@ -67,8 +67,8 @@
             if (day <= 8) { ethmonth = 7; ethday = (day + 22); }
             else { ethmonth = 8; ethday = day - 8; }
         } else if (month >= 5 && month <= 12) {
+            ethleapEffect2 = ((((year - 8) + 5500) % 4) === 3) ? 1 : 0;
             if (month == 9) {
-                if ((((year - 8) + 5500) % 4) == 3) ethleapEffect2 = 1;
                 if (day <= 5) { ethyear = year - 8; ethmonth = 12; ethday = day + 25; }
                 else if (day >= 6 && day <= (10 + ethleapEffect2)) { ethyear = year - 8; ethmonth = 13; ethday = day - 5; }
                 else { ethyear = year - 7; ethmonth = 1; ethday = (ethleapEffect2 == 1) ? day - 11 : day - 10; }
@@ -78,13 +78,44 @@
                 if (month == 6) { ethmonth = (day <= 7) ? 9 : 10; ethday = (day <= 7) ? day + 23 : day - 7; }
                 if (month == 7) { ethmonth = (day <= 7) ? 10 : 11; ethday = (day <= 7) ? day + 23 : day - 7; }
                 if (month == 8) { ethmonth = (day <= 6) ? 11 : 12; ethday = (day <= 6) ? day + 24 : day - 6; }
-                if (month == 10) { ethmonth = (day <= 10) ? 1 : 2; ethday = (day <= 10) ? day + 20 : day - 10; ethyear = year - 7; }
-                if (month == 11) { ethmonth = (day <= 9) ? 2 : 3; ethday = (day <= 9) ? day + 21 : day - 9; ethyear = year - 7; }
-                if (month == 12) { ethmonth = (day <= 9) ? 3 : 4; ethday = (day <= 9) ? day + 21 : day - 9; ethyear = year - 7; }
+                if (month >= 10) {
+                    const lastDayOfMonth = (month === 10 ? 10 : 9) + ethleapEffect2;
+                    ethmonth = day <= lastDayOfMonth ? month - 9 : month - 8;
+                    ethday = day <= lastDayOfMonth ? day + 30 - lastDayOfMonth : day - lastDayOfMonth;
+                }
             }
         }
         return { day: ethday, month: ethmonth, year: ethyear };
     }
+
+    const pad = (number) => String(number).padStart(2, '0');
+
+    function formatEthiopianDate({ day, month, year }) {
+        return `${pad(day)}/${pad(month)}/${year}`;
+    }
+
+    function writeDate(input, ethiopianValue, gregorianValue) {
+        input.value = ethiopianValue;
+        const selector = input.dataset.gregorian;
+        const target = selector ? document.querySelector(selector) : null;
+        if (target) {
+            target.value = gregorianValue;
+            target.dispatchEvent(new Event('input', { bubbles: true }));
+            target.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+    }
+
+    function formatGregorianDate(value) {
+        const [year, month, day] = value.split('-').map(Number);
+        return formatEthiopianDate(gerigoriantoEthiopian(day, month, year));
+    }
+
+    window.EthiopianCalendar = {
+        formatGregorianDate,
+        setGregorianDate(input, value) {
+            writeDate(input, formatGregorianDate(value), value);
+        },
+    };
 
     const now = new Date();
     const today = gerigoriantoEthiopian(now.getDate(), now.getMonth() + 1, now.getFullYear());
@@ -217,6 +248,11 @@ style.textContent = `
     window.addEventListener('scroll', updatePosition, true);
     window.addEventListener('resize', updatePosition);
 
+    function selectedDate(input) {
+        const [day, month, year] = input.value.split('/').map(Number);
+        return { day, month, year };
+    }
+
     function render() {
         popup.querySelector('#mDisp').textContent = ET_MONTHS[viewM - 1];
         popup.querySelector('#yDisp').textContent = viewY;
@@ -226,35 +262,44 @@ style.textContent = `
         const gStart = ethiopianToGregorian(1, viewM, viewY);
         const startIdx = new Date(gStart.year, gStart.month - 1, gStart.day).getDay();
         const monthLen = (viewM === 13) ? ((viewY % 4 === 3) ? 6 : 5) : 30;
+        const selected = selectedDate(activeInput);
 
         for (let i = 0; i < startIdx; i++) container.appendChild(document.createElement('div'));
         for (let d = 1; d <= monthLen; d++) {
             const cell = document.createElement('div');
             cell.textContent = d;
-            if (d === today.day && viewM === today.month && viewY === today.year) cell.className = 'today';
+            if (d === today.day && viewM === today.month && viewY === today.year) cell.classList.add('today');
+            if (d === selected.day && viewM === selected.month && viewY === selected.year) cell.classList.add('selected-day');
             cell.onclick = (e) => {
                 e.stopPropagation();
-                const pad = (n) => String(n).padStart(2, '0');
-                activeInput.value = `${pad(d)}/${pad(viewM)}/${viewY}`;
-                
                 const g = ethiopianToGregorian(d, viewM, viewY);
-                const target = document.querySelector(activeInput.dataset.gregorian);
-                if (target) target.value = `${g.year}-${pad(g.month)}-${pad(g.day)}`;
-                
                 popup.style.display = 'none';
+                writeDate(activeInput, formatEthiopianDate({ day: d, month: viewM, year: viewY }), `${g.year}-${pad(g.month)}-${pad(g.day)}`);
             };
             container.appendChild(cell);
         }
     }
 
-    document.addEventListener('focusin', (e) => {
-        if (e.target.classList.contains('ethiopian-date')) {
-            activeInput = e.target;
-            popup.style.display = 'block';
-            updatePosition();
-            render();
+    function openCalendar(event) {
+        const input = event.target;
+        if (!input.classList?.contains('ethiopian-date') || (input === activeInput && popup.style.display === 'block')) {
+            return;
         }
-    });
+        activeInput = input;
+        const selected = selectedDate(input);
+        if (selected.month >= 1 && selected.month <= 13 && selected.year > 0) {
+            viewM = selected.month;
+            viewY = selected.year;
+        }
+        popup.querySelector('#mList').style.display = 'none';
+        popup.querySelector('#yList').style.display = 'none';
+        popup.style.display = 'block';
+        render();
+        updatePosition();
+    }
+
+    document.addEventListener('focusin', openCalendar);
+    document.addEventListener('click', openCalendar);
 
     document.addEventListener('mousedown', (e) => {
         if (!popup.contains(e.target) && e.target !== activeInput) {

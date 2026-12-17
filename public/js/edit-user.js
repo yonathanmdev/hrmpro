@@ -5,7 +5,7 @@ $(document).ready(function () {
         const id = $(this).data("id");
 
 
-       fetch(`${BASE_URL}/edit-user?id=${id}`)
+       fetch(`${BASE_URL}/edit-user?id=${id}`, { hrmLoading: true })
             .then(res => res.json())
             .then(data => {
 

@@ -131,7 +131,7 @@ $ethDate = EthiopianDateHelper::toEthCalendar($dateParts[2], $dateParts[1], $dat
                 <label for="date_of_employed">የቅጥር ቀን</label>
                   <?php
                  // Split the database date (YYYY-MM-DD)
-$empdateParts = explode('-', $employee['date_of_employed']);
+$empdateParts = explode('-', $employee['original_hire_date'] ?? $employee['date_of_employed']);
 $empethDate = EthiopianDateHelper::toEthCalendar($empdateParts[2], $empdateParts[1], $empdateParts[0]);
 ?>
                 <input type="text" class="form-control" id="date_of_employed" name="date_of_employed"  value="<?= EthiopianDateHelper::getMonthName($empethDate['month']) ?> <?= $empethDate['day'] ?>  <?= $empethDate['year'] ?>" readonly>

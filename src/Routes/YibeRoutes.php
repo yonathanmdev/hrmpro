@@ -5,4 +5,5 @@ return [
     // User Management
     // 🆕 ሁለቱንም የካርድ ማሳያ እና የሪፖርት ገጽ መክፈቻ ጥያቄዎችን የሚይዘው ዋና ቁልፍ
     'report' => ['ReportController', 'handleReport', true],
+    'dashboard-details' => ['DashboardController', 'details', true],
 ];

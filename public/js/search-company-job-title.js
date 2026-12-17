@@ -200,7 +200,7 @@ $(document).on('click', '.edit-exp-btn', function () {
     $('#edit_experience_id').val(experienceId);
     $('#edit_employee_uuid').val(employeeUuid);
 
-    $.ajax({
+    const request = $.ajax({
         url: `${BASE_URL}/employee-experience-show?uuid=${experienceId}`,
         method: 'GET',
         dataType: 'json',
@@ -233,6 +233,7 @@ $(document).on('click', '.edit-exp-btn', function () {
             alert('ከሰርቨር ጋር መገናኘት አልተቻለም።');
         }
     });
+    window.HrmRequestLoader?.track(request).catch(() => {});
 });
 // ── Edit Form Validation ─────────────────────────────────────────────────────
 $('#editExperienceForm').on('submit', function(e) {

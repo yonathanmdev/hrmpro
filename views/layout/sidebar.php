@@ -320,7 +320,8 @@ $initials       = $first_initial . $father_initial ?: 'GU';
    </ul>
   </li>
 
-<li class="nav-item small">
+<?php $hrAction = explode('/', trim($_GET['action'] ?? '', '/'), 2)[0]; ?>
+<li class="nav-item small<?= in_array($hrAction, ['employee-leave', 'employee-leave-list', 'employee-leave-take', 'employee-leave-edit', 'employee-leave-tracking'], true) ? ' menu-open' : '' ?>">
     <a href="javascript:void(0)" class="nav-link">
         <i class="nav-icon fas fa-edit"></i>
         <p>
@@ -336,8 +337,60 @@ $initials       = $first_initial . $father_initial ?: 'GU';
                 <p>መመዝገብ</p>
             </a>
         </li>
+        <li class="nav-item">
+            <a href="<?= htmlspecialchars(rtrim($_ENV['BASE_URL'], '/') . '/employee-leave-list') ?>" class="nav-link<?= $hrAction === 'employee-leave-list' ? ' active' : '' ?>"
+               <?= $hrAction === 'employee-leave-list' ? 'aria-current="page"' : '' ?>>
+                <i class="far fa-circle nav-icon"></i>
+                <p>የተመዘገበ ዝርዝር</p>
+            </a>
+        </li>
+        <li class="nav-item">
+            <a href="<?= htmlspecialchars(rtrim($_ENV['BASE_URL'], '/') . '/employee-leave-tracking') ?>"
+               class="nav-link<?= $hrAction === 'employee-leave-tracking' ? ' active' : '' ?>"
+               <?= $hrAction === 'employee-leave-tracking' ? 'aria-current="page"' : '' ?>>
+                <i class="far fa-circle nav-icon"></i>
+                <p>የዓመት እረፍት መከታተያ</p>
+            </a>
+        </li>
     </ul>
  </li>
+
+<?php $separationRequestsActive = in_array($hrAction, ['employee-separation-requests', 'employee-separation-request',
+    'employee-separation-archive', 'employee-separation-edit'], true); ?>
+<li class="nav-item small<?= in_array($hrAction, ['employee-separation', 'employee-separation-report'], true) || $separationRequestsActive ? ' menu-open' : '' ?>">
+    <a href="#" class="nav-link">
+        <i class="nav-icon fas fa-user-tag" aria-hidden="true"></i>
+        <p>መልቀቂያ <i class="fas fa-angle-left right" aria-hidden="true"></i></p>
+    </a>
+    <ul class="nav nav-treeview">
+        <?php if ($userRole === 'hr_officer'): ?>
+            <li class="nav-item">
+                <a href="#" class="nav-link<?= $hrAction === 'employee-separation' ? ' active' : '' ?>"
+                   data-toggle="modal" data-target="#employeeSearchModal" data-source="employee-separation"
+                   <?= $hrAction === 'employee-separation' ? 'aria-current="page"' : '' ?>>
+                    <i class="far fa-circle nav-icon" aria-hidden="true"></i>
+                    <p>መልቀቂያ መሙያ</p>
+                </a>
+            </li>
+        <?php endif; ?>
+        <li class="nav-item">
+            <a href="<?= htmlspecialchars(rtrim($_ENV['BASE_URL'], '/') . '/employee-separation-requests') ?>"
+               class="nav-link<?= $separationRequestsActive ? ' active' : '' ?>"
+               <?= $hrAction === 'employee-separation-requests' ? 'aria-current="page"' : '' ?>>
+                <i class="far fa-circle nav-icon" aria-hidden="true"></i>
+                <p>የመልቀቂያ ጥያቄዎች</p>
+            </a>
+        </li>
+        <li class="nav-item">
+            <a href="<?= htmlspecialchars(rtrim($_ENV['BASE_URL'], '/') . '/employee-separation-report') ?>"
+               class="nav-link<?= $hrAction === 'employee-separation-report' ? ' active' : '' ?>"
+               <?= $hrAction === 'employee-separation-report' ? 'aria-current="page"' : '' ?>>
+                <i class="far fa-circle nav-icon" aria-hidden="true"></i>
+                <p>የመልቀቂያ ሪፖርት</p>
+            </a>
+        </li>
+    </ul>
+</li>
 
   <li class="nav-item small">
     <a href="javascript:void(0)" class="nav-link">

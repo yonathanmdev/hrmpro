@@ -103,7 +103,7 @@ use App\Helpers\EthiopianDateHelper;
             <div class="col-md-3 mb-3">
               <label class="text-muted small d-block">የቅጥር ቀን</label>
               <?php
-                $empdateParts = explode('-', $employee['date_of_employed']);
+                $empdateParts = explode('-', $employee['original_hire_date'] ?? $employee['date_of_employed']);
                 $empethDate   = EthiopianDateHelper::toEthCalendar($empdateParts[2] ?? 1, $empdateParts[1] ?? 1, $empdateParts[0] ?? 2000);
               ?>
               <div class="border-bottom py-1 font-weight-bold">
