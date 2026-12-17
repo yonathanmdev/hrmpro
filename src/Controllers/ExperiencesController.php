@@ -243,6 +243,30 @@ public function storeExperience()
             $_SESSION['user']['branch_id'] ?? ''
         );
 
+        if ($isTypeOverlapping) {
+            \App\Helpers\AuditHelper::log(
+                action:     'experience_store_validation_failed',
+                entityType: 'experience',
+                entityId:   null,
+                oldValues:  null,
+                newValues:  $experienceData,
+                metadata:   [
+                    'reason'          => 'employment_type_overlap',
+                    'employment_type' => $employment_type,
+                    'start_date'      => $start_date,
+                    'end_date'        => $end_date,
+                    'performed_by'    => $registered_by,
+                    'employee_uuid'   => $employee_uuid,
+                ]
+            );
+
+            $_SESSION['error'] = 'በተመረጠው የጊዜ ገደብ ውስጥ ሌላ ልምድ  ቀድሞ ተመዝግቧል።';
+            header("Location: " . $_SERVER['HTTP_REFERER']);
+            exit();
+        }
+
+        $result = $model->saveExperienceData($experienceData);
+
         if (!$result) {
             throw new \Exception("ዳታቤዝ ላይ መመዝገብ አልተቻለም።");
         }
@@ -404,6 +428,31 @@ public function updateExperience()
             $_SESSION['user']['organization_id'] ?? '',
             $_SESSION['user']['branch_id'] ?? ''
         );
+
+        if ($isTypeOverlapping) {
+            \App\Helpers\AuditHelper::log(
+                action:     'experience_update_validation_failed',
+                entityType: 'experience',
+                entityId:   null,
+                oldValues:  null,
+                newValues:  $experienceData,
+                metadata:   [
+                    'reason'          => 'employment_type_overlap',
+                    'employment_type' => $employment_type,
+                    'start_date'      => $start_date,
+                    'end_date'        => $end_date,
+                    'performed_by'    => $registered_by,
+                    'employee_uuid'   => $employee_uuid,
+                    'experience_id'   => $experienceId,
+                ]
+            );
+
+            $_SESSION['error'] = 'በተመረጠው የጊዜ ገደብ ውስጥ ሌላ ልምድ ቀድሞ ተመዝግቧል።';
+            header("Location: " . $_SERVER['HTTP_REFERER']);
+            exit();
+        }
+
+        $result = $model->updateExperienceData($experienceData);
 
         if (!$result) {
             throw new \Exception("ዳታቤዝ ላይ መመዝገብ አልተቻለም።");

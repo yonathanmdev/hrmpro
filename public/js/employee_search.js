@@ -72,6 +72,9 @@ $(document).ready(function() {
                             } else if (sanitizedSource === 'employee-separation') {
                                 destinationUrl = `${window.BASE_URL}/employee-separation/${employeeId}`;
                             }
+                              if (sanitizedSource === 'promotion') {
+                                destinationUrl = `${BASE_URL}/employee-promotion/${emp.uuid}`;
+                            }
                             
                             window.location.href = destinationUrl;
                         });

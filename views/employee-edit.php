@@ -14,14 +14,16 @@ $is_employee_edit_page = true; ?>
       </div>
 
       <div class="card-body">
-        <form action="<?= rtrim($_ENV['BASE_URL'], '/') ?>/employee-edit-save" method="POST" enctype="multipart/form-data" id="employee-edit-form">
+        <form action="<?= rtrim($_ENV['BASE_URL'], '/') ?>/employee-edit-save?source=<?= rawurlencode($source) ?>"
+              method="POST" enctype="multipart/form-data" id="employee-edit-form"
+              data-post-max-bytes="<?= $uploadLimits['post'] ?>">
           <input type="hidden" name="uuid" value="<?= htmlspecialchars($employee['uuid'] ?? '') ?>">
           <input type="hidden" name="original_job_property_id" value="<?= htmlspecialchars($employee['job_property_id'] ?? '') ?>">
 <input type="hidden" name="source" value="<?= htmlspecialchars($source) ?>">         <div class="row">
             <div class="col-md-4">
               <div class="form-group">
                 <label for="employee_id">የሰራተኛው መለያ ቁጥር</label>
-                <input type="text" class="form-control" id="employee_id" name="employee_id" value="<?= htmlspecialchars($employee['employee_id'] ?? '') ?>" required readonly>
+                <input type="text" class="form-control" id="employee_id" name="employee_id" value="<?= htmlspecialchars($employee['job_identifier_no'] ?? '') ?>" required readonly>
               </div>
             </div>
             <div class="col-md-4">
@@ -104,10 +106,21 @@ $ethDate = EthiopianDateHelper::toEthCalendar($dateParts[2], $dateParts[1], $dat
               <div class="form-group">
                 <label for="yegabcha_huneta">የጋብቻ ሁኔታ</label>
               <select class="form-control" id="yegabcha_huneta" name="yegabcha_huneta" required>
-                            <option <?= ($employee['yegabcha_huneta'] ?? '') === 'ያገባ/ች' ? 'selected' : '' ?>>ያገባ/ች</option>
-                            <option <?= ($employee['yegabcha_huneta'] ?? '') === 'ያላገባ/ች' ? 'selected' : '' ?>>ያላገባ/ች</option>
-                             <option <?= ($employee['yegabcha_huneta'] ?? '') === 'የፈታ/ች' ? 'selected' : '' ?>>የፈታ/ች</option>
-                                </select>
+    <option value="ያገባ/ች"
+        <?= ($employee['yegabcha_huneta'] ?? '') === 'ያገባ/ች' ? 'selected' : '' ?>>
+        ያገባ/ች
+    </option>
+
+    <option value="ያላገባ/ች"
+        <?= ($employee['yegabcha_huneta'] ?? '') === 'ያላገባ/ች' ? 'selected' : '' ?>>
+        ያላገባ/ች
+    </option>
+
+    <option value="የፈታ"
+        <?= ($employee['yegabcha_huneta'] ?? '') === 'የፈታ' ? 'selected' : '' ?>>
+        የፈታ/ች
+    </option>
+</select>
               </div>
             </div>
             <div class="col-md-4">
@@ -121,7 +134,7 @@ $ethDate = EthiopianDateHelper::toEthCalendar($dateParts[2], $dateParts[1], $dat
                     <option value="<?= htmlspecialchars($job['id']) ?>"
                             data-wastna="<?= htmlspecialchars($job['wastna']) ?>"
                             <?= ($employee['job_property_id'] ?? '') == $job['id'] ? 'selected' : '' ?>>
-                        <?= htmlspecialchars($job['job_name']) ?>
+                        <?= htmlspecialchars($job['job_name']) ?>(<?= htmlspecialchars($job['job_identifier_no']) ?>)
                     </option>
                 <?php endforeach; ?>
             <?php endif; ?>
@@ -268,8 +281,7 @@ $ethDate = EthiopianDateHelper::toEthCalendar($dateParts[2], $dateParts[1], $dat
               </div>
             </div>
           </div>
-<div id="guarantor-section" data-has-guarantor="<?= !empty($guarantor) ? '1' : '0' ?>" style="display: none;">
-    <div class="row">
+<div id="guarantor-section" data-has-guarantor="<?= !empty($guarantor['guarantor_letter']) ? '1' : '0' ?>" style="display: none;">    <div class="row">
         <div class="col-md-4">
             <div class="form-group">
                 <label for="edit_guarantor_name">የተያዥ ሙሉ ስም</label>
@@ -285,39 +297,47 @@ $ethDate = EthiopianDateHelper::toEthCalendar($dateParts[2], $dateParts[1], $dat
             </div>
         </div>
         <div class="col-md-4">
-            <div class="form-group">
-                <label for="edit_guarantor_letter">የተያዥ ደብዳቤ</label>
-                <input type="file" class="form-control-file" id="edit_guarantor_letter" name="guarantor_letter"
-                       accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png">
-                <?php if (!empty($guarantor['guarantor_letter'])): ?>
-                    <small class="form-text text-muted">አሁን ያለው ፋይል:
-                        <a href="<?= rtrim($_ENV['BASE_URL'], '/') ?>?action=serve-file&file=<?= urlencode($guarantor['guarantor_letter']) ?>&type=guarantor"
-                           target="_blank">ተመልከት</a>
-                    </small>
-                <?php endif; ?>
-                <small class="form-text text-muted">አዲስ ፋይል ካልመረጡ ያለው ይቆያል።</small>
-            </div>
-        </div>
+    <div class="form-group">
+        <label for="edit_guarantor_letter">የተያዥ ደብዳቤ</label>
+        <input type="file" class="form-control-file" id="edit_guarantor_letter" name="guarantor_letter"
+               data-rule-filesize="<?= $uploadLimits['guarantor_letter'] ?>"
+               accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png">
+
+        <?php if (!empty($guarantor['guarantor_letter'])): ?>
+            <small class="form-text text-muted">አሁን ያለው ፋይል:
+                <a href="<?= rtrim($_ENV['BASE_URL'], '/') ?>/serve-file?file=<?= urlencode($guarantor['guarantor_letter']) ?>&type=document"
+                   target="_blank">ተመልከት</a>
+            </small>
+            <small class="form-text text-muted">አዲስ ፋይል ካልመረጡ ያለው ይቆያል።</small>
+        <?php else: ?>
+            <small class="form-text text-muted text-danger">ፋይል አልተያያዘም — እባክዎ ይስቀሉ።</small>
+        <?php endif; ?>
+    </div>
+</div>
     </div>
 </div>
           <div class="row">
             <div class="col-md-4">
               <div class="form-group">
                 <label for="employee_image">ፎቶ</label>
-                <input type="file" class="form-control-file" id="employee_image" name="employee_image" accept="image/*">
+                <input type="file" class="form-control-file" id="employee_image" name="employee_image"
+                       data-rule-filesize="<?= $uploadLimits['employee_image'] ?>"
+                       accept="image/jpeg,image/png,.jpg,.jpeg,.png">
                 <?php if (!empty($employee['employee_image'])): ?>
                   <small class="form-text text-muted">አሁን የሆነ ፎቶ: 
-                    <a href="<?= rtrim($_ENV['BASE_URL'], '/') ?>?action=serve-file&file=<?= htmlspecialchars($employee['employee_image']) ?>&type=image" target="_blank">ተመልክት</a></small>
+                    <a href="<?= rtrim($_ENV['BASE_URL'], '/') ?>/serve-file?file=<?= urlencode($employee['employee_image']) ?>&type=image" target="_blank">ተመልክት</a></small>
                   <?php endif; ?>
               </div>
             </div>
             <div class="col-md-4">
               <div class="form-group">
                 <label for="employee_file201">የት/ት ማስረጃ እና ሌሎች</label>
-                <input type="file" class="form-control-file" id="employee_file201" name="employee_file201">
+                <input type="file" class="form-control-file" id="employee_file201" name="employee_file201"
+                       data-rule-filesize="<?= $uploadLimits['employee_file201'] ?>"
+                       accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png">
                 <?php if (!empty($employee['employee_file201'])): ?>
           <small class="form-text text-muted"> አሁን የሆነ ፋይል:
-          <a href="<?= rtrim($_ENV['BASE_URL'], '/') ?>?action=serve-file&file=<?= htmlspecialchars($employee['employee_file201']) ?>&type=document" target="_blank">ተመልክት</a>
+          <a href="<?= rtrim($_ENV['BASE_URL'], '/') ?>/serve-file?file=<?= urlencode($employee['employee_file201']) ?>&type=document" target="_blank">ተመልክት</a>
           </small>
           <?php endif; ?>
               </div>

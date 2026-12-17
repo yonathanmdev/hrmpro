@@ -2,6 +2,17 @@
 use App\Helpers\EthiopianDateHelper;
 $is_exprience_registration_page = true;
 
+// ── Separate delegate vs regular experiences ──────────────────────────────────
+$regularExperiences  = [];
+$delegateExperiences = [];
+
+foreach (($experiences ?? []) as $exp) {
+    if (($exp['employment_type'] ?? '') === 'Delegate') {
+        $delegateExperiences[] = $exp;
+    } else {
+        $regularExperiences[] = $exp;
+    }
+}
 function calcDuration(string $start, ?string $end): array {
     $s    = new DateTime($start);
     $e    = $end ? new DateTime($end) : new DateTime();
@@ -169,7 +180,7 @@ foreach ($assignmentExperiences as $experience) {
 <html lang="am" dir="ltr"><head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ደብረ ታቦር ከተማ አስተዳደር ት/ት መምሪያ — የሥራ ልምድ</title>
+    <title><?= htmlspecialchars($_SESSION['user']['branch_name']);?> — የሥራ ልምድ</title>
 
     <style>
         /* ═══════════════════════════════════════
@@ -818,14 +829,109 @@ foreach ($assignmentExperiences as $experience) {
                 color-adjust: exact !important;
             }
         }
+/* ═══════════════════════════════════════
+   DOCUMENT HEADER (table style)
+═══════════════════════════════════════ */
+.print-header {
+    padding: 20px 32px 0;
+}
 
+.doc-header {
+    width: 100%;
+    border-collapse: collapse;
+    border: 1.5px solid #000;
+    table-layout: fixed;
+    background: #fff;
+}
 
-        /* ══ META ══ */
-        .meta-row {
-            display: flex; flex-direction: column; align-items: flex-end;
-            font-size: 9pt; color: #444; margin-bottom: 10px; text-align: right;
-        }
-        .meta-row .ref { font-style: italic; }
+.doc-header td {
+    border: 1.5px solid #000;
+    padding: 4px 8px;
+    vertical-align: top;
+}
+
+.dh-label {
+    font-family: 'Times New Roman', serif;
+    font-size: 7.5pt;
+    font-weight: 700;
+    color: #000;
+    text-align: left;
+}
+
+/* Column widths: logo | main | issue | page */
+.dh-logo        { width: 24%; text-align: center; vertical-align: middle !important; }
+.dh-institution { width: 46%; }
+.dh-docno       { width: 30%; text-align: center; }
+.dh-issue       { width: 14%; text-align: center; }
+.dh-page        { width: 16%; text-align: center; }
+
+.dh-logo img {
+    max-width: 100%;
+    max-height: 110px;
+    object-fit: contain;
+}
+
+.dh-institution { text-align: center; }
+.dh-name-am {
+    font-family: 'Noto Serif Ethiopic', serif;
+    font-size: 13pt;
+    font-weight: 700;
+    margin-top: 6px;
+    line-height: 1.3;
+}
+.dh-name-en {
+    font-family: 'Times New Roman', serif;
+    font-size: 12pt;
+    font-weight: 700;
+    margin: 8px 0 4px;
+}
+
+.dh-value {
+    font-family: 'Times New Roman', serif;
+    font-size: 11pt;
+    font-weight: 700;
+    margin-top: 8px;
+}
+.dh-docno .dh-value { font-size: 12pt; font-weight: 600; margin-top: 12px; }
+
+.dh-title { text-align: center; }
+.dh-title-text {
+    font-family: 'Noto Serif Ethiopic', serif;
+    font-size: 11pt;
+    font-weight: 700;
+    margin-top: 10px;
+}
+
+@media print {
+    .doc-header, .doc-header td {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+}
+
+     /* ══ META ══ */
+.meta-row {
+    display: flex; flex-direction: column; align-items: flex-end;
+    font-size: 9pt; color: #444; margin-bottom: 10px; text-align: right;
+}
+.meta-row .ref { font-style: italic; }
+
+.ref-number-field {
+    display: inline-block;
+    width: 110px;              /* fixed so typing doesn't stretch the line */
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    text-align: left;          /* text reads left-to-right inside the fixed box */
+    border-bottom: 1px dotted #444;
+    outline: none;
+    vertical-align: baseline;
+}
+
+.ref-number-field:empty::before {
+    content: attr(data-placeholder);
+    color: #999;
+}
         /* ═══════════════════════════════════════
            EXPERIENCE TABLE
         ═══════════════════════════════════════ */
@@ -1083,29 +1189,53 @@ foreach ($assignmentExperiences as $experience) {
 
 <div class="preview-shell">
 <div class="page-wrap">
+<!-- ══ PRINT HEADER ══ -->
+<div class="print-header">
+    <table class="doc-header">
+        <tr>
+            <!-- Logo (spans both rows) -->
+            <td class="dh-logo" rowspan="2">
+                <img src="<?= rtrim($_ENV['BASE_URL'] ?? '', '/') ?>/serve-file?file=<?= htmlspecialchars($_SESSION['user']['logo_url']) ?>&type=image"
+                     alt="Logo">
+            </td>
 
-    <!-- ══ PRINT HEADER ══ -->
-    <div class="print-header">
-        <div class="letterhead">
-            <div class="letterhead-logo">
-                <img src="<?= rtrim($_ENV['BASE_URL'] ?? '', '/') ?>/images/region-logo.png"
-     
-     class="img-fluid">
-            </div>
-            <div class="letterhead-org">
-                <div class="org-name">በአማራ ብሔራዊ ክልላዊ መንግስት <?= $_SESSION['user']['branch_name'] ?></div>
-                <div class="org-name">AMHARA NATIONAL REGIONAL STATE <?= htmlspecialchars(mb_strtoupper($_SESSION['user']['alt_name'] ?? '', 'UTF-8')) ?></div>
-              
-               
-            </div>
-        <div class="letterhead-logo">
-                <img src="<?= rtrim($_ENV['BASE_URL'] ?? '', '/') ?>/serve-file?file=<?= htmlspecialchars($_SESSION['user']['logo_url']) ?>&type=image" 
-                   class="img-fluid">
-            </div>
-        </div>
-        <div class="letterhead-accent"></div>
-    </div><!-- /.print-header -->
+            <!-- Institution name -->
+            <td class="dh-institution" colspan="2">
+                <div class="dh-label">Institution Name</div>
+                <div class="dh-name-am"><?= htmlspecialchars($_SESSION['user']['branch_name'] ?? '') ?></div>
+                <div class="dh-name-en">
+                    <?= htmlspecialchars(mb_strtoupper($_SESSION['user']['alt_name'] ?? '', 'UTF-8')) ?>
+                </div>
+            </td>
 
+            <!-- Document No. -->
+            <td class="dh-docno" colspan="2">
+                <div class="dh-label">Document No.</div>
+                <div class="dh-value">OF/BH/001</div>
+            </td>
+        </tr>
+        <tr>
+            <!-- Title -->
+            <td class="dh-title" colspan="2">
+                <div class="dh-label">Title</div>
+                <div class="dh-title-text">የሥራ ልምድ ማስረጃ</div>
+            </td>
+
+            <!-- Issue No. -->
+            <td class="dh-issue">
+                <div class="dh-label">Issue No.</div>
+                <div class="dh-value">1</div>
+            </td>
+
+            <!-- Page No. -->
+            <td class="dh-page">
+                <div class="dh-label">Page No.</div>
+                <div class="dh-value">Page 1 of 1</div>
+            </td>
+        </tr>
+    </table>
+</div><!-- /.print-header -->
+  
 
     <!-- ═══════════════════════════════════════
          REPORT TITLE BAND
@@ -1113,19 +1243,19 @@ foreach ($assignmentExperiences as $experience) {
     <div class="report-title-band">
 
         <!-- ══ META ROW ══ -->
-        <div class="meta-row">
-            <span class="ref">
-                ቁጥር:
-                <?= htmlspecialchars($employee['ref_number'] ?? '_____/_____/___') ?>
-            </span>
-
-            <span>
-                ቀን:
-                <?= EthiopianDateHelper::getMonthName($todayEth['month']) ?>
-                <?= $todayEth['day'] ?>
-                <?= $todayEth['year'] ?> ዓ.ም
-            </span>
-        </div>
+       <!-- ══ META ROW ══ -->
+<div class="meta-row">
+    <span class="ref">
+        ቁጥር:
+        <span class="ref-number-field" contenteditable="true" data-placeholder="_____/_____/___"><?= htmlspecialchars($employee['ref_number'] ?? '') ?></span>
+    </span>
+    <span>
+        ቀን:
+        <?= EthiopianDateHelper::getMonthName($todayEth['month']) ?>
+        <?= $todayEth['day'] ?>
+        <?= $todayEth['year'] ?> ዓ.ም
+    </span>
+</div>
 
         <div class="employee-name">
             ለአቶ/ወ/ሮ/ወ/ሪ/ት፦  <?= htmlspecialchars(
@@ -1175,9 +1305,13 @@ foreach ($assignmentExperiences as $experience) {
                     <?= EthiopianDateHelper::getMonthName($hireEth['month']) ?> <?= $hireEth['day'] ?> <?= $hireEth['year'] ?>
                 </li>
                 <?php endif; ?>
-                <?php if (!empty($employee['education_level'])): ?>
-                <li><span>የት/ት ደረጃ፡</span> <?= htmlspecialchars($employee['education_level']) ?></li>
+                <?php if (!empty($employee['level_of_education'])): ?>
+                <li>
+        <span>የት/ት ደረጃ፡</span>
+        <?= htmlspecialchars(str_replace('_', ' ', $employee['level_of_education'])) ?>
+    </li>
                 <?php endif; ?>
+                
                 <?php if (!empty($employee['department'])): ?>
                 <li><span>የሰለጠኑበት ሙያ፡</span> <?= htmlspecialchars($employee['department']) ?></li>
                 <?php endif; ?>
@@ -1195,6 +1329,9 @@ foreach ($assignmentExperiences as $experience) {
                 <?php endif; ?>
                 <?php if (isset($employee['salary'])): ?>
                 <li><span>የደመወዝ መጠን፡</span> <?= number_format((float)($employee['salary']), 2) ?></li>
+                <?php endif; ?>
+                <?php if (!empty($employee['displin_situation'])): ?>
+                <li><span>የዲሲፕሊን ክስ፡</span> <?= htmlspecialchars(($employee['displin_situation']), 2) ?></li>
                 <?php endif; ?>
             </ul>
 
@@ -1220,6 +1357,7 @@ foreach ($assignmentExperiences as $experience) {
                     <th style="width:40px">#</th>
                     <th>የሥራ ቦታ</th>
                     <th>የሥራ መደብ</th>
+                     <th>የቅጥር ዓይነት</th>
                     <th>የሥራ ዘመን</th>
                     <th style="width:22%">የተጣራ ልምድ</th>
                 </tr>
@@ -1281,7 +1419,7 @@ foreach ($assignmentExperiences as $experience) {
                     <td>
                         <strong><?= htmlspecialchars($employee['job_name'] ?? '') ?></strong>
                     </td>
-
+                    <td><?= htmlspecialchars($employee['employment_situation'] ?? '') ?></td>
                     <td>
                         ከ<?= EthiopianDateHelper::getMonthName($startEth['month']) ?>
                         <?= $startEth['day'] ?>
@@ -1312,9 +1450,9 @@ foreach ($assignmentExperiences as $experience) {
             <!-- ═══════════════════════════════
                  EXTERNAL EXPERIENCES
             ═══════════════════════════════ -->
-            <?php if (!empty($experiences)): ?>
+            <?php if (!empty($regularExperiences)): ?>
 
-                <?php foreach ($experiences as $exp): ?>
+                <?php foreach ($regularExperiences as $exp): ?>
 
                     <?php
                     $assignmentEnd = $assignmentEnds[$exp['id'] ?? ''] ?? null;
@@ -1360,6 +1498,15 @@ foreach ($assignmentExperiences as $experience) {
                         <td>
                             <strong><?= htmlspecialchars($exp['job_title'] ?? '') ?></strong>
                         </td>
+  <?php
+$employmentTypeLabels = [
+    'Full-time' => 'ቋሚ',
+    'Contract'  => 'ኮንትራት',
+    'Delegate'  => 'ውክልና',
+];
+?>
+
+<td><?= htmlspecialchars($employmentTypeLabels[$exp['employment_type']] ?? $exp['employment_type'] ?? '') ?></td>
 
                         <td>
                             ከ<?= EthiopianDateHelper::getMonthName($startEth['month']) ?>
@@ -1395,7 +1542,63 @@ foreach ($assignmentExperiences as $experience) {
         </table>
 
     </div>
+<?php if (!empty($delegateExperiences)): ?>
 
+<div class="section-heading" style="margin-top:18px;">
+    <div class="bar"></div>
+    <h2>በውክልና የሰሩበት ጊዜ</h2>
+</div>
+
+<div class="experience-table-wrap">
+    <table class="experience-table">
+        <thead>
+            <tr>
+                <th style="width:40px">#</th>
+                <th>የሥራ ቦታ</th>
+                <th>የሥራ መደብ</th>
+                <th>የሥራ ዘመን</th>
+                <th style="width:22%">ልምድ</th>
+            </tr>
+        </thead>
+        <tbody>
+        <?php foreach ($delegateExperiences as $i => $exp):
+            $rawDuration = calcDuration($exp['start_date'], $exp['end_date'] ?? null);
+            $sp       = explode('-', $exp['start_date']);
+            $startEth = EthiopianDateHelper::toEthCalendar($sp[2], $sp[1], $sp[0]);
+            $endEth   = null;
+            if (!empty($exp['end_date'])) {
+                $ep     = explode('-', $exp['end_date']);
+                $endEth = EthiopianDateHelper::toEthCalendar($ep[2], $ep[1], $ep[0]);
+            }
+        ?>
+        <tr>
+            <td class="center"><?= $i + 1 ?></td>
+            <td><?= htmlspecialchars($exp['company_name'] ?? '') ?></td>
+            <td><strong><?= htmlspecialchars($exp['job_title'] ?? '') ?></strong></td>
+            <td>
+                ከ<?= EthiopianDateHelper::getMonthName($startEth['month']) ?>
+                <?= $startEth['day'] ?> <?= $startEth['year'] ?>
+                እስከ
+                <?php if ($endEth): ?>
+                    <?= EthiopianDateHelper::getMonthName($endEth['month']) ?>
+                    <?= $endEth['day'] ?> <?= $endEth['year'] ?>
+                <?php else: ?>
+                    <span class="badge-now">
+                        <?= EthiopianDateHelper::getMonthName($todayEth['month']) ?>
+                        <?= $todayEth['day'] ?> <?= $todayEth['year'] ?>
+                    </span>
+                <?php endif; ?>
+            </td>
+            <td class="center">
+                <?= formatDurationBadges(daysToYMD($rawDuration['total_days'])) ?>
+            </td>
+        </tr>
+        <?php endforeach; ?>
+        </tbody>
+    </table>
+</div>
+
+<?php endif; ?>
     <?php if (!empty($studyLeaveRows)): ?>
 
     <div class="section-heading" style="margin-top:18px;">
@@ -1457,6 +1660,7 @@ foreach ($assignmentExperiences as $experience) {
         <?php if (!$positionEnd): ?>
             ያገለገሉ እና አሁንም በማገልገል ላይ ያሉ መሆናቸውን እንገልጻለን።
         <?php endif; ?>
+        <?= formatDurationBadges($netYMD) ?> ያገለገሉ መሆናቸውን እየገለጽን አሁንም በማገልገል ላይ ያሉ መሆናቸውን እንገልጻለን።
         </span>
     </div>
 

@@ -7,6 +7,7 @@ return [
     'register-process'              => ['UserController', 'handleRegistration', true],
     'edit-user'                     => ['UserController', 'getUserById', true],
     'edit-user-process'             => ['UserController', 'handleUpdateUser', true],
+    'admin-reset-password'          => ['UserController', 'adminSendResetLink', true],
     'delete-user-process'           => ['UserController', 'delete', true],
     'deleted-users'                 => ['UserController', 'showDeletedLists', true],
     'restore-user'           => ['UserController', 'restore', true],
@@ -44,14 +45,16 @@ return [
     'delete-season'
         => ['EvaluationSettingsController', 'deleteSeason', true],
 
-        'bsc-plan-management' => ['HrBscPlanController', 'index', true],
-        'bsc-plan-mark-confirmed' => ['HrBscPlanController', 'markConfirmed', true],
-        'bsc-plan-upload' => ['HrBscPlanController', 'upload', true],
+    'bsc-plan-management' => ['HrBscPlanController', 'index', true],
+    'bsc-plan-mark-confirmed' => ['HrBscPlanController', 'markConfirmed', true],
+    'bsc-plan-upload' => ['HrBscPlanController', 'upload', true],
+    'bsc-plan-remove' => ['HrBscPlanController', 'delete', true],
         // efficency management
 
-        'efficiency-management' => ['HrBscPlanController', 'indexEfficency', true],
+    'efficiency-management' => ['HrBscPlanController', 'indexEfficency', true],
     'efficiency-file-upload' => ['HrBscPlanController', 'efficiencyRegistration', true],
-        // Branch Management
+    'efficiency-file-update' => ['HrBscPlanController', 'efficiencyUpdate', true],
+    // Branch Management
     'register-branch'               => ['OrgController', 'showRegisterForm', true],
     'register-branch-process'       => ['OrgController', 'handleBranchRegistration', true],
     'update-branch-process'   => ['OrgController', 'handleEditBranch', true],
@@ -76,9 +79,9 @@ return [
     'get-position'               => ['DirectorController', 'getPositionById', true],
     'getPositionById'            => ['DirectorController', 'getPositionById', true],
     'delete-position-process'    => ['DirectorController', 'deletePosition', true],
-        'deleted-positions'         => ['DirectorController', 'showDeletedPositions', true],
-        'restore-position'   => ['DirectorController', 'restorePosition', true],
-        'purge-position'    => ['DirectorController', 'purgePosition', true],
+    'deleted-positions'         => ['DirectorController', 'showDeletedPositions', true],
+    'restore-position'   => ['DirectorController', 'restorePosition', true],
+    'purge-position'    => ['DirectorController', 'purgePosition', true],
     //employee
     'employee-active'       => ['EmployeeRegistrationController', 'showForm', true],
     'employee-registration-save'  => ['EmployeeRegistrationController', 'handleRegistration', true],
@@ -109,6 +112,7 @@ return [
     // File Management
     'employee-archive' => ['ScholarshipController', 'getDocument', true],
     'upload-certificate' => ['ArchiveController', 'attachFile', true],
+    'archive-remove' => ['ArchiveController', 'delete', true],
     //scholarship
     'employee-scholarship'         => ['ScholarshipController', 'showScholarshipForm', true],
     'employee-scholarship-search'  => ['ScholarshipController', 'liveSearch', true],
@@ -119,8 +123,15 @@ return [
     'employee-scholarship-onleave-approval' => ['ScholarshipController', 'handleOnLeaveApproval', true],
     'employee-scholarship-edit' => ['ScholarshipController', 'showScholarshipEdit', true],
     'employee-scholarship-update' => ['ScholarshipController', 'updateScholarship', true],
+    'employee-scholarship-returnee' => ['ScholarshipController', 'showScholarshipReturnees', true],
+    'get-scholarship-details' => ['ScholarshipController', 'showScholarshipJson', true],
+    'update-scholarship-returnee' => ['ScholarshipController', 'updateScholarshipReturnee', true],
+    'employee-scholarship-return-store' => ['ScholarshipController', 'storeReturnScholarship', true],
     'delete-scholarship-process' => ['ScholarshipController', 'delete', true],
+    
+    //promotion
 
+    'employee-promotion'         => ['PromotionController', 'showPromotionForm', true],
     //warranty
     'employee-warranty'         => ['WarrantyController', 'showWarrantyForm', true],
     'employee-warranty-search'  => ['WarrantyController', 'liveSearch', true],

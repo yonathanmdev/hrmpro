@@ -92,7 +92,8 @@ $regethDate = EthiopianDateHelper::toEthCalendar($regdateParts[2], $regdateParts
 <div class="modal fade" id="employeeRegistrationModal" tabindex="-1" role="dialog" aria-labelledby="employeeRegistrationModalLabel" aria-hidden="true">
   <div class="modal-dialog modal-xl" role="document">
     <div class="modal-content">
-      <form action="<?= rtrim($_ENV['BASE_URL'], '/') ?>/employee-registration-save" method="POST" enctype="multipart/form-data">
+      <form action="<?= rtrim($_ENV['BASE_URL'], '/') ?>/employee-registration-save" method="POST" enctype="multipart/form-data"
+            data-post-max-bytes="<?= $uploadLimits['post'] ?>">
         <!-- 1. Modal Header -->
         <div class="modal-header">
           <h6 class="modal-title font-weight-bold">
@@ -195,7 +196,7 @@ $regethDate = EthiopianDateHelper::toEthCalendar($regdateParts[2], $regdateParts
                             <option value="" selected="selected" disabled="disabled">-- ይምረጡ --</option>   
                             <option value="ያገባ/ች">ያገባ/ች</option>
                             <option value="ያላገባ/ች">ያላገባ/ች</option>
-                             <option value="የፈታ/ች">የፈታ/ች</option>
+                             <option value="የፈታ">የፈታ/ች</option>
                                 </select>
                 
               </div>
@@ -359,6 +360,7 @@ $regethDate = EthiopianDateHelper::toEthCalendar($regdateParts[2], $regdateParts
         </label>
         <input type="file" class="form-control form-control-sm" 
        id="guarantor_letter" name="guarantor_letter"
+       data-rule-filesize="<?= $uploadLimits['guarantor_letter'] ?>"
        accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png">
       </div>
     </div>
@@ -371,6 +373,7 @@ $regethDate = EthiopianDateHelper::toEthCalendar($regdateParts[2], $regdateParts
       <small class="font-weight-bold">ፎቶ</small>
     </label>
     <input type="file" class="form-control-file" id="employee_image" name="employee_image"
+           data-rule-filesize="<?= $uploadLimits['employee_image'] ?>"
            accept="image/jpeg,image/png,.jpg,.jpeg,.png" required>
   </div>
 </div>
@@ -381,6 +384,7 @@ $regethDate = EthiopianDateHelper::toEthCalendar($regdateParts[2], $regdateParts
       <small class="font-weight-bold">የት/ት ማስረጃ እና ሌሎች</small>
     </label>
     <input type="file" class="form-control-file" id="employee_file201" name="employee_file201"
+           data-rule-filesize="<?= $uploadLimits['employee_file201'] ?>"
            accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png" required>
   </div>
 </div>

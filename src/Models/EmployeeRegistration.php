@@ -33,6 +33,15 @@ public function assignJob(string $newJobId, string $branchId, ?string $oldJobId 
     $newJob = $jobs[$newJobId];
     if (!$newJob || (int) $newJob['is_deleted'] !== 0 || $newJob['status'] !== 'active') {
         throw new \Exception("Invalid job");
+    // 🔁 if changing job → release old job
+    if ($oldJobId && $oldJobId !== $newJobId) {
+
+        $stmt = $this->db->prepare("
+            UPDATE job_property
+            SET current_filled = 0
+            WHERE id = ?
+        ");
+        $stmt->execute([$oldJobId]);
     }
 
     // 🚨 enforce rules BEFORE increment
@@ -191,7 +200,7 @@ $this->assignJob($data['job_property_id'], $data['branch_id']);            // In
                 jp.status as job_status
             FROM employees_table e
             INNER JOIN job_property jp ON e.job_property_id = jp.id
-            WHERE e.uuid = ?
+            WHERE e.uuid = ? AND e.is_deleted != 1
         ";
 
         $stmt = $this->db->prepare($sql);
@@ -208,6 +217,7 @@ $this->assignJob($data['job_property_id'], $data['branch_id']);            // In
     }
 
     public function updateEmployee(string $uuid, array $data, ?array $guarantorData = null, ?string $expectedJobId = null): bool {
+    public function updateEmployee(string $uuid, array $data, ?array $guarantorData = null, bool $removeGuarantor = false): bool {
         try {
             // Start transaction
             $this->db->beginTransaction();
@@ -306,11 +316,17 @@ $this->assignJob($data['job_property_id'], $data['branch_id']);            // In
                 }
             }
 */
-            // Commit transaction
-          if ($guarantorData !== null) {
-            $guarantorModel = new EmployeeGuarantor($this->db);
-            $guarantorModel->upsertWithinTransaction($guarantorData);
-        }  $this->db->commit();
+            // Save or remove the guarantor in the same transaction as the employee files.
+            if ($guarantorData !== null || $removeGuarantor) {
+                $guarantorModel = new EmployeeGuarantor($this->db);
+                $saved = $removeGuarantor
+                    ? $guarantorModel->softDeleteByEmployeeId($uuid)
+                    : $guarantorModel->upsertWithinTransaction($guarantorData);
+                if (!$saved) {
+                    throw new \Exception("Failed to update guarantor");
+                }
+            }
+            $this->db->commit();
             return true;
 
         } catch (\Exception $e) {
