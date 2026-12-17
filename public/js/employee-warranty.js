@@ -1,130 +1,156 @@
-$(document).ready(function() {
-    // ፕሮጀክትህ ያለበትን ትክክለኛ Path እዚህ ጋር አረጋግጥ
-    
-    let searchTimeout = null;
-
-    /* -----------------------------------------------------------
-        1. ሞዳሉ ሲከፈት መረጃዎችን ማጽዳት
-    ----------------------------------------------------------- */
-    $('warrantyModal').on('show.bs.modal', function () {
-        $('#warrantyForm')[0].reset();
-        $('#selected_employee_id').val(''); // Hidden input ማጽዳት
-        $('#selectedEmployeePreview').hide();
-        $('#searchResults').hide().empty();
-        $('#submitBtn').prop('disabled', true);
-        $('.custom-file-label').html('ፋይል ይምረጡ...');
+$(function () {
+    $('[data-warranty-confirm]').on('submit', function (event) {
+        if (!window.confirm(this.dataset.warrantyConfirm)) {
+            event.preventDefault();
+        }
     });
 
-    /* -----------------------------------------------------------
-        2. ሰራተኛ ፍለጋ (Debounce Logic)
-    ----------------------------------------------------------- */
-    $(document).on('input', '#empSearchInput', function() {
-        const query = $(this).val().trim();
-        const $resultsDiv = $('#searchResults');
+    const $modal = $('#warrantyModal');
+    const $form = $('#warrantyForm');
+    if (!$form.length) {
+        return;
+    }
 
-        clearTimeout(searchTimeout);
+    const $input = $form.find('#empSearchInput');
+    const $results = $form.find('#searchResults');
+    const $selectedId = $form.find('#selected_employee_id');
+    const $preview = $form.find('#selectedEmployeePreview');
+    const $submit = $form.find('#submitBtn');
+    const baseUrl = window.BASE_URL.replace(/\/$/, '');
+    const fallbackImage = `${baseUrl}/public/dist/img/avatar5.png`;
+    const statusLabels = new Map([
+        ['On Leave', 'በእረፍት ላይ'],
+        ['Study Leave', 'በትምህርት ላይ'],
+    ]);
+    let timer;
+    let pendingSearch;
 
+    function clearResults() {
+        clearTimeout(timer);
+        pendingSearch?.abort();
+        $results.empty().hide();
+    }
+
+    function clearSelection() {
+        $selectedId.val('');
+        $preview.hide();
+        $submit.prop('disabled', true);
+    }
+
+    function showMessage(message) {
+        $results.empty().append($('<div class="list-group-item text-danger"></div>').text(message)).show();
+    }
+
+    function setImage($image, imageUrl) {
+        $image.off('error.warranty').one('error.warranty', () => {
+            $image.attr('src', fallbackImage);
+        }).attr('src', imageUrl);
+    }
+
+    function showEmployee(employee) {
+        const name = [employee.first_name, employee.father_name, employee.g_father_name].filter(Boolean).join(' ');
+        const code = employee.employee_id ?? '';
+        const photo = employee.employee_image
+            ? `${baseUrl}/serve-file?file=${encodeURIComponent(employee.employee_image)}&type=image`
+            : fallbackImage;
+        const $button = $(
+            '<button type="button" class="list-group-item list-group-item-action d-flex align-items-center">'
+            + '<img width="35" height="35" class="rounded-circle mr-3 border" alt="">'
+            + '<div><div class="warranty-result-name font-weight-bold"></div>'
+            + '<small class="warranty-result-code text-muted"></small></div>'
+            + '<span class="warranty-result-status ml-auto pl-2"></span></button>'
+        );
+        setImage($button.find('img'), photo);
+        $button.find('.warranty-result-name').text(name);
+        $button.find('.warranty-result-code').text(`መለያ ቁጥር፡ ${code}`);
+        const $badges = $button.find('.warranty-result-status');
+        const status = statusLabels.get(employee.status);
+        const debt = Number(employee.has_open_debt) === 1 ? 'የእዳ እገዳ አለ' : '';
+        if (status) {
+            $badges.append($('<span class="badge badge-secondary mr-1"></span>').text(status));
+        }
+        if (debt) {
+            $badges.append($('<span class="badge badge-warning"></span>').text(debt));
+        }
+
+        $button.on('click', () => {
+            $selectedId.val(employee.uuid);
+            $input.val(name);
+            $preview.find('#display_name').text(name);
+            $preview.find('#display_id_text').text(`መለያ ቁጥር፡ ${code}`);
+            $preview.find('#display_warranty_status').text([status, debt].filter(Boolean).join(' · '));
+            setImage($preview.find('#display_image'), photo);
+            $preview.show();
+            $submit.prop('disabled', false);
+            clearResults();
+        });
+        $results.append($button);
+    }
+
+    $modal.on('show.bs.modal', () => {
+        $form[0].reset();
+        clearSelection();
+        clearResults();
+    });
+    $modal.on('hide.bs.modal', clearResults);
+    $modal.on('pointerdown', event => {
+        if (!$(event.target).closest('#empSearchInput, #searchResults').length) {
+            clearResults();
+        }
+    });
+    $form.on('submit', event => {
+        if (!$selectedId.val() || $submit.prop('disabled')) {
+            event.preventDefault();
+            return;
+        }
+        $submit.prop('disabled', true);
+    });
+
+    $input.on('input', () => {
+        clearSelection();
+        clearResults();
+        const query = $input.val().trim();
         if (query.length < 2) {
-            $resultsDiv.hide().empty();
             return;
         }
 
-        searchTimeout = setTimeout(() => {
-            fetch(`${BASE_URL}/employee-warranty-search?query=${encodeURIComponent(query)}`, {
-                method: 'GET',
-                credentials: 'same-origin',
-                headers: { 'Accept': 'application/json' }
-            })
-            .then(res => res.json())
-            .then(employees => {
-                $resultsDiv.empty().show();
-
-                if (employees.length === 0) {
-                    $resultsDiv.append('<div class="list-group-item text-danger">ምንም ሰራተኛ አልተገኘም</div>');
+        timer = setTimeout(async () => {
+            const controller = new AbortController();
+            pendingSearch = controller;
+            try {
+                const params = new URLSearchParams({ query });
+                const response = await fetch(`${baseUrl}/employee-warranty-search?${params}`, {
+                    credentials: 'same-origin',
+                    headers: { Accept: 'application/json' },
+                    signal: controller.signal,
+                });
+                if (!response.ok) {
+                    throw new Error('Employee search failed');
+                }
+                const employees = await response.json();
+                if (!Array.isArray(employees)) {
+                    throw new Error('Invalid employee search response');
+                }
+                if (controller.signal.aborted) {
                     return;
                 }
 
-                employees.forEach(emp => {
-                    const fullName = `${emp.first_name} ${emp.father_name} ${emp.g_father_name}`;
-                    
-                    // ምስል የማዘጋጀት ሎጂክ
-                    let imgFullUrl = 'public/dist/img/avatar5.png';
-                    if (emp.employee_image) {
-                        imgFullUrl = `${BASE_URL}/serve-file?file=${encodeURIComponent(emp.employee_image)}&type=image`;
-                    }
-
-                    // የፍለጋ ውጤት በተን (Button)
-                    const $btn = $(`
-                        <button type="button" class="list-group-item list-group-item-action d-flex align-items-center">
-                            <img src="${imgFullUrl}" width="35" height="35" class="rounded-circle mr-3 border" onerror="this.src='public/dist/img/avatar5.png'">
-                            <div>
-                                <div class="font-weight-bold text-sm">${fullName}</div>
-                                <small class="text-muted">መታወቂያ: ${emp.employee_id}</small>
-                            </div>
-                        </button>
-                    `);
-
-                    // ሰራተኛው ሲመረጥ (Click Event)
-                    $btn.on('click', function(e) {
-                        e.preventDefault();
-                        e.stopPropagation(); // ክሊኩ ወደ ሌላ ቦታ እንዳይሰራጭ
-                        
-                        // ማሳሰቢያ፡ PHP ሞዴልህ 'uuid' ስለሚመልስ እዚህ ጋር emp.uuid እንጠቀማለን
-                        selectEmployee(emp.uuid, fullName, emp.employee_id, imgFullUrl);
-                    });
-
-                    $resultsDiv.append($btn);
-                });
-            })
-            .catch(err => {
-                console.error("Search Error:", err);
-            });
+                if (employees.length === 0) {
+                    showMessage('ምንም ሠራተኛ አልተገኘም።');
+                    return;
+                }
+                $results.empty().show();
+                employees.forEach(showEmployee);
+            } catch (error) {
+                if (!controller.signal.aborted) {
+                    showMessage('ፍለጋው አልተሳካም። እንደገና ይሞክሩ።');
+                    console.error(error);
+                }
+            } finally {
+                if (pendingSearch === controller) {
+                    pendingSearch = null;
+                }
+            }
         }, 300);
     });
-
-    /* -----------------------------------------------------------
-        3. ሰራተኛ የመምረጥ ተግባር (Selection)
-    ----------------------------------------------------------- */
-    function selectEmployee(id, name, empId, imageUrl) {
-        // 1. መታወቂያውን (UUID) ለሂደን ኢንፑቱ መስጠት (ለፎርም ሰብሚሽን)
-        $('#selected_employee_id').val(id); 
-
-        // 2. በፍለጋ ሳጥኑ ላይ ስሙን መጻፍ
-        $('#empSearchInput').val(name);
-        
-        // 3. የተመረጠውን ሰራተኛ Preview ማሳየት
-        $('#selectedEmployeePreview').fadeIn();
-        $('#display_name').text(name);
-        $('#display_id_text').text('መታወቂያ: ' + empId);
-        $('#display_image').attr('src', imageUrl);
-
-        // 4. Submit ቁልፍን ማብራት
-        $('#submitBtn').prop('disabled', false);
-
-        // 5. የፍለጋ ውጤቶችን ዝርዝር መደበቅ እና ማጽዳት
-        $('#searchResults').hide().empty();
-        
-        // ለዴባጊንግ (አስፈላጊ ካልሆነ ማጥፋት ትችላለህ)
-        console.log("Selected Employee ID (UUID):", id);
-    }
-
-    /* -----------------------------------------------------------
-        4. የፋይል ስም መቀየር (Bootstrap Custom File Input)
-    ----------------------------------------------------------- */
-    $(document).on('change', '.custom-file-input', function() {
-        let fileName = $(this).val().split('\\').pop();
-        if (fileName) {
-            $(this).next('.custom-file-label').html(fileName);
-        }
-    });
-
-    // ተጨማሪ፡ ከፍለጋ ውጭ ክሊክ ሲደረግ ውጤቱ እንዲጠፋ
-    $(document).on('mousedown', function(e) {
-        if (!$(e.target).closest('#searchResults, #empSearchInput').length) {
-            $('#searchResults').hide();
-        }
-    });
-
-    
-
 });

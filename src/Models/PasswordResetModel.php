@@ -20,7 +20,7 @@ public function create(string $id, string $userId, string $tokenHash, ?string $r
 
     public function findValidByHash(string $tokenHash): ?array {
         $sql = "SELECT * FROM password_resets
-                WHERE token_hash = ? AND used = 0 AND expires_at > NOW()
+                WHERE token_hash = ? AND used = 0 AND otp_hash IS NULL AND expires_at > NOW()
                 LIMIT 1";
         $stmt = $this->db->prepare($sql);
         $stmt->execute([$tokenHash]);
@@ -33,13 +33,23 @@ public function create(string $id, string $userId, string $tokenHash, ?string $r
         return $stmt->execute([$id]);
     }
 
-    // Optional but recommended: invalidate old unused tokens when issuing a new one
-    public function invalidateForUser(string $userId): bool {
-        $stmt = $this->db->prepare("UPDATE password_resets SET used = 1 WHERE user_id = ? AND used = 0");
-        return $stmt->execute([$userId]);
+    public function lockActiveUser(string $userId): bool {
+        $stmt = $this->db->prepare("SELECT id FROM users WHERE id = ? AND status = 'active' AND is_deleted = 0 FOR UPDATE");
+        $stmt->execute([$userId]);
+        return $stmt->fetchColumn() !== false;
     }
 
-    // Add inside PasswordResetModel
+    public function invalidateOtherRequests(string $userId, string $currentId): void {
+        $stmt = $this->db->prepare('UPDATE password_resets SET used = 1 WHERE user_id = ? AND used = 0 AND id <> ?');
+        $stmt->execute([$userId, $currentId]);
+    }
+
+    public function claimToken(string $id, string $tokenHash): bool {
+        $stmt = $this->db->prepare('UPDATE password_resets SET used = 1
+            WHERE id = ? AND token_hash = ? AND otp_hash IS NULL AND used = 0 AND expires_at > NOW()');
+        $stmt->execute([$id, $tokenHash]);
+        return $stmt->rowCount() === 1;
+    }
 
 public function createOtp(string $id, string $userId, string $tokenHash, string $otpHash, ?string $requestedBy = null): bool {
     $sql = "INSERT INTO password_resets
@@ -52,6 +62,7 @@ public function findActiveOtpByPhone(string $last9): ?array {
     $sql = "SELECT pr.* FROM password_resets pr
             JOIN users u ON u.id = pr.user_id
             WHERE RIGHT(REPLACE(u.phone, ' ', ''), 9) = ?
+              AND u.status = 'active' AND u.is_deleted = 0
               AND pr.channel = 'sms'
               AND pr.otp_hash IS NOT NULL
               AND pr.used = 0
@@ -65,16 +76,19 @@ public function findActiveOtpByPhone(string $last9): ?array {
 
 
 public function incrementAttempts(string $id): void {
-    $this->db->prepare("UPDATE password_resets SET attempts = attempts + 1 WHERE id = ?")->execute([$id]);
+    $this->db->prepare('UPDATE password_resets SET attempts = attempts + 1
+        WHERE id = ? AND otp_hash IS NOT NULL AND used = 0 AND expires_at > NOW()')->execute([$id]);
 }
 
 // After a correct code: swap in a real reset token and clear the OTP so it can't be reused
-public function rotateToken(string $id, string $newTokenHash): void {
-    $this->db->prepare(
+public function rotateToken(string $id, string $otpHash, string $newTokenHash, int $maxAttempts): bool {
+    $stmt = $this->db->prepare(
         "UPDATE password_resets
          SET token_hash = ?, otp_hash = NULL, expires_at = DATE_ADD(NOW(), INTERVAL 30 MINUTE)
-         WHERE id = ?"
-    )->execute([$newTokenHash, $id]);
+         WHERE id = ? AND otp_hash = ? AND used = 0 AND expires_at > NOW() AND attempts < ?"
+    );
+    $stmt->execute([$newTokenHash, $id, $otpHash, $maxAttempts]);
+    return $stmt->rowCount() === 1;
 }
 
 public function countRecentSms(string $userId, int $minutes = 60): int {

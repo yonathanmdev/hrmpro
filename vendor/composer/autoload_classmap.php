@@ -22,7 +22,6 @@ return array(
     'App\\Controllers\\FileController' => $baseDir . '/src/Controllers/FileController.php',
     'App\\Controllers\\HrBscPlanController' => $baseDir . '/src/Controllers/HrBscPlanController.php',
     'App\\Controllers\\OrgController' => $baseDir . '/src/Controllers/OrgController.php',
-    'App\\Controllers\\PromotionController' => $baseDir . '/src/Controllers/PromotionController.php',
     'App\\Controllers\\ReportController' => $baseDir . '/src/Controllers/ReportController.php',
     'App\\Controllers\\ScholarshipController' => $baseDir . '/src/Controllers/ScholarshipController.php',
     'App\\Controllers\\TeddyController' => $baseDir . '/src/Controllers/TeddyController.php',

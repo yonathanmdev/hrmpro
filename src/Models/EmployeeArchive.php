@@ -64,7 +64,7 @@ class EmployeeArchive
             INNER JOIN employee_separations s ON s.id = a.separation_id AND s.employee_uuid = a.uuid
                 AND s.organization_id = a.organization_id AND s.branch_id = a.branch_id
                 AND s.old_position_id = a.job_property_id AND s.movement = 'external' AND s.status = 'approved'
-            WHERE a.uuid = :uuid AND a.separation_id = :separationId AND a.is_deleted = 0
+            WHERE a.uuid = :uuid AND a.separation_id = :separationId AND a.is_deleted IN (0, 3)
                 AND a.status IN ('Active', 'inactive')");
 
         $permit = $this->db->prepare('SET @hrm_archive_restore_uuid = ?, @hrm_archive_restore_separation = ?');

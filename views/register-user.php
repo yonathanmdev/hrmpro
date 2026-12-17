@@ -264,14 +264,10 @@ document.addEventListener('click', function (e) {
 
     fetch(`${BASE_URL}/admin-reset-password`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
         body: JSON.stringify({ user_id: userId, channel: channel })
     })
-    .then(async res => {
-        const text = await res.text();
-        console.log('HTTP', res.status, text);   // <-- this is what we need
-        return JSON.parse(text);
-    })
+    .then(res => res.json())
     .then(data => {
         if (data.status === 'success') {
             alert(data.message);

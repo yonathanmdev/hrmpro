@@ -1,6 +1,9 @@
 <?php
-use App\Helpers\EthiopianDateHelper; 
- $is_employee_warranty_page = true;
+use App\Helpers\EthiopianDateHelper;
+
+$is_employee_warranty_page = true;
+$baseUrl = rtrim($_ENV['BASE_URL'], '/');
+$escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
 ?>
 <section class="content">
   <div class="container-fluid">
@@ -41,22 +44,20 @@ use App\Helpers\EthiopianDateHelper;
               <th>የስራ መደብ</th>
               <th>ጾታ</th>
               <th>ተቋም/መስሪያ ቤት</th>
-               <th>ዋስ የሆኑት ስም</th>
+              <th>የሚዋሱት ሰው ስም</th>
               <th>የምዝገባ ቀን</th>
-              <th>Actions</th>
+              <th>ተግባር</th>
             </tr>
           </thead>
           <tbody>
             <?php if (!empty($employees)): ?>
-              <?php foreach ($employees as $index => $employee): 
-                             
-                // Split the database date (YYYY-MM-DD)
-$dateParts = explode('-', $employee['warranty_created_at']);
-$ethDate = EthiopianDateHelper::toEthCalendar($dateParts[2], $dateParts[1], $dateParts[0]);
-?>
-  
-
-                <tr id="row-<?= $employee['record_id'] ?>">
+              <?php foreach ($employees as $index => $employee):
+                $recordId = rawurlencode($employee['record_id']);
+                $employeeId = rawurlencode($employee['uuid']);
+                $date = EthiopianDateHelper::parseGregorianDate(substr($employee['warranty_created_at'] ?? '', 0, 10));
+                $ethDate = $date ? EthiopianDateHelper::toEthCalendar($date->format('d'), $date->format('m'), $date->format('Y')) : null;
+              ?>
+                <tr>
                   <td><?= $index + 1 ?></td>
                   <td><?= htmlspecialchars($employee['employee_id'] ?? '') ?></td>
                   <td><?= htmlspecialchars(trim(($employee['first_name'] ?? '') . ' ' . ($employee['father_name'] ?? '') . ' ' . ($employee['g_father_name'] ?? ''))) ?></td>
@@ -64,21 +65,18 @@ $ethDate = EthiopianDateHelper::toEthCalendar($dateParts[2], $dateParts[1], $dat
                   <td><?= ($employee['sex'] ?? '') === 'Male' ? 'ወንድ' : 'ሴት' ?></td>
                    <td><?= htmlspecialchars($employee['to_whom'] ?? 'N/A') ?></td>
                    <td><?= htmlspecialchars($employee['the_person'] ?? 'N/A') ?></td>
-                  <td><?= EthiopianDateHelper::getMonthName($ethDate['month']) ?> <?= $ethDate['day'] ?> <?= $ethDate['year'] ?></td>
-                  
-
                   <td>
-                    <a href="<?= rtrim($_ENV['BASE_URL'], '/') ?>/employee-warranty-pending/<?= htmlspecialchars($employee['uuid'] ?? '') ?>/<?= htmlspecialchars($employee['record_id'] ?? '') ?>" class="btn btn-sm btn-outline-success" title="ሰነድ ማያያዝ">
-                   <i class="fas fa-check"></i>
+                    <?php if ($ethDate): ?>
+                      <?= EthiopianDateHelper::getMonthName($ethDate['month']) ?> <?= $ethDate['day'] ?> <?= $ethDate['year'] ?>
+                    <?php endif; ?>
+                  </td>
+                  <td>
+                    <a href="<?= $escape($baseUrl . '/employee-warranty-letter/' . $recordId) ?>" class="btn btn-sm btn-outline-primary">
+                      <i class="fas fa-file-alt mr-1" aria-hidden="true"></i> ደብዳቤ
                     </a>
-                    
-   <?php if ($employee['registered_by'] ===  $_SESSION['user']['id']): ?>
-<button class="btn btn-outline-danger btn-sm delete-warranty" 
-                      data-id="<?= $employee['record_id']?>" title="ሰርዝ">
-
-                <i class="fas fa-trash"></i>
-              </button>  
-                <?php endif; ?>                  
+                    <a href="<?= $escape($baseUrl . '/employee-warranty-pending/' . $employeeId . '/' . $recordId) ?>" class="btn btn-sm btn-outline-success">
+                      <i class="fas fa-paperclip mr-1" aria-hidden="true"></i> ሰነድ አያይዝ
+                    </a>
                   </td>
                 </tr>
               <?php endforeach; ?>
@@ -93,11 +91,12 @@ $ethDate = EthiopianDateHelper::toEthCalendar($dateParts[2], $dateParts[1], $dat
 <div class="modal fade" id="warrantyModal" tabindex="-1" role="dialog" aria-labelledby="warrantyModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg" role="document">
         <div class="modal-content">
-<form id="warrantyForm" action="<?= rtrim($_ENV['BASE_URL'], '/') ?>/employee-warranty-store" method="post" enctype="multipart/form-data">
+<form id="warrantyForm" action="<?= $escape($baseUrl . '/employee-warranty-store') ?>" method="post">
+        <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
            
            <!-- 1. Modal Header -->
         <div class="modal-header">
-          <h6 class="modal-title font-weight-bold">
+          <h6 class="modal-title font-weight-bold" id="warrantyModalLabel">
             <i class="fas fa-plus mr-1"></i> አዲስ የዋስትና ምዝገባ
           </h6>
           <button type="button" class="close" data-dismiss="modal">
@@ -115,9 +114,11 @@ $ethDate = EthiopianDateHelper::toEthCalendar($dateParts[2], $dateParts[1], $dat
                             <div class="input-group-prepend">
                                 <span class="input-group-text"> <i class="fas fa-search text-primary"></i></span>
                             </div>
-                            <input type="text" id="empSearchInput" class="form-control form-control-sm" placeholder="የሰራተኛ ስም ወይም መታወቂያ..." autocomplete="off">
+                            <input type="search" id="empSearchInput" class="form-control form-control-sm"
+                                   placeholder="የሠራተኛ ስም ወይም መለያ ቁጥር" autocomplete="off" maxlength="120"
+                                   aria-controls="searchResults">
                         </div>
-                        <div id="searchResults"
+                        <div id="searchResults" aria-live="polite"
                             class="list-group position-absolute w-100 shadow-lg"
                             style="z-index: 1051; display: none; max-height: 200px; overflow-y: auto;">
                         </div>
@@ -129,12 +130,13 @@ $ethDate = EthiopianDateHelper::toEthCalendar($dateParts[2], $dateParts[1], $dat
                         <div class="widget-user-header">
                             <div class="widget-user-image">
                                 <img id="display_image" class="img-circle elevation-2"
-                                    src="public/dist/img/avatar5.png" alt="User Avatar"
+                                    src="<?= $escape($baseUrl . '/public/dist/img/avatar5.png') ?>" alt=""
                                     style="width: 60px; height: 60px; object-fit: cover;">
                             </div>
                             <h3 id="display_name" class="widget-user-username text-primary ml-3"
                                 style="font-size: 1.1rem; font-weight: 600;">---</h3>
                             <h5 id="display_id_text" class="widget-user-desc ml-3 text-muted">ID: ---</h5>
+                            <p id="display_warranty_status" class="widget-user-desc ml-3 mb-0 small"></p>
                             <input type="hidden" name="employee_id" id="selected_employee_id">
                         </div>
                     </div>
@@ -156,8 +158,7 @@ $ethDate = EthiopianDateHelper::toEthCalendar($dateParts[2], $dateParts[1], $dat
                         <!-- The Person Being Guaranteed -->
                         <div class="col-md-6">
                             <div class="form-group mb-2">
-                                <label for="the_person" class="mb-1"><small class="font-weight-bold">ዋስ የሚሆኑት ስም</small></label>
-                                </label>
+                                <label for="the_person" class="mb-1"><small class="font-weight-bold">የሚዋሱት ሰው ስም</small></label>
                                 <input type="text" name="the_person" id="the_person"
                                     class="form-control form-control-sm" placeholder="ሙሉ ስም" required>
                             </div>
@@ -166,7 +167,7 @@ $ethDate = EthiopianDateHelper::toEthCalendar($dateParts[2], $dateParts[1], $dat
                         <!-- Valid From -->
                         <div class="col-md-6">
                             <div class="form-group mb-2">
-                                <label for="valid_from" class="mb-1"><small class="font-weight-bold">የዋስትና ዓይነት</small></label>
+                                <label for="warranty_type" class="mb-1"><small class="font-weight-bold">የዋስትና ዓይነት</small></label>
                                 <input type="text" name="warranty_type" id="warranty_type"
                                     class="form-control form-control-sm" placeholder="ለምሳሌ፡ የብድር ዋስ" required>
                             </div>

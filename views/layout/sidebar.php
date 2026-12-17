@@ -275,24 +275,31 @@ $initials       = $first_initial . $father_initial ?: 'GU';
 
   </li>
 
-  <li class="nav-item small">
-    <a href="javascript:void(0)" class="nav-link">
-        <i class="nav-icon fas fa-edit"></i>
-        <p>
-            ደረጃ እድገት
-            <i class="fas fa-angle-left right"></i>
-        </p>
+<?php $hrAction = explode('/', trim($_GET['action'] ?? '', '/'), 2)[0]; ?>
+<li class="nav-item small<?= in_array($hrAction, ['employee-promotion', 'employee-promotion-requests'], true) ? ' menu-open' : '' ?>">
+    <a href="#" class="nav-link">
+        <i class="nav-icon fas fa-level-up-alt" aria-hidden="true"></i>
+        <p>ደረጃ ዕድገት <i class="fas fa-angle-left right" aria-hidden="true"></i></p>
     </a>
     <ul class="nav nav-treeview">
+        <?php if ($userRole === 'hr_officer'): ?>
+            <li class="nav-item">
+                <a href="#" class="nav-link<?= $hrAction === 'employee-promotion' ? ' active' : '' ?>"
+                   data-toggle="modal" data-target="#employeeSearchModal" data-source="promotion">
+                    <i class="far fa-circle nav-icon" aria-hidden="true"></i>
+                    <p>መመዝገብ</p>
+                </a>
+            </li>
+        <?php endif; ?>
         <li class="nav-item">
-            <!-- This link triggers the modal by ID -->
-            <a href="javascript:void(0)" class="nav-link" data-toggle="modal" data-target="#employeeSearchModal" data-source="promotion">
-                <i class="far fa-circle nav-icon"></i>
-                <p>መመዝገብ</p>
+            <a href="<?= htmlspecialchars(rtrim($_ENV['BASE_URL'], '/') . '/employee-promotion-requests') ?>"
+               class="nav-link<?= $hrAction === 'employee-promotion-requests' ? ' active' : '' ?>">
+                <i class="far fa-circle nav-icon" aria-hidden="true"></i>
+                <p>የደረጃ ዕድገት ጥያቄዎች</p>
             </a>
         </li>
     </ul>
- </li>
+</li>
 
 <li class="nav-item small">
     <a href="javascript:void(0)" class="nav-link">
@@ -349,10 +356,7 @@ $initials       = $first_initial . $father_initial ?: 'GU';
    </ul>
   </li>
 
-<?php $hrAction = explode('/', trim($_GET['action'] ?? '', '/'), 2)[0]; ?>
 <li class="nav-item small<?= in_array($hrAction, ['employee-leave', 'employee-leave-list', 'employee-leave-take', 'employee-leave-edit', 'employee-leave-tracking'], true) ? ' menu-open' : '' ?>">
-<!--
-<li class="nav-item small">
     <a href="javascript:void(0)" class="nav-link">
         <i class="nav-icon fas fa-edit"></i>
         <p>
@@ -423,8 +427,6 @@ $initials       = $first_initial . $father_initial ?: 'GU';
     </ul>
 </li>
 
- </li> 
--->
   <li class="nav-item small">
     <a href="javascript:void(0)" class="nav-link">
       <i class="nav-icon fas fa-edit"></i>
@@ -446,7 +448,7 @@ $initials       = $first_initial . $father_initial ?: 'GU';
   <?php endif; ?>
 <?php endif; ?>
      
-<li class="nav-item small">
+<li class="nav-item small<?= ($hrAction ?? '') === 'employee-deletion-requests' ? ' menu-open' : '' ?>">
     <a href="javascript:void(0)" class="nav-link text-warning">
       <i class="nav-icon fas fa-trash-restore"></i>
       <p>
@@ -455,6 +457,16 @@ $initials       = $first_initial . $father_initial ?: 'GU';
       </p>
     </a>
     <ul class="nav nav-treeview">
+      <?php if ($userRole === 'hr_director'): ?>
+        <li class="nav-item">
+          <a href="<?= htmlspecialchars(rtrim($_ENV['BASE_URL'], '/') . '/employee-deletion-requests?status=approved') ?>"
+             class="nav-link<?= ($hrAction ?? '') === 'employee-deletion-requests' ? ' active' : '' ?>"
+             <?= ($hrAction ?? '') === 'employee-deletion-requests' ? 'aria-current="page"' : '' ?>>
+            <i class="fas fa-users nav-icon text-warning" aria-hidden="true"></i>
+            <p>ሠራተኞች</p>
+          </a>
+        </li>
+      <?php endif; ?>
        <?php if ($userRole === 'system_admin'): ?>
         <li class="nav-item">
           <a href="<?= rtrim($_ENV['BASE_URL'], '/') ?>/organization-deleted-lists" class="nav-link">

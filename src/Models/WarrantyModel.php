@@ -1,306 +1,231 @@
 <?php
+
 namespace App\Models;
+
 use App\Helpers\AmharicNormalizer;
 use PDO;
-class WarrantyModel {
-    private $db;
+use Throwable;
 
-    public function __construct($db) {
-        $this->db = $db;
-    }
-public function getWarranties(string $organizationId, string $branchId, $status) {
-    $sql = "SELECT 
-                e.uuid, 
-                e.employee_id, 
-                e.first_name, 
-                e.father_name, 
-                e.g_father_name,
-                e.sex,
-                jp.job_name, 
-                jp.registered_by,
-                w.id as record_id,
-                w.to_whom,
-                w.the_person,
-                w.warranty_type,
-                w.created_at as warranty_created_at,
-                w.status as warranty_status
-            FROM employees_table e
-            INNER JOIN warranty w ON e.uuid = w.emp_id 
-            INNER JOIN job_property jp ON e.job_property_id = jp.id
-            WHERE e.organization_id = ? 
-              AND e.branch_id = ? 
-              AND w.status = ?
-              AND w.is_deleted = 0
-            ORDER BY w.created_at DESC";
+class WarrantyModel
+{
+    private const ELIGIBLE_EMPLOYEE = "e.is_deleted IN (0, 3)
+        AND e.status IN ('Active', 'On Leave', 'On Leave Pending', 'Study Leave', 'Study Leave Pending')";
+    private const LETTER_TYPE = 'የዋስትና ደብዳቤ';
+    private const RELEASE_TYPE = 'ዋስትና የተነሳበት';
 
-    $stmt = $this->db->prepare($sql);
-    $stmt->execute([$organizationId, $branchId, $status]);
-    
-    return $stmt->fetchAll(\PDO::FETCH_ASSOC);
-}
-
-public function autoSearch($term, $branchId) {
-    $cleanTerm = AmharicNormalizer::normalize($term);
-
-    $sql = "SELECT 
-                e.uuid, 
-                e.first_name, 
-                e.father_name, 
-                e.g_father_name, 
-                e.employee_id, 
-                e.employee_image 
-            FROM employees_table e
-            WHERE e.branch_id = ? 
-            AND (e.status = 'Active' OR e.status = 'Study Leave' OR e.status = 'Study Leave Pending')
-            AND e.full_name_normalized LIKE ?
-            AND NOT EXISTS (
-                SELECT 1 
-                FROM debt_suspension d
-                WHERE d.emp_id = e.uuid 
-                AND d.status != 'cleared'
-                AND d.is_deleted = 0
-            )
-            LIMIT 10";
-
-    $stmt = $this->db->prepare($sql);
-    $stmt->execute([$branchId, "%$cleanTerm%"]);
-    
-    return $stmt->fetchAll(\PDO::FETCH_ASSOC);
-}
-
-public function saveWarrantyData($warrantyData) {
-    try {
-        $this->db->beginTransaction();
-
-        // 1. Insert into employee_scholarships using the manual ID provided
-        $sql1 = "INSERT INTO warranty(id, emp_id, to_whom, the_person, warranty_type, registered_by)
-        VALUES (?, ?, ?, ?, ?, ?)";
-        $stmt1 = $this->db->prepare($sql1);
-        $stmt1->execute([
-            $warrantyData['id'],            // Manual Scholarship ID
-            $warrantyData['emp_id'],    // Numeric Employee ID
-            $warrantyData['to_whom'],
-            $warrantyData['the_person'],
-            $warrantyData['warranty_type'],
-            $warrantyData['registered_by']
-        ]);
-
-        // 2. Insert into employee_documents using the manual ID provided
-        $sql2 = "INSERT INTO employee_documents (id, emp_id, owner_type, owner_id, entity_type) 
-                 VALUES (?, ?, ?, ?, 'የዋስትና ደብዳቤ')";
-        $stmt2 = $this->db->prepare($sql2);
-        $stmt2->execute([
-            $warrantyData['document_id'],               // Manual Document ID
-            $warrantyData['emp_id'],    // Numeric Employee ID
-            'WARRANTY',
-            $warrantyData['id']
-        ]);
-
-        $this->db->commit();
-        return true;
-        
-    } catch (\Exception $e) {
-        $this->db->rollBack();
-        throw new \Exception("Model Error: " . $e->getMessage()); 
-    }
-}
-
-public function getPendingWarrantyDetails($recordId) {
-     $sql = "SELECT id, emp_id, to_whom, the_person, warranty_type, registered_by, created_at
-            FROM warranty 
-            WHERE id = ? LIMIT 1";
-
-    $stmt = $this->db->prepare($sql);
-    $stmt->execute([$recordId]);
-    
-    // Use fetchAll if an employee can have multiple scholarship records
-    return $stmt->fetch(\PDO::FETCH_ASSOC);
-}
-
-public function attachWarrantyFile($uuid, $recordId, $userId, $fileurl): array {
-    // ── Snapshot before update (for audit log) ────────────────
-    $snapshot = $this->db->prepare(
-        "SELECT w.*, ed.file_url AS current_file_url
-         FROM warranty w
-         LEFT JOIN employee_documents ed 
-            ON ed.owner_id = w.id 
-           AND ed.owner_type = 'WARRANTY' 
-           AND ed.emp_id = w.emp_id
-         WHERE w.id = ? AND w.emp_id = ? AND w.status = 'pending'
-         LIMIT 1"
-    );
-    $snapshot->execute([$recordId, $uuid]);
-    $oldRecord = $snapshot->fetch(\PDO::FETCH_ASSOC);
-
-    if (!$oldRecord) {
-        return [
-            'status'  => 'error',
-            'message' => 'Record not found or already approved.',
-        ];
+    public function __construct(private PDO $db)
+    {
     }
 
-    // ── Transaction ───────────────────────────────────────────
-    try {
-        $this->db->beginTransaction();
-
-        // 1. Approve warranty
-        $approveStmt = $this->db->prepare(
-            "UPDATE warranty 
-             SET status = 'active', updated_by = ?
-             WHERE id = ? AND emp_id = ? AND status = 'pending'"
+    public function getWarranties(string $organization, string $branch, string $status): array
+    {
+        $stmt = $this->db->prepare(
+            "SELECT e.uuid, e.employee_id, e.first_name, e.father_name, e.g_father_name, e.sex,
+                    jp.job_name, w.registered_by, w.id AS record_id, w.to_whom, w.the_person,
+                    w.warranty_type, w.created_at AS warranty_created_at, w.status AS warranty_status
+             FROM warranty w
+             INNER JOIN employee_records e ON e.uuid = w.emp_id
+             LEFT JOIN job_property jp ON jp.id = e.job_property_id
+                AND jp.branch_id = e.branch_id AND jp.organization_id = e.organization_id
+             WHERE e.organization_id = ? AND e.branch_id = ? AND e.is_deleted IN (0, 3)
+                AND w.status = ? AND w.is_deleted = 0
+             ORDER BY w.created_at DESC, w.id DESC"
         );
-        $approveStmt->execute([$userId, $recordId, $uuid]);
+        $stmt->execute([$organization, $branch, $status]);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
 
-        if ($approveStmt->rowCount() === 0) {
-            throw new \Exception("Warranty update affected 0 rows — may already be approved.");
+    public function autoSearch(string $term, string $organization, string $branch): array
+    {
+        $term = trim(preg_replace('/[\s፡]+/u', ' ', $term) ?? '');
+        if ($term === '') {
+            return [];
         }
-
-        // 2. Update document file URL
-        $docStmt = $this->db->prepare(
-            "UPDATE employee_documents 
-             SET file_url = ?
-             WHERE owner_type = 'WARRANTY' AND owner_id = ? AND emp_id = ?"
+        $escapeLike = static fn (string $value): string => strtr($value, ['!' => '!!', '%' => '!%', '_' => '!_']);
+        $name = $escapeLike($term);
+        $normalized = $escapeLike(AmharicNormalizer::normalize($term));
+        $stmt = $this->db->prepare(
+            "SELECT e.uuid, e.first_name, e.father_name, e.g_father_name, e.employee_id, e.employee_image, e.status,
+                    EXISTS (SELECT 1 FROM debt_suspension d
+                            WHERE d.emp_id = e.uuid AND d.status <> 'cleared' AND d.is_deleted = 0) AS has_open_debt
+             FROM employees_table e
+             WHERE e.organization_id = ? AND e.branch_id = ? AND " . self::ELIGIBLE_EMPLOYEE . "
+               AND (e.full_name_normalized LIKE ? ESCAPE '!'
+                    OR CONCAT_WS(' ', e.first_name, e.father_name, e.g_father_name) LIKE ? ESCAPE '!'
+                    OR e.employee_id LIKE ? ESCAPE '!')
+             ORDER BY CASE WHEN e.employee_id = ? THEN 0 WHEN e.first_name LIKE ? ESCAPE '!' THEN 1 ELSE 2 END,
+                e.first_name, e.father_name, e.g_father_name, e.uuid
+             LIMIT 10"
         );
-        $docStmt->execute([$fileurl, $recordId, $uuid]);
-
-        $this->db->commit();
-
-        return [
-            'status'    => 'success',
-            'oldRecord' => $oldRecord,
-            'newRecord' => [
-                'status'     => 'active',
-                'updated_by' => $userId,
-                'file_url'   => $fileurl,
-            ],
-        ];
-
-    } catch (\Exception $e) {
-        $this->db->rollBack();
-
-        return [
-            'status'  => 'error',
-            'message' => $e->getMessage(),
-        ];
-    }
-}
-
-public function getWarrantyDetails($recordId): array|false {
-    $sql = "SELECT 
-                -- ── Warranty columns ──────────────────────────
-                w.id,
-                w.emp_id,
-                w.to_whom,
-                w.the_person,
-                w.warranty_type,
-                w.status,
-                w.registered_by,
-                w.created_at,
-                w.cleared_by,
-                w.cleared_at,
-                w.updated_by,
-                w.updated_at,
-                w.deleted_by,
-                w.deleted_at,
-                w.deletion_source,
-                w.is_deleted,
-
-                -- ── Document columns ──────────────────────────
-                ed.id           AS document_id,
-                ed.emp_id       AS document_emp_id,
-                ed.owner_type,
-                ed.owner_id,
-                ed.entity_type,
-                ed.file_url
-
-            FROM warranty w
-            LEFT JOIN employee_documents ed
-                ON  ed.owner_id   = w.id
-                AND ed.owner_type = 'WARRANTY'
-                AND ed.emp_id     = w.emp_id
-            WHERE w.id        = ?
-              AND w.is_deleted = 0
-            LIMIT 1";
-
-    $stmt = $this->db->prepare($sql);
-    $stmt->execute([$recordId]);
-
-    return $stmt->fetch(\PDO::FETCH_ASSOC);
-}
-
-public function releasingWarranty($docId, $uuid, $recordId, $userId, $fileurl): array {
-    // ── Snapshot before update (for audit log) ────────────────
-    $snapshot = $this->db->prepare(
-        "SELECT w.id, w.emp_id, w.to_whom, w.the_person, w.warranty_type,
-                w.status, w.registered_by, w.created_at,
-                ed.file_url AS current_file_url
-         FROM warranty w
-         LEFT JOIN employee_documents ed 
-            ON  ed.owner_id   = w.id 
-            AND ed.owner_type = 'WARRANTY' 
-            AND ed.emp_id     = w.emp_id
-         WHERE w.id = ? AND w.emp_id = ? AND w.status = 'active'
-         LIMIT 1"
-    );
-    $snapshot->execute([$recordId, $uuid]);
-    $oldRecord = $snapshot->fetch(\PDO::FETCH_ASSOC);
-
-    if (!$oldRecord) {
-        return [
-            'status'  => 'error',
-            'message' => 'Record not found or not in active status.',
-        ];
+        $stmt->execute([$organization, $branch, "%{$normalized}%", "%{$name}%", "%{$name}%", $term, "{$name}%"]);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    try {
+    public function saveWarrantyData(array $data, string $organization, string $branch): bool
+    {
         $this->db->beginTransaction();
+        try {
+            $employee = $this->db->prepare(
+                "SELECT e.uuid FROM employees_table e
+                 WHERE e.uuid = ? AND e.organization_id = ? AND e.branch_id = ? AND "
+                . self::ELIGIBLE_EMPLOYEE . " FOR UPDATE"
+            );
+            $employee->execute([$data['emp_id'], $organization, $branch]);
+            $found = $employee->fetchColumn();
+            $employee->closeCursor();
+            if ($found === false) {
+                $this->db->rollBack();
+                return false;
+            }
 
-        // ── 1. Clear warranty status ──────────────────────────
-        $clearStmt = $this->db->prepare(
-            "UPDATE warranty 
-             SET status     = 'cleared',
-                 cleared_by = ?,
-                 cleared_at = NOW(),
-                 updated_by = ?,
-                 updated_at = NOW()
-             WHERE id = ? AND emp_id = ? AND status = 'active'"
-        );
-        $clearStmt->execute([$userId, $userId, $recordId, $uuid]);
-
-        if ($clearStmt->rowCount() === 0) {
-            throw new \Exception("Warranty update affected 0 rows — may already be cleared.");
+            $stmt = $this->db->prepare(
+                'INSERT INTO warranty (id, emp_id, to_whom, the_person, warranty_type, registered_by) VALUES (?, ?, ?, ?, ?, ?)'
+            );
+            $stmt->execute([$data['id'], $data['emp_id'], $data['to_whom'], $data['the_person'],
+                $data['warranty_type'], $data['registered_by']]);
+            $this->insertDocument($data['document_id'], $data['emp_id'], $data['id'],
+                self::LETTER_TYPE, null, $data['registered_by']);
+            $this->db->commit();
+            return true;
+        } catch (Throwable $error) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $error;
         }
+    }
 
-        // ── 2. INSERT removal document (not update) ───────────
-        $docStmt = $this->db->prepare(
-            "INSERT INTO employee_documents 
-                (id, emp_id, owner_type, owner_id, entity_type, file_url)
-             VALUES 
-                (?, ?, 'WARRANTY', ?, 'ዋስትና የተነሳበት', ?)"
+    public function getWarrantyDetails(string $id, string $organization, string $branch, ?string $employee = null): array|false
+    {
+        $criteria = '';
+        $params = [self::LETTER_TYPE, $id, $organization, $branch];
+        if ($employee !== null) {
+            $criteria = ' AND e.uuid = ?';
+            $params[] = $employee;
+        }
+        $stmt = $this->db->prepare(
+            "SELECT w.*, EXISTS (
+                 SELECT 1 FROM warranty prior
+                 INNER JOIN employee_documents d ON d.owner_id = prior.id AND d.emp_id = prior.emp_id
+                 WHERE prior.emp_id = w.emp_id AND prior.created_at < w.created_at AND prior.is_deleted = 0
+                   AND d.owner_type = 'WARRANTY' AND d.entity_type = ? AND d.is_deleted = 0
+                   AND d.file_url IS NOT NULL AND d.file_url <> ''
+             ) AS has_prior_warranty
+             FROM warranty w
+             INNER JOIN employee_records e ON e.uuid = w.emp_id
+             WHERE w.id = ? AND e.organization_id = ? AND e.branch_id = ? AND e.is_deleted IN (0, 3)
+                AND w.is_deleted = 0{$criteria}"
         );
-        $docStmt->execute([$docId, $uuid, $recordId, $fileurl]);
+        $stmt->execute($params);
+        $record = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$record) {
+            return false;
+        }
+        return $this->withDocuments($record);
+    }
 
-        $this->db->commit();
+    public function getEmployee(string $id, string $organization, string $branch): array|false
+    {
+        $stmt = $this->db->prepare(
+            "SELECT e.*, jp.job_name, jp.salary, jp.dereja, jp.job_identifier_no
+             FROM employee_records e
+             LEFT JOIN job_property jp ON jp.id = e.job_property_id
+                 AND jp.branch_id = e.branch_id AND jp.organization_id = e.organization_id
+             WHERE e.uuid = ? AND e.organization_id = ? AND e.branch_id = ? AND e.is_deleted IN (0, 3)"
+        );
+        $stmt->execute([$id, $organization, $branch]);
+        return $stmt->fetch(PDO::FETCH_ASSOC);
+    }
 
-        return [
-            'status'    => 'success',
-            'oldRecord' => $oldRecord,
-            'newRecord' => [
-                'status'     => 'cleared',
-                'cleared_by' => $userId,
-                'cleared_at' => date('Y-m-d H:i:s'),
-                'file_url'   => $fileurl,
-                'entity_type' => 'REMOVAL',
-            ],
-        ];
+    public function getBranch(string $organization, string $branch): array|false
+    {
+        $stmt = $this->db->prepare(
+            'SELECT name, alt_name, phone_number, postal_code, logo_url FROM branches WHERE organization_id = ? AND id = ?'
+        );
+        $stmt->execute([$organization, $branch]);
+        return $stmt->fetch(PDO::FETCH_ASSOC);
+    }
 
-    } catch (\Exception $e) {
-        $this->db->rollBack();
+    public function attachDocument(
+        string $id,
+        string $employee,
+        string $organization,
+        string $branch,
+        string $actor,
+        string $file,
+        string $documentId,
+        bool $release
+    ): array|false {
+        $from = $release ? 'active' : 'pending';
+        $this->db->beginTransaction();
+        try {
+            $stmt = $this->db->prepare(
+                'SELECT * FROM warranty WHERE id = ? AND emp_id = ? AND status = ? AND is_deleted = 0 FOR UPDATE'
+            );
+            $stmt->execute([$id, $employee, $from]);
+            $record = $stmt->fetch(PDO::FETCH_ASSOC);
+            $stmt->closeCursor();
+            if (!$record || !$this->getEmployee($employee, $organization, $branch)) {
+                $this->db->rollBack();
+                return false;
+            }
+            $previous = $this->withDocuments($record);
+            if ($release) {
+                $this->insertDocument($documentId, $employee, $id, self::RELEASE_TYPE, $file, $actor);
+                $stmt = $this->db->prepare(
+                    "UPDATE warranty SET status = 'cleared', cleared_by = ?, cleared_at = CURRENT_TIMESTAMP,
+                        updated_by = ? WHERE id = ?"
+                );
+                $stmt->execute([$actor, $actor, $id]);
+            } else {
+                if ($previous['document_id'] !== null) {
+                    $stmt = $this->db->prepare('UPDATE employee_documents SET file_url = ?, updated_by = ? WHERE id = ?');
+                    $stmt->execute([$file, $actor, $previous['document_id']]);
+                } else {
+                    $this->insertDocument($documentId, $employee, $id, self::LETTER_TYPE, $file, $actor);
+                }
+                $stmt = $this->db->prepare("UPDATE warranty SET status = 'active', updated_by = ? WHERE id = ?");
+                $stmt->execute([$actor, $id]);
+            }
+            $this->db->commit();
+            return [
+                'oldRecord' => $previous,
+                'newRecord' => ['status' => $release ? 'cleared' : 'active', 'file_url' => $file, 'updated_by' => $actor],
+            ];
+        } catch (Throwable $error) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $error;
+        }
+    }
 
-        return [
-            'status'  => 'error',
-            'message' => $e->getMessage(),
+    private function withDocuments(array $record): array
+    {
+        $stmt = $this->db->prepare(
+            "SELECT id, file_url, updated_at FROM employee_documents
+             WHERE owner_type = 'WARRANTY' AND owner_id = ? AND emp_id = ? AND entity_type = ? AND is_deleted = 0
+             ORDER BY (file_url IS NOT NULL AND file_url <> '') DESC, created_at DESC, id DESC LIMIT 1"
+        );
+        $stmt->execute([$record['id'], $record['emp_id'], self::LETTER_TYPE]);
+        $letter = $stmt->fetch(PDO::FETCH_ASSOC);
+        $stmt->closeCursor();
+        $stmt->execute([$record['id'], $record['emp_id'], self::RELEASE_TYPE]);
+        $release = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $record + [
+            'document_id' => $letter['id'] ?? null,
+            'file_url' => $letter['file_url'] ?? null,
+            'file_attached_at' => !empty($letter['file_url']) ? $letter['updated_at'] : null,
+            'release_file_url' => $release['file_url'] ?? null,
         ];
     }
-}
+
+    private function insertDocument(string $id, string $employee, string $warranty, string $type, ?string $file, string $actor): void
+    {
+        $stmt = $this->db->prepare(
+            "INSERT INTO employee_documents (id, emp_id, owner_type, owner_id, entity_type, file_url, registered_by)
+             VALUES (?, ?, 'WARRANTY', ?, ?, ?, ?)"
+        );
+        $stmt->execute([$id, $employee, $warranty, $type, $file, $actor]);
+    }
 }

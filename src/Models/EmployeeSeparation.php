@@ -31,6 +31,7 @@ class EmployeeSeparation
     public const INTERNAL_REASONS = ['promotion', 'transfer'];
     public const EDITABLE_STATUSES = ['pending', 'reopened', 'cancelled', 'rejected'];
     public const CANCELLABLE_STATUSES = ['pending', 'reopened'];
+    public const IN_SERVICE_EMPLOYEE = "e.status IN ('Active', 'On Leave') AND e.is_deleted IN (0, 3)";
 
     public function __construct(private PDO $db)
     {
@@ -49,7 +50,7 @@ class EmployeeSeparation
         $originalHireDate = self::originalHireDateSql();
         $stmt = $this->db->prepare("SELECT e.uuid, e.employee_id, e.first_name, e.father_name, e.g_father_name,
                    CONCAT_WS(' ', e.first_name, e.father_name, e.g_father_name) AS employee_name,
-                   e.organization_id, e.branch_id, e.job_property_id, e.employment_situation,
+                   e.organization_id, e.branch_id, e.job_property_id, e.employment_situation, e.status, e.is_deleted,
                    e.date_of_employed, e.rdate, e.birth_date, e.sex, e.level_of_education, e.department,
                    e.pension_number, e.displin_situation, o.name AS organization_name, b.name AS branch_name,
                    j.job_name, j.job_identifier_no, j.dereja,
@@ -60,7 +61,7 @@ class EmployeeSeparation
             INNER JOIN job_property j ON j.id = e.job_property_id
                 AND j.organization_id = e.organization_id AND j.branch_id = e.branch_id
             WHERE e.uuid = :uuid AND e.organization_id = :organization AND e.branch_id = :branch
-              AND e.status = 'Active' AND e.is_deleted = 0");
+              AND " . self::IN_SERVICE_EMPLOYEE);
         $stmt->execute(compact('organization', 'branch', 'uuid'));
         return $stmt->fetch(PDO::FETCH_ASSOC);
     }
@@ -119,6 +120,9 @@ class EmployeeSeparation
             $current = $this->findEmployee($organization, $branch, $employee);
             if (!$current) {
                 throw new DomainException('employee_unavailable');
+            }
+            if (!$internal) {
+                $this->assertExternalArchiveEligibility($current);
             }
             $expectedPosition = $data['expected_position_id'] ?? '';
             if ($expectedPosition !== '' && $current['job_property_id'] !== $expectedPosition) {
@@ -260,10 +264,15 @@ class EmployeeSeparation
         string $search,
         int $page,
         int $perPage,
-        array $labels = []
+        array $labels = [],
+        ?string $reason = null
     ): array {
         $params = compact('organization', 'branch');
         $conditions = $this->requestListStatus($status, $params);
+        if ($reason !== null) {
+            $conditions .= ' AND s.reason = :reason';
+            $params['reason'] = $reason;
+        }
         $terms = preg_split('/[\s፡]+/u', $search, -1, PREG_SPLIT_NO_EMPTY) ?: [];
         foreach ($terms as $index => $term) {
             $parameter = 'term' . $index;
@@ -392,6 +401,9 @@ class EmployeeSeparation
                     || $current['original_hire_date'] !== $request['hire_date']
                     || $current['employee_id'] !== $request['employee_code']) {
                     throw new DomainException('employee_changed');
+                }
+                if (!$internal) {
+                    $this->assertExternalArchiveEligibility($current);
                 }
                 $details = $this->withFormDetails($request)['form_details'];
                 if ($current['assignment_start_date'] !== $request['assignment_start_date']) {
@@ -618,6 +630,13 @@ class EmployeeSeparation
             $employee['organization_id'], $employee['branch_id'], $employee['uuid'], $date
         );
         return $details;
+    }
+
+    private function assertExternalArchiveEligibility(array $employee): void
+    {
+        if ($employee['status'] !== 'Active') {
+            throw new DomainException('external_employee_on_leave');
+        }
     }
 
     private function department(array $employee): ?string

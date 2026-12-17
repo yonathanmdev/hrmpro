@@ -3,6 +3,13 @@ namespace App\Models;
 use PDO;
 
 class ArchiveModel {
+    private const DISCIPLINE_VALUES = [
+        'የጽሁፍ ማስጠንቀቂያ የተሰጣቸው',
+        'እስከ 15 ቀን የሚደርስ የደመወዝ ቅጣት የተቀጡ',
+        'እስከ 3 ወር የሚደርስ የደመወዝ ቅጣት የተቀጡ',
+        'እስከ 2 ዓመት ለሚደርስ ጊዜ ከደረጃና ከደመወዝ ዝቅ የተደረጉ',
+    ];
+
     private PDO $db;
 
     public function __construct(PDO $db) {
@@ -51,6 +58,7 @@ class ArchiveModel {
                 $archiveData['certificate_file'],
                 $archiveData['registered_by']
             ]);
+            $this->updateDisciplineIfNeeded($archiveData['employee_id'], $archiveData['cert_type']);
             return $this->db->commit();
         } finally {
             if ($this->db->inTransaction()) {
@@ -70,6 +78,7 @@ class ArchiveModel {
             $stmt = $this->db->prepare('UPDATE employee_documents
                 SET entity_type = ?, file_url = COALESCE(?, file_url), updated_by = ? WHERE id = ?');
             $stmt->execute([$editData['cert_type'], $editData['file_url'], $editData['updated_by'], $editData['id']]);
+            $this->updateDisciplineIfNeeded($editData['employee_id'], $editData['cert_type']);
             return $this->db->commit();
         } finally {
             if ($this->db->inTransaction()) {
@@ -77,84 +86,47 @@ class ArchiveModel {
             }
         }
     }
-}
-
-// Define discipline values as a constant for easy reference
-private const DISCIPLINE_VALUES = [
-    'የጽሁፍ ማስጠንቀቂያ የተሰጣቸው',
-    'እስከ 15 ቀን የሚደርስ የደመወዝ ቅጣት የተቀጡ',
-    'እስከ 3 ወር የሚደርስ የደመወዝ ቅጣት የተቀጡ',
-    'እስከ 2 ዓመት ለሚደርስ ጊዜ ከደረጃና ከደመወዝ ዝቅ የተደረጉ',
-];
-
-public function updateDisciplineIfNeeded(string $employeeUuid, string $certType): bool {
-    if (!in_array($certType, self::DISCIPLINE_VALUES)) {
-        return false; // Not a discipline type, skip
+    private function updateDisciplineIfNeeded(string $employee, string $certType): void
+    {
+        if (in_array($certType, self::DISCIPLINE_VALUES, true)) {
+            $stmt = $this->db->prepare('UPDATE employees_table SET displin_situation = ? WHERE uuid = ?');
+            $stmt->execute([$certType, $employee]);
+        }
     }
 
-    $sql = "UPDATE employees_table SET displin_situation = ? WHERE uuid = ?";
-    $stmt = $this->db->prepare($sql);
-    return $stmt->execute([$certType, $employeeUuid]);
-}
-public function findById(string $id) {
-    $sql = "SELECT * FROM employee_documents WHERE id = ? ";
-    $stmt = $this->db->prepare($sql);
-    $stmt->execute([$id]);
-    return $stmt->fetch(PDO::FETCH_ASSOC);
-}
-public function deleteRecord(string $id, string $employeeId, string $userId, string $reason, string $deletionSource): array
-{
-    try {
+    public function deleteRecord(string $id, string $employee, string $organization, string $branch, string $actor): array
+    {
         $this->db->beginTransaction();
+        try {
+            if (!$this->canAttach($employee, $organization, $branch, true)) {
+                return ['status' => 'error', 'message' => 'የሰራተኛ መዝገቡ አልተገኘም።'];
+            }
+            $stmt = $this->db->prepare("SELECT * FROM employee_documents
+                WHERE id = ? AND emp_id = ? AND owner_type = 'employee' AND is_deleted = 0 FOR UPDATE");
+            $stmt->execute([$id, $employee]);
+            $oldRecord = $stmt->fetch(PDO::FETCH_ASSOC);
+            $stmt->closeCursor();
+            if (!$oldRecord) {
+                return ['status' => 'error', 'message' => 'ሰነዱ አልተገኘም።'];
+            }
 
-        $oldRecord = $this->findById($id);
-        if (!$oldRecord) {
-            $this->db->rollBack();
-            return ['status' => 'error', 'message' => 'አልተገኘም።'];
+            $stmt = $this->db->prepare('UPDATE employee_documents SET is_deleted = 1 WHERE id = ?');
+            $stmt->execute([$id]);
+            if (in_array($oldRecord['entity_type'], self::DISCIPLINE_VALUES, true)) {
+                $stmt = $this->db->prepare("UPDATE employees_table
+                    SET displin_situation = 'ምንም የቅጣት ሪኮርድ የሌለባቸው', updated_by = ?
+                    WHERE uuid = ? AND displin_situation = ?");
+                $stmt->execute([$actor, $employee, $oldRecord['entity_type']]);
+            }
+            $this->db->commit();
+            return [
+                'status' => 'success', 'deleted_type' => 'soft', 'message' => 'በትክክል ተሰርዟል።',
+                'oldRecord' => $oldRecord, 'deletedDocumentCount' => 1,
+            ];
+        } finally {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
         }
-
-        // ✅ Get employee UUID from oldRecord
-        $empId = $oldRecord['emp_id'] ?? null; // ← adjust key to match your column name
-
-        if (!$empId) {
-            $this->db->rollBack();
-            return ['status' => 'error', 'message' => 'የሰራተኛ መለያ አልተገኘም።'];
-        }
-
-
-        // Delete attached documents
-        $stmt = $this->db->prepare(
-            "UPDATE employee_documents SET
-                is_deleted      = 1
-             WHERE id   = ?
-             AND   is_deleted = 0"
-        );
-        $stmt->execute([$id]);
-        $deletedDocumentCount = $stmt->rowCount();
-
-        // ✅ Update employee status back to Active
-        $stmt = $this->db->prepare(
-            "UPDATE employees_table SET
-                displin_situation      = 'ምንም የቅጣት ሪኮርድ የሌለባቸው',
-                updated_by  = ?
-             WHERE uuid        = ?"
-        );
-        $stmt->execute([$userId, $empId]);
-
-        $this->db->commit();
-
-        return [
-            'status'               => 'success',
-            'deleted_type'         => 'soft',
-            'message'              => 'በትክክል ተሰርዟል።',
-            'oldRecord'            => $oldRecord,
-            'deletedDocumentCount' => $deletedDocumentCount,
-        ];
-
-    } catch (\Exception $e) {
-        $this->db->rollBack();
-        error_log('ScholarshipModel::deleteRecord - ' . $e->getMessage());
-        return ['status' => 'error', 'message' => 'ስህተት ተፈጥሯል፤ እባክዎ በድጋሚ ይሞክሩ።'];
     }
-}
 }

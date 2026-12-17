@@ -331,7 +331,7 @@ $nonce = $GLOBALS['nonce'] ?? '';
                     <?php unset($_SESSION['success']); ?>
                 <?php endif; ?>
 
-                <form method="POST" action="reset-password-process" id="resetForm" novalidate>
+                <form method="POST" action="<?= htmlspecialchars(rtrim($_ENV['BASE_URL'] ?? '', '/') . '/reset-password-process') ?>" id="resetForm" novalidate>
 
                     <input type="hidden" name="token" value="<?= htmlspecialchars($token ?? '') ?>">
                     <input type="hidden" name="id" value="<?= htmlspecialchars($id ?? '') ?>">
@@ -343,7 +343,7 @@ $nonce = $GLOBALS['nonce'] ?? '';
                         <div class="password-group" id="passwordGroup">
                             <div class="password-icon">🔒</div>
                             <input type="password" id="password" name="password" class="password-input"
-                                   minlength="8" maxlength="128" autocomplete="new-password"
+                                   minlength="8" maxlength="72" autocomplete="new-password"
                                    placeholder="አዲስ የይለፍ ቃል ያስገቡ" required autofocus>
                             <button type="button" class="password-toggle" id="togglePassword"
                                     aria-label="የይለፍ ቃል አሳይ" title="የይለፍ ቃል አሳይ">አሳይ</button>
@@ -389,7 +389,7 @@ $nonce = $GLOBALS['nonce'] ?? '';
                         <div class="password-group" id="confirmGroup">
                             <div class="password-icon">🛡️</div>
                             <input type="password" id="password_confirm" name="password_confirm" class="password-input"
-                                   minlength="8" maxlength="128" autocomplete="new-password"
+                                   minlength="8" maxlength="72" autocomplete="new-password"
                                    placeholder="የይለፍ ቃሉን እንደገና ያስገቡ" required>
                             <button type="button" class="password-toggle" id="toggleConfirmPassword"
                                     aria-label="የይለፍ ቃል አሳይ" title="የይለፍ ቃል አሳይ">አሳይ</button>

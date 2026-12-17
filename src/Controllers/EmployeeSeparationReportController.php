@@ -5,9 +5,9 @@ namespace App\Controllers;
 use App\Helpers\AuthHelper;
 use App\Helpers\EmployeeSeparationPeriods;
 use App\Helpers\EthiopianDateHelper;
+use App\Models\DashboardOverview;
 use App\Models\EmployeeSeparation;
 use App\Models\EmployeeSeparationReport;
-use App\Models\ReportModel;
 use PDOException;
 
 class EmployeeSeparationReportController extends BaseController
@@ -123,7 +123,7 @@ class EmployeeSeparationReportController extends BaseController
             try {
                 $buckets = $from && $to ? EmployeeSeparationPeriods::buckets($from, $to) : null;
                 $report = $model->report($organization, $branch, $filters, $buckets, $page, $pageSize);
-                $report['summary']['workforce'] = (new ReportModel($this->db))->countBranchEmployees($branch);
+                $report['summary']['workforce'] = (new DashboardOverview($this->db))->countEmployees($organization, $branch);
             } catch (PDOException $error) {
                 error_log('Could not load employee separation report: ' . $error->getMessage());
                 $loadError = true;

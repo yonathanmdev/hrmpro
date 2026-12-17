@@ -3,17 +3,12 @@
 namespace App\Helpers;
 
 use PHPMailer\PHPMailer\PHPMailer;
-use PHPMailer\PHPMailer\Exception;
 
 class MailHelper {
 
     public static function sendResetLink(string $toEmail, string $toName, string $resetLink, int $expiryMinutes = 30): bool {
-        $mail = new PHPMailer(true);
         try {
-              // 1. TEMPORARY debug line: put it first inside try
-        error_log('MAIL cfg: host=' . ($_ENV['MAIL_HOST'] ?? 'NOT SET')
-            . ' port=' . ($_ENV['MAIL_PORT'] ?? 'NOT SET')
-            . ' user=' . ($_ENV['MAIL_USERNAME'] ?? 'NOT SET'));
+            $mail = new PHPMailer(true);
             $mail->isSMTP();
             $mail->Host       = $_ENV['MAIL_HOST'];
             $mail->SMTPAuth   = true;
@@ -21,6 +16,7 @@ class MailHelper {
             $mail->Password   = $_ENV['MAIL_PASSWORD'];
             $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
             $mail->Port       = (int) $_ENV['MAIL_PORT'];
+            $mail->Timeout    = 10;
             $mail->CharSet    = 'UTF-8';
 
             $fromName = $_ENV['MAIL_FROM_NAME'] ?? 'HRM System';
@@ -34,11 +30,10 @@ class MailHelper {
 
             $mail->send();
             return true;
-           // 2. REPLACE your old catch (Exception $e) block with this one
-    } catch (\Throwable $e) {
-        error_log("Mail send failed: " . $e->getMessage() . ' | ' . $mail->ErrorInfo);
-        return false;
-    }
+        } catch (\Throwable $error) {
+            error_log('Password reset email failed: ' . $error->getMessage());
+            return false;
+        }
     }
 
     private static function buildResetEmailHtml(string $name, string $link, int $minutes, string $systemName): string {

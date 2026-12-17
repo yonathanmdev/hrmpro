@@ -71,40 +71,40 @@ public function showExperienceLetter($params = []){
         'isPrint'        => true,
     ]);
 }
-    public function employeeSearch() {
-    // 1. ማንኛውንም ቀድሞ የወጣ Output (Warning/Notice) ለማጽዳት
-    if (ob_get_length()) ob_clean();
+    public function employeeSearch(): void
+    {
+        if (ob_get_length()) {
+            ob_clean();
+        }
+        AuthHelper::checkRole(['hr_director', 'hr_officer']);
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: private, no-store');
 
-    // 2. Role Check - ማሳሰቢያ፡ checkRole ስህተት ሲያገኝ JSON እንዲመልስ ማድረግ አለብህ
-    // ካልሆነ ግን ተጠቃሚው ገብቶ ካልሆነ የሚመጣው HTML ለ JS ስህተት ይፈጥራል
-    AuthHelper::checkRole(['hr_director', 'hr_officer']);
-    
-    $term = $_GET['query'] ?? '';
-    $source = $_GET['source'] ?? '';
-    $branchId = $_SESSION['user']['branch_id'] ?? null;
+        $term = $_GET['query'] ?? '';
+        $source = $_GET['source'] ?? null;
+        $branchId = $_SESSION['user']['branch_id'] ?? '';
+        $organizationId = $_SESSION['user']['organization_id'] ?? '';
+        if (!is_string($term) || !mb_check_encoding($term, 'UTF-8') || mb_strlen(trim($term), 'UTF-8') < 2
+            || !$branchId || !$organizationId) {
+            echo '[]';
+            return;
+        }
 
-    // 3. Headerን ቀድሞ መላክ (ለደህንነት)
-    header('Content-Type: application/json');
-
-    if (!$branchId || empty($term)) {
-        echo json_encode([]);
-        exit;
+        try {
+            $employeeModel = new EmployeeRegistration($this->db);
+            $results = $employeeModel->autoSearch(
+                mb_substr(trim($term), 0, 120, 'UTF-8'),
+                $branchId,
+                is_string($source) ? $source : null,
+                $organizationId
+            );
+            echo json_encode($results, JSON_INVALID_UTF8_SUBSTITUTE);
+        } catch (\PDOException $e) {
+            error_log('Employee search failed: ' . $e->getMessage());
+            http_response_code(500);
+            echo '{"error":"Search failed"}';
+        }
     }
-
-    try {
-        
-        $employeeModel = new EmployeeRegistration($this->db);
-        $results = $employeeModel->autoSearch($term, $branchId,  $source);
-
-        // 4. ውጤቱን መላክ
-        echo json_encode($results);
-    } catch (\Exception $e) {
-        // ስህተት ካለ ባዶ array መላክ (HTML Error ገጽ እንዳይመጣ)
-        echo json_encode(['error' => 'Search failed']);
-    }
-    
-    exit; // ከዚህ በኋላ ምንም አይነት ዳታ እንዳይወጣ ያረጋግጣል
-}
 
 public function liveSearch() {
     // 1. ማንኛውንም ቀድሞ የወጣ Output (Warning/Notice) ለማጽዳት
@@ -242,30 +242,6 @@ public function storeExperience()
             $_SESSION['user']['organization_id'] ?? '',
             $_SESSION['user']['branch_id'] ?? ''
         );
-
-        if ($isTypeOverlapping) {
-            \App\Helpers\AuditHelper::log(
-                action:     'experience_store_validation_failed',
-                entityType: 'experience',
-                entityId:   null,
-                oldValues:  null,
-                newValues:  $experienceData,
-                metadata:   [
-                    'reason'          => 'employment_type_overlap',
-                    'employment_type' => $employment_type,
-                    'start_date'      => $start_date,
-                    'end_date'        => $end_date,
-                    'performed_by'    => $registered_by,
-                    'employee_uuid'   => $employee_uuid,
-                ]
-            );
-
-            $_SESSION['error'] = 'በተመረጠው የጊዜ ገደብ ውስጥ ሌላ ልምድ  ቀድሞ ተመዝግቧል።';
-            header("Location: " . $_SERVER['HTTP_REFERER']);
-            exit();
-        }
-
-        $result = $model->saveExperienceData($experienceData);
 
         if (!$result) {
             throw new \Exception("ዳታቤዝ ላይ መመዝገብ አልተቻለም።");
@@ -428,31 +404,6 @@ public function updateExperience()
             $_SESSION['user']['organization_id'] ?? '',
             $_SESSION['user']['branch_id'] ?? ''
         );
-
-        if ($isTypeOverlapping) {
-            \App\Helpers\AuditHelper::log(
-                action:     'experience_update_validation_failed',
-                entityType: 'experience',
-                entityId:   null,
-                oldValues:  null,
-                newValues:  $experienceData,
-                metadata:   [
-                    'reason'          => 'employment_type_overlap',
-                    'employment_type' => $employment_type,
-                    'start_date'      => $start_date,
-                    'end_date'        => $end_date,
-                    'performed_by'    => $registered_by,
-                    'employee_uuid'   => $employee_uuid,
-                    'experience_id'   => $experienceId,
-                ]
-            );
-
-            $_SESSION['error'] = 'በተመረጠው የጊዜ ገደብ ውስጥ ሌላ ልምድ ቀድሞ ተመዝግቧል።';
-            header("Location: " . $_SERVER['HTTP_REFERER']);
-            exit();
-        }
-
-        $result = $model->updateExperienceData($experienceData);
 
         if (!$result) {
             throw new \Exception("ዳታቤዝ ላይ መመዝገብ አልተቻለም።");
