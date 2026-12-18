@@ -1,4 +1,5 @@
 <?php
+// EmployeeSeparationController::renderRequests supplies searchable and paginated separation/promotion records; row links open the individual request.
 $escape = static fn ($value): string => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $formatDate = $formatDate ?? static fn ($value): string => $value ? substr($value, 0, 10) : '—';
 $promotion = $promotion ?? false;
@@ -19,6 +20,11 @@ if ($search !== '') {
 $listUrl = static fn (array $changes = []): string => $requestsUrl . '?' . http_build_query(array_replace($parameters, $changes));
 $pageLinks = array_unique([1, ...range(max(1, $page - 1), min($lastPage, $page + 1)), $lastPage]);
 $filters = ['all' => 'ሁሉም'] + $statuses;
+$filterIcons = [
+    'all' => 'list', 'pending' => 'hourglass-half', 'completed' => 'exchange-alt',
+    'approved' => 'check-circle', 'rejected' => 'times-circle', 'cancelled' => 'ban',
+    'reopened' => 'undo',
+];
 $badges = [
     'pending' => 'warning',
     'completed' => 'info',
@@ -53,7 +59,7 @@ $branchName = $_SESSION['user']['branch_name'] ?? '';
                     <?php foreach ($filters as $status => $label): ?>
                         <a href="<?= $escape($listUrl(['status' => $status])) ?>"
                            class="btn btn-sm mr-2 mb-2 <?= $status === $statusFilter ? 'btn-primary' : 'btn-outline-primary' ?>"
-                           <?= $status === $statusFilter ? 'aria-current="page"' : '' ?>><?= $escape($label) ?></a>
+                           <?= $status === $statusFilter ? 'aria-current="page"' : '' ?>><i class="fas fa-<?= $escape($filterIcons[$status] ?? 'filter') ?> mr-1" aria-hidden="true"></i> <?= $escape($label) ?></a>
                     <?php endforeach; ?>
                 </nav>
                 <form action="<?= $escape($requestsUrl) ?>" method="get" role="search" class="form-row align-items-end mb-3">
@@ -80,7 +86,7 @@ $branchName = $_SESSION['user']['branch_name'] ?? '';
                     </div>
                     <?php if ($search !== ''): ?>
                         <div class="col-auto">
-                            <a href="<?= $escape($listUrl(['q' => null])) ?>" class="btn btn-sm btn-outline-secondary">ፍለጋውን አጽዳ</a>
+                            <a href="<?= $escape($listUrl(['q' => null])) ?>" class="btn btn-sm btn-outline-secondary"><i class="fas fa-eraser mr-1" aria-hidden="true"></i> ፍለጋውን አጽዳ</a>
                         </div>
                     <?php endif; ?>
                 </form>
@@ -136,11 +142,11 @@ $branchName = $_SESSION['user']['branch_name'] ?? '';
                                         <td>
                                             <div class="d-flex flex-wrap align-items-center">
                                                 <a href="<?= $escape($detailUrl . rawurlencode($record['id'])) ?>" class="btn btn-sm btn-outline-primary mr-1 mb-1">
-                                                    <?= $role === 'hr_director' && $status === 'pending' ? 'ጥያቄውን ገምግም' : 'ዝርዝር እይ' ?>
+                                                    <i class="fas fa-eye mr-1" aria-hidden="true"></i> <?= $role === 'hr_director' && $status === 'pending' ? 'ጥያቄውን ገምግም' : 'ዝርዝር እይ' ?>
                                                 </a>
                                                 <?php if ($role === 'hr_officer' && $status === 'reopened'): ?>
                                                     <a href="<?= $escape(rtrim($_ENV['BASE_URL'], '/') . '/employee-separation-edit/' . rawurlencode($record['id'])) ?>"
-                                                       class="btn btn-sm btn-primary mb-1">አስተካክል</a>
+                                                       class="btn btn-sm btn-primary mb-1"><i class="fas fa-edit mr-1" aria-hidden="true"></i> አስተካክል</a>
                                                 <?php endif; ?>
                                             </div>
                                         </td>

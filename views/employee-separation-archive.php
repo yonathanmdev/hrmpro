@@ -1,4 +1,5 @@
 <?php
+// EmployeeArchiveController::show supplies the archived profile, preserved salary and related records. Attachment links use employee-separation-archive-file.
 use App\Helpers\EthiopianDateHelper;
 
 $escape = static fn ($value): string => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
@@ -40,7 +41,6 @@ $additionalProfile = [
     'የእናት ስም' => $employee['mother_name'],
     'የመደብ መለያ ቁጥር' => $employee['job_identifier_no'],
     'የመደብ ደረጃ' => $employee['dereja'],
-    'የወር ደመወዝ' => $employee['salary'],
     'የብቃት ሁኔታ' => $employee['competency_situation'],
     'የፋይሎች ብዛት' => $employee['no_of_files_in_folder'],
     'የምዝገባ ቀን' => $dateLabel($employee['rdate']),
@@ -99,8 +99,8 @@ $groups = [
             <div class="card-header d-flex flex-wrap align-items-center justify-content-between">
                 <h1 class="h6 font-weight-bold m-0">የመልቀቂያ ማህደር</h1>
                 <div class="mt-2 mt-sm-0">
-                    <a class="btn btn-sm btn-outline-secondary" href="<?= $escape($requestUrl) ?>">የመልቀቂያ ጥያቄ</a>
-                    <a class="btn btn-sm btn-outline-primary" href="<?= $escape($baseUrl . '/employee-experience-letter/' . rawurlencode($employee['uuid'])) ?>">የሥራ ልምድ ደብዳቤ</a>
+                    <a class="btn btn-sm btn-outline-secondary" href="<?= $escape($requestUrl) ?>"><i class="fas fa-clipboard-list mr-1" aria-hidden="true"></i> የመልቀቂያ ጥያቄ</a>
+                    <a class="btn btn-sm btn-outline-primary" href="<?= $escape($baseUrl . '/employee-experience-letter/' . rawurlencode($employee['uuid'])) ?>"><i class="fas fa-file-alt mr-1" aria-hidden="true"></i> የሥራ ልምድ ደብዳቤ</a>
                 </div>
             </div>
             <div class="card-body">

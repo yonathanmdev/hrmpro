@@ -1,4 +1,5 @@
 <?php
+// Printable employee discipline summary supplied by ReportController and ReportModel::getDisciplineSummary.
 use App\Helpers\EthiopianDateHelper; 
 $is_report_view_page = true;
 $branchId = $branchId ?? ($_SESSION['user']['branch_id'] ?? null);

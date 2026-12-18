@@ -1,3 +1,4 @@
+// Shared employee picker for sidebar and module forms. employee-search-api calls ExperiencesController and EmployeeRegistration; results redirect using the selected module destination.
 $(function () {
     const $modal = $('#employeeSearchModal');
     const $input = $('#emp_search_input');
@@ -8,6 +9,8 @@ $(function () {
         ['annual-leave-take', 'employee-leave-take'],
         ['employee-separation', 'employee-separation'],
         ['promotion', 'employee-promotion'],
+        // Selecting a benefits search result opens /employee-benefits/{employee uuid}.
+        ['employee-benefits', 'employee-benefits'],
     ]);
     const statusLabels = new Map([
         ['On Leave', 'በእረፍት ላይ'],
@@ -17,6 +20,7 @@ $(function () {
     let timer;
     let pendingSearch;
 
+    // Cancel the outstanding lookup and clear the previous suggestions.
     function clearSearch() {
         clearTimeout(timer);
         pendingSearch?.abort();
@@ -24,6 +28,7 @@ $(function () {
         $error.empty().hide();
     }
 
+    // Render matched employees and navigate to the caller-selected module using their UUID.
     function showResults(employees, destination) {
         $suggestions.empty().show();
         if (!employees.length) {

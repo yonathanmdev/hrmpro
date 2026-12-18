@@ -1,3 +1,4 @@
+<?php /* Shared document head, stylesheet setup and opening application layout. BaseController includes it before protected page views. */ ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>

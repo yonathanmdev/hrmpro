@@ -1,4 +1,5 @@
 <?php
+// Reusable upload validation, safe filenames/storage, optimization and cleanup. Controllers call this trait before saving document metadata.
 
 namespace App\Traits;
 
@@ -18,6 +19,7 @@ trait FileUploadTrait
         ],
     ];
 
+    // Validate the input upload, write the stored file and invoke supported optimization before returning its path.
     protected function uploadFile(string $inputName, string $path): ?string
     {
         $upload = $_FILES[$inputName] ?? [];
@@ -103,6 +105,7 @@ trait FileUploadTrait
         }
     }
 
+    // Remove a temporary/stored upload when the corresponding record could not be saved, subject to path checks.
     protected function cleanupUploadedFile(
         bool $wasUploaded,
         ?string $fileName,

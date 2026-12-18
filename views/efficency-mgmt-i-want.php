@@ -1,3 +1,4 @@
+<?php /* Efficiency/BSC page template source. The active evaluation route uses HrBscPlanController::indexEfficency and views/efficiency-management.php. */ ?>
 <div class="container-fluid">
 
     <div class="d-flex justify-content-between align-items-center mb-3">
@@ -226,19 +227,19 @@
 
                                                     <a href="<?= $baseUrl; ?>/bsc-plan/view/<?= urlencode($employee['file_id']); ?>"
                                                         class="btn btn-info btn-sm">
-                                                        View
+                                                        <i class="fas fa-eye mr-1" aria-hidden="true"></i> View
                                                     </a>
 
                                                     <a href="<?= $baseUrl; ?>/bsc-plan/replace/<?= $employeeUuid; ?>/<?= $seasonId; ?>"
                                                         class="btn btn-warning btn-sm">
-                                                        Replace
+                                                        <i class="fas fa-sync-alt mr-1" aria-hidden="true"></i> Replace
                                                     </a>
 
                                                 <?php elseif ($isManual): ?>
 
                                                     <a href="<?= $baseUrl; ?>/bsc-plan/upload/<?= $employeeUuid; ?>/<?= $seasonId; ?>"
                                                         class="btn btn-primary btn-sm">
-                                                        Upload File
+                                                        <i class="fas fa-upload mr-1" aria-hidden="true"></i> Upload File
                                                     </a>
 
                                                     <button
@@ -246,14 +247,14 @@
                                                         class="btn btn-danger btn-sm btn-unconfirm"
                                                         data-uuid="<?= htmlspecialchars($employee['uuid']); ?>"
                                                         data-season="<?= htmlspecialchars($selectedSeason['season_id']); ?>">
-                                                        Undo
+                                                        <i class="fas fa-undo mr-1" aria-hidden="true"></i> Undo
                                                     </button>
 
                                                 <?php else: ?>
 
                                                     <a href="<?= $baseUrl; ?>/bsc-plan/upload/<?= $employeeUuid; ?>/<?= $seasonId; ?>"
                                                         class="btn btn-primary btn-sm">
-                                                        Attach Plan
+                                                        <i class="fas fa-paperclip mr-1" aria-hidden="true"></i> Attach Plan
                                                     </a>
 
                                                     <button
@@ -261,7 +262,7 @@
                                                         class="btn btn-secondary btn-sm btn-mark-confirmed"
                                                         data-uuid="<?= htmlspecialchars($employee['uuid']); ?>"
                                                         data-season="<?= htmlspecialchars($selectedSeason['season_id']); ?>">
-                                                        Mark as Attached
+                                                        <i class="fas fa-check-circle mr-1" aria-hidden="true"></i> Mark as Attached
                                                     </button>
 
                                                 <?php endif; ?>

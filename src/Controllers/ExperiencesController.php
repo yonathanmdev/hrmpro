@@ -1,4 +1,5 @@
 <?php
+// Experience registration, search, editing, deletion and printable service letter. ExperienceModel checks employment ranges; employee-exprience.js and search-company-job-title.js support the forms.
 namespace App\Controllers;
 use App\Helpers\AuthHelper;
 use App\Helpers\EthiopianDateHelper; 
@@ -10,6 +11,7 @@ use App\Models\EmployeeSeparation;
 use App\Models\ScholarshipModel;
 use Ramsey\Uuid\Uuid;   
 class ExperiencesController extends BaseController {
+      // HTTP route /employee-experience (registered in the router).
       public function showExperience($params = []){
          AuthHelper::checkRole(['hr_director', 'hr_officer']);
         $employee_uuid = $params['uuid'] ?? $_GET['uuid'] ?? null;
@@ -31,6 +33,7 @@ class ExperiencesController extends BaseController {
             'employee' => $employee
         ]);
     }  
+// HTTP route /employee-experience-letter (registered in the router).
 public function showExperienceLetter($params = []){
     AuthHelper::checkRole(['hr_director', 'hr_officer']);
     $employeeUuid = $params['uuid'] ?? $_GET['uuid'] ?? null;
@@ -71,6 +74,7 @@ public function showExperienceLetter($params = []){
         'isPrint'        => true,
     ]);
 }
+    // HTTP route /employee-search-api (registered in the router).
     public function employeeSearch(): void
     {
         if (ob_get_length()) {
@@ -106,6 +110,7 @@ public function showExperienceLetter($params = []){
         }
     }
 
+// HTTP route /employee-company-search (registered in the router).
 public function liveSearch() {
     // 1. ማንኛውንም ቀድሞ የወጣ Output (Warning/Notice) ለማጽዳት
     if (ob_get_length()) ob_clean();
@@ -138,6 +143,7 @@ public function liveSearch() {
     
     exit; // ከዚህ በኋላ ምንም አይነት ዳታ እንዳይወጣ ያረጋግጣል
 }
+// HTTP route /employee-job-search (registered in the router).
 public function jobSearch() {
     // 1. ማንኛውንም ቀድሞ የወጣ Output (Warning/Notice) ለማጽዳት
     if (ob_get_length()) ob_clean();
@@ -171,6 +177,7 @@ public function jobSearch() {
     exit; // ከዚህ በኋላ ምንም አይነት ዳታ እንዳይወጣ ያረጋግጣል
 }
 
+// HTTP route /employee-experience-store (registered in the router).
 public function storeExperience()
 {
     AuthHelper::checkRole(['hr_director', 'hr_officer']);
@@ -289,6 +296,7 @@ public function storeExperience()
     }
 }
 
+// HTTP route /employee-experience-show (registered in the router).
 public function getExperienceById()
 {
     AuthHelper::checkRole(['hr_director', 'hr_officer']);
@@ -331,6 +339,7 @@ public function getExperienceById()
     ]);
 }
 
+// HTTP route /employee-experience-update (registered in the router).
 public function updateExperience()
 {
     AuthHelper::checkRole(['hr_director', 'hr_officer']);
@@ -450,6 +459,7 @@ public function updateExperience()
         exit();
     }
 }
+// HTTP route /employee-experience-delete (registered in the router).
 public function delete($params = []): void
 {
     AuthHelper::checkRole(['hr_officer', 'hr_director', 'system_admin']);
@@ -548,6 +558,7 @@ private function rejectExperienceWrite(\DomainException $error, string $operatio
     exit;
 }
 
+// Convert employment history validation failures into user-readable messages.
 private function experienceWriteError(string $reason): string
 {
     return match ($reason) {

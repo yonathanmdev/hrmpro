@@ -1,4 +1,5 @@
 <?php
+// Annual leave database logic used by EmployeeOnleaveController. Stores yearly entitlement, allocates usage across eligible years and updates employee return/status.
 
 namespace App\Models;
 
@@ -31,6 +32,7 @@ class Anual_rest_Model
         return $stmt->fetch(PDO::FETCH_ASSOC);
     }
 
+    // Read the branch's yearly entitlements for the grouped employee list.
     public function fetchForBranch(string $organization, string $branch): array
     {
         $stmt = $this->db->prepare("SELECT e.uuid AS employee_uuid, e.employee_id AS employee_code,
@@ -46,28 +48,42 @@ class Anual_rest_Model
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
+    // Read one employee's yearly entitlement and used/remaining balance.
     public function fetchForEmployee(string $organization, string $branch, string $employee, bool $includeArchived = false): array
     {
+        return $this->fetchForEmployees($organization, $branch, [$employee], $includeArchived)[strtolower($employee)] ?? [];
+    }
+
+    // Fetch identical entitlement and remaining balances for a batch of authorized employees.
+    public function fetchForEmployees(string $organization, string $branch, array $employees, bool $includeArchived = false): array
+    {
         $employeeTable = $includeArchived ? 'employee_records' : 'employees_table';
-        $stmt = $this->db->prepare("SELECT r.rest_table_id, r.budget_year, r.restaamout, r.registered_date, r.registered_by,
+        $result = [];
+        foreach (array_chunk(array_unique($employees), 400) as $ids) {
+            $marks = implode(',', array_fill(0, count($ids), '?'));
+            $stmt = $this->db->prepare("SELECT e.uuid AS employee_uuid, r.rest_table_id, r.budget_year, r.restaamout, r.registered_date, r.registered_by,
                    TRIM(CONCAT_WS(' ', u.first_name, u.father_name, u.grand_father_name)) AS registered_by_name,
                    " . self::ALLOCATED_DAYS . " AS used_days, " . self::HAS_USAGE_HISTORY . " AS has_usage_history
             FROM anual_rest r
             INNER JOIN {$employeeTable} e ON e.uuid = r.employee_id
             LEFT JOIN users u ON u.id = r.registered_by
-            WHERE e.uuid = :employee AND e.organization_id = :organization AND e.branch_id = :branch
+            WHERE e.uuid IN ({$marks}) AND e.organization_id = ? AND e.branch_id = ?
               AND e.is_deleted <> 2 AND r.is_deleted = 0
-            ORDER BY r.budget_year DESC, r.registered_date DESC, r.rest_table_id DESC");
-        $stmt->execute(compact('organization', 'branch', 'employee'));
-        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
-        foreach ($rows as &$row) {
-            $row['used_days'] = (int) $row['used_days'];
-            $row['remaining_days'] = (int) $row['restaamout'] - $row['used_days'];
-            $row['has_usage_history'] = (bool) $row['has_usage_history'];
+            ORDER BY e.uuid, r.budget_year DESC, r.registered_date DESC, r.rest_table_id DESC");
+            $stmt->execute([...$ids, $organization, $branch]);
+            foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                $uuid = strtolower($row['employee_uuid']);
+                unset($row['employee_uuid']);
+                $row['used_days'] = (int) $row['used_days'];
+                $row['remaining_days'] = (int) $row['restaamout'] - $row['used_days'];
+                $row['has_usage_history'] = (bool) $row['has_usage_history'];
+                $result[$uuid][] = $row;
+            }
         }
-        return $rows;
+        return $result;
     }
 
+    // Return the current Ethiopian fiscal year and its two predecessors using the shared fiscal-year helper.
     public static function eligibleYears(?DateTimeImmutable $date = null): array
     {
         $date ??= new DateTimeImmutable('today', new DateTimeZone(EthiopianDateHelper::TIME_ZONE));
@@ -75,6 +91,7 @@ class Anual_rest_Model
         return range($currentYear, $currentYear - 2);
     }
 
+    // Total remaining entitlement only for the eligible fiscal years.
     public static function availableDays(array $records, array $eligibleYears): int
     {
         $yearCounts = array_count_values(array_column($records, 'budget_year'));
@@ -94,6 +111,7 @@ class Anual_rest_Model
         return self::availableDays($this->fetchForEmployee($organization, $branch, $employee), self::eligibleYears($date));
     }
 
+    // Return recorded leave usage and disposition history, optionally including archived employees.
     public function fetchUsageHistory(string $organization, string $branch, ?string $employee = null, bool $includeArchived = false): array
     {
         return $this->fetchUsages($organization, $branch, $employee, null, $includeArchived);
@@ -179,6 +197,7 @@ class Anual_rest_Model
         return array_values($history);
     }
 
+    // Lock the employee, validate period and allocations, create the usage and record its year-by-year deductions.
     public function recordUsage(
         string $organization,
         string $branch,
@@ -215,6 +234,7 @@ class Anual_rest_Model
         });
     }
 
+    // Reconcile the original charges with corrected allocations in a transaction so balances stay consistent.
     public function editUsage(
         string $organization,
         string $branch,
@@ -271,6 +291,7 @@ class Anual_rest_Model
         });
     }
 
+    // Check start/return dates, deducted days and selected off-days before saving.
     private function validateUsagePeriod(string $startDate, string $returnDate, array $allocations, array $excludedDates): array
     {
         $start = EthiopianDateHelper::parseGregorianDate($startDate);
@@ -311,6 +332,7 @@ class Anual_rest_Model
         return $charges;
     }
 
+    // Resolve each fiscal-year allocation against available balances, accounting for existing charges when editing.
     private function resolveCharges(string $employee, array $allocations, array $previousCharges = []): array
     {
         $balance = $this->db->prepare('SELECT r.rest_table_id, r.restaamout, ' . self::ALLOCATED_DAYS . ' AS used_days
@@ -339,6 +361,7 @@ class Anual_rest_Model
         return $charges;
     }
 
+    // Persist yearly usage allocations and selected excluded dates for the usage record.
     private function writeUsageCharges(string $id, array $charges, array $excludedDates): void
     {
         $allocation = $this->db->prepare('INSERT INTO annual_leave_allocations (usage_id, balance_id, days)
@@ -356,6 +379,7 @@ class Anual_rest_Model
         }
     }
 
+    // Record the actual return and release the employee from annual leave when appropriate.
     public function markReturned(
         string $organization,
         string $branch,
@@ -399,6 +423,7 @@ class Anual_rest_Model
         });
     }
 
+    // Cancel or delete a leave usage and adjust its disposition/balance according to the requested action.
     public function changeUsageStatus(string $organization, string $branch, string $id, string $action, string $userId): bool
     {
         if (!in_array($action, ['cancel', 'delete'], true)) {
@@ -448,6 +473,7 @@ class Anual_rest_Model
         });
     }
 
+    // Restore employee status to Active when there is no remaining active annual leave usage.
     private function releaseEmployeeFromAnnualLeave(string $employee): void
     {
         $stmt = $this->db->prepare("UPDATE employees_table e SET status = 'Active'
@@ -482,6 +508,7 @@ class Anual_rest_Model
         return $usage;
     }
 
+    // Check for another active usage with a conflicting date range.
     private function hasUsageOverlap(string $employee, string $startDate, string $returnDate, string $id): bool
     {
         $stmt = $this->db->prepare('SELECT 1 FROM annual_leave_usages l
@@ -494,6 +521,7 @@ class Anual_rest_Model
         return $stmt->fetchColumn() !== false;
     }
 
+    // Create or update yearly entitlement; enforce the allowed years and employee/year uniqueness.
     public function save(
         string $organization,
         string $branch,
@@ -563,6 +591,7 @@ class Anual_rest_Model
         });
     }
 
+    // Serialize leave changes for one employee and commit or roll back the operation.
     private function withEmployeeLock(string $organization, string $branch, string $employee, callable $write): bool
     {
         $this->db->beginTransaction();

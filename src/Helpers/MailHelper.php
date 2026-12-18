@@ -1,4 +1,5 @@
 <?php
+// Mail delivery helper for account reset and notification messages. UserController supplies recipients and reset links.
 // src/Helpers/MailHelper.php
 namespace App\Helpers;
 
@@ -6,6 +7,7 @@ use PHPMailer\PHPMailer\PHPMailer;
 
 class MailHelper {
 
+    // Build and deliver the reset email using the configured mail transport.
     public static function sendResetLink(string $toEmail, string $toName, string $resetLink, int $expiryMinutes = 30): bool {
         try {
             $mail = new PHPMailer(true);
@@ -36,6 +38,7 @@ class MailHelper {
         }
     }
 
+    // Compose the formatted reset link email content.
     private static function buildResetEmailHtml(string $name, string $link, int $minutes, string $systemName): string {
         $name       = htmlspecialchars($name, ENT_QUOTES, 'UTF-8');
         $safeLink   = htmlspecialchars($link, ENT_QUOTES, 'UTF-8');

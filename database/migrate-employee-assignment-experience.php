@@ -1,4 +1,5 @@
 <?php
+// Add automatic experience linkage and assignment history fields used when approving or reversing position moves.
 
 use App\Config\Database;
 

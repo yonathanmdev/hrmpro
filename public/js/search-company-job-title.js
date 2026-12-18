@@ -1,3 +1,4 @@
+// Live company and job title search plus experience form/edit modal interactions; calls ExperiencesController search/detail endpoints.
 // ── Helper: get today's date at midnight for comparison ──────────────────────
 function getTodayDate() {
     const today = new Date();

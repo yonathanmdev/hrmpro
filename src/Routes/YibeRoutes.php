@@ -1,4 +1,5 @@
 <?php
+// Report menu and dashboard drill-down routes. public/index.php merges these with the other route files.
 // src/Routes/Yoniroutes.php
 
 return [

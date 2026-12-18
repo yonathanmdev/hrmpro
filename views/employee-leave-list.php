@@ -1,4 +1,5 @@
 <?php
+// EmployeeOnleaveController::showRegisteredLeaves supplies the grouped list. Employee links open employee-leave/{uuid}.
 use App\Helpers\EthiopianDateHelper;
 
 $leaveUrl = rtrim($_ENV['BASE_URL'], '/') . '/employee-leave';
@@ -48,7 +49,7 @@ $leaveUrl = rtrim($_ENV['BASE_URL'], '/') . '/employee-leave';
                                     <td data-order="<?= htmlspecialchars($registrationDate) ?>"><?= htmlspecialchars($formattedDate) ?></td>
                                     <td class="text-nowrap">
                                         <a href="<?= $employeeUrl ?>" class="btn btn-sm btn-outline-primary"
-                                           aria-label="ዝርዝር እይ፣ <?= $employeeName ?>">ዝርዝር እይ</a>
+                                           aria-label="ዝርዝር እይ፣ <?= $employeeName ?>"><i class="fas fa-eye mr-1" aria-hidden="true"></i> ዝርዝር እይ</a>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>

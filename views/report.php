@@ -1,4 +1,5 @@
 <?php
+// ReportController::handleReport renders the report selection page. report-page.js opens the appropriate report in a new tab.
 $is_report_page = true;
 $branch_id = $_SESSION['user']['branch_id'] ?? null;
 $base_url = $_ENV['BASE_URL'] ?? '';

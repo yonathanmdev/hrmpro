@@ -1,4 +1,5 @@
 <?php
+// Introduce shared employee identities, archived employee storage and related foreign-key references so records remain connected after separation.
 
 use App\Config\Database;
 use App\Models\EmployeeArchive;

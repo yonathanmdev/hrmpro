@@ -1,4 +1,5 @@
 <?php
+// Printable employee age distribution supplied by ReportController and ReportModel::getAgeSummary.
 use App\Helpers\EthiopianDateHelper; 
 $is_report_view_page = true;
 $branchId = $branchId ?? ($_SESSION['user']['branch_id'] ?? null);

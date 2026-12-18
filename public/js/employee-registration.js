@@ -1,3 +1,4 @@
+// Interactive employee registration form and input validation; EmployeeRegistrationController handles the actual registration.
 $.validator.addMethod('ageRange', function(value, element, param) {
     if (this.optional(element)) return true;
     var birthDate = new Date(value);

@@ -1,4 +1,5 @@
 <?php
+// Login, session checks, email-token password reset and SMS OTP reset. User and PasswordResetModel persist authentication details; views/auth contains the screens.
 namespace App\Controllers;
 
 use App\Models\User;
@@ -15,6 +16,7 @@ private function json(array $data): void {
     echo json_encode($data);
     exit();
 }
+    // HTTP route /login (registered in the router).
     public function showLoginForm() {
         // BaseController ውስጥ ያለውን render በመጠቀም ቪው መጥራት
         $this->render('auth/login', [
@@ -22,6 +24,7 @@ private function json(array $data): void {
         ]);
     }
 
+    // HTTP route /login_process (registered in the router).
     public function handleLogin() {
         // ሴሽን አስቀድሞ በ index.php ተጀምሯል (session_start())
         
@@ -120,6 +123,7 @@ private function json(array $data): void {
     }
 }
 // GET /reset-password?token=...&id=...
+    // HTTP route /reset-password (registered in the router).
     public function showResetForm() {
         $token = $_GET['token'] ?? '';
         $id    = $_GET['id'] ?? '';
@@ -148,6 +152,7 @@ private function json(array $data): void {
     }
 
     // POST /reset-password-process
+// HTTP route /reset-password-process (registered in the router).
 public function handleReset() {
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
         http_response_code(405);
@@ -233,6 +238,7 @@ public function handleReset() {
     exit();
 }
 // GET /reset-by-sms
+// HTTP route /reset-by-sms (registered in the router).
 public function showResetBySms() {
     $this->renderPrintable('auth/reset-by-sms', [
         'title' => 'የይለፍ ቃል መቀየሪያ ኮድ',
@@ -240,6 +246,7 @@ public function showResetBySms() {
 }
 
 // POST /verify-reset-otp  (JSON)
+// HTTP route /verify-reset-otp (registered in the router).
 public function verifyResetOtp() {
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
         http_response_code(405);

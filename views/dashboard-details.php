@@ -1,4 +1,5 @@
 <?php
+// DashboardController::details supplies the selected dashboard category, search and rows. Change list formatting here and counting rules in DashboardOverview.
 $baseUrl = rtrim($_ENV['BASE_URL'] ?? '', '/');
 $listUrl = $baseUrl . '/dashboard-details/' . $category;
 $escape = static fn ($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
@@ -51,7 +52,7 @@ $withFilters = static function (string $url, int $pageNumber) use ($filters): st
                 <i class="fas fa-search mr-1" aria-hidden="true"></i> ፈልግ
               </button>
               <?php if ($search !== ''): ?>
-                <a href="<?= $escape($listUrl) ?>" class="btn btn-outline-secondary">አጽዳ</a>
+                <a href="<?= $escape($listUrl) ?>" class="btn btn-outline-secondary"><i class="fas fa-eraser mr-1" aria-hidden="true"></i> አጽዳ</a>
               <?php endif; ?>
             </div>
           </div>
@@ -93,7 +94,7 @@ $withFilters = static function (string $url, int $pageNumber) use ($filters): st
                     <td><?= $escape($row['context'] ?: '—') ?></td>
                     <td><?= $escape($statusLabel ?: '—') ?></td>
                     <?php if ($employeeList): ?>
-                      <td><a class="btn btn-outline-primary btn-sm" href="<?= $escape($withFilters($listUrl . '/' . rawurlencode($row['id']), $page)) ?>">ዝርዝር እይ</a></td>
+                      <td><a class="btn btn-outline-primary btn-sm" href="<?= $escape($withFilters($listUrl . '/' . rawurlencode($row['id']), $page)) ?>"><i class="fas fa-eye mr-1" aria-hidden="true"></i> ዝርዝር እይ</a></td>
                     <?php endif; ?>
                   </tr>
                 <?php endforeach; ?>
@@ -104,11 +105,11 @@ $withFilters = static function (string $url, int $pageNumber) use ($filters): st
           <?php if ($lastPage > 1): ?>
             <nav class="d-flex align-items-center mt-3" aria-label="የዝርዝሩ ገጾች">
               <?php if ($page > 1): ?>
-                <a class="btn btn-outline-secondary btn-sm" href="<?= $escape($withFilters($listUrl, $page - 1)) ?>">ቀዳሚ</a>
+                <a class="btn btn-outline-secondary btn-sm" href="<?= $escape($withFilters($listUrl, $page - 1)) ?>"><i class="fas fa-angle-left mr-1" aria-hidden="true"></i> ቀዳሚ</a>
               <?php endif; ?>
               <span class="small mx-3">ገጽ <?= number_format($page) ?> / <?= number_format($lastPage) ?></span>
               <?php if ($page < $lastPage): ?>
-                <a class="btn btn-outline-secondary btn-sm" href="<?= $escape($withFilters($listUrl, $page + 1)) ?>">ቀጣይ</a>
+                <a class="btn btn-outline-secondary btn-sm" href="<?= $escape($withFilters($listUrl, $page + 1)) ?>"><i class="fas fa-angle-right mr-1" aria-hidden="true"></i> ቀጣይ</a>
               <?php endif; ?>
             </nav>
           <?php endif; ?>

@@ -1,4 +1,5 @@
 <?php
+// Printable service letter from ExperiencesController::showExperienceLetter. employee-experience-letter.js lays out pages, page numbers and print density controls.
 use App\Helpers\EthiopianDateHelper;
 $is_exprience_registration_page = true;
 
@@ -13,99 +14,7 @@ foreach (($experiences ?? []) as $exp) {
         $regularExperiences[] = $exp;
     }
 }
-function calcDuration(string $start, ?string $end): array {
-    $s    = new DateTime($start);
-    $e    = $end ? new DateTime($end) : new DateTime();
-    $diff = $s->diff($e);
-    return [
-        'years'      => $diff->y,
-        'months'     => $diff->m,
-        'days'       => $diff->d,
-        'total_days' => (int) $s->diff($e)->days,
-    ];
-}
-
-function formatDurationBadges(array $d): string {
-    $html = '';
-    $seen = 0;
-    if ($d['years']  > 0) { $html .= '<span class="dur-badge">' . $d['years']  . ' ዓመት</span>'; $seen++; }
-    if ($d['months'] > 0) { $p = $seen > 0 ? ' ከ' : ''; $html .= '<span class="dur-badge">' . $p . $d['months'] . ' ወር</span>'; $seen++; }
-    if ($d['days']   > 0) { $p = $seen > 0 ? ' ከ' : ''; $html .= '<span class="dur-badge">' . $p . $d['days']   . ' ቀን</span>'; }
-    if (!$html) $html = '<span class="dur-badge muted">—</span>';
-    return $html;
-}
-
-function calcLeaveOverlapDays(
-    string $expStart,
-    ?string $expEnd,
-    string $leaveStart,
-    string $leaveEnd
-): int {
-    $expEndDate     = $expEnd ? new DateTime($expEnd) : new DateTime();
-    $expStartDate   = new DateTime($expStart);
-    $leaveStartDate = new DateTime($leaveStart);
-    $leaveEndDate   = new DateTime($leaveEnd);
-
-    $overlapStart = $expStartDate > $leaveStartDate ? $expStartDate : $leaveStartDate;
-    $overlapEnd   = $expEndDate   < $leaveEndDate   ? $expEndDate   : $leaveEndDate;
-
-    if ($overlapStart >= $overlapEnd) return 0;
-    return (int) $overlapStart->diff($overlapEnd)->days;
-}
-
-function calcNetExperience(int $totalDays, string $expStart, ?string $expEnd, array $studyLeaves): array {
-    $deducted = 0;
-    $matched  = [];
-    foreach ($studyLeaves as $leave) {
-        if (empty($leave['start_date']) || empty($leave['end_date'])) continue;
-        $overlap = calcLeaveOverlapDays($expStart, $expEnd, $leave['start_date'], $leave['end_date']);
-        if ($overlap > 0) {
-            $deducted += $overlap;
-            $matched[] = array_merge($leave, ['overlap_days' => $overlap]);
-        }
-    }
-    return [
-        'net_days'      => max(0, $totalDays - $deducted),
-        'deducted_days' => $deducted,
-        'leaves'        => $matched,
-    ];
-}
-
-function calcNetExperienceOutsideAssignments(string $start, string $end, array $assignments, array $studyLeaves): int {
-    $uncovered = [];
-    foreach ($assignments as [$assignmentStart, $assignmentEnd]) {
-        $uncoveredEnd = min($end, $assignmentStart);
-        if ($start < $uncoveredEnd) {
-            $uncovered[] = [$start, $uncoveredEnd];
-        }
-        $start = max($start, $assignmentEnd);
-        if ($start >= $end) {
-            break;
-        }
-    }
-    if ($start < $end) {
-        $uncovered[] = [$start, $end];
-    }
-
-    $netDays = 0;
-    foreach ($uncovered as [$periodStart, $periodEnd]) {
-        $duration = calcDuration($periodStart, $periodEnd);
-        $netDays += calcNetExperience($duration['total_days'], $periodStart, $periodEnd, $studyLeaves)['net_days'];
-    }
-    return $netDays;
-}
-
-function daysToYMD(int $days): array {
-    $start = new DateTime('@0');
-    $end   = new DateTime('@' . ($days * 86400));
-    $diff  = $start->diff($end);
-    return [
-        'years'      => $diff->y,
-        'months'     => $diff->m,
-        'days'       => $diff->d,
-        'total_days' => $days,
-    ];
-}
+require_once __DIR__ . '/partials/experience-letter-calculations.php';
 
 // ── Study leave & active leave resolution ────────────────────────────────────
 $studyLeaves    = $studyLeaves ?? [];
@@ -180,6 +89,7 @@ $logo = $_SESSION['user']['logo_url'] ?? '';
 ?>
 <!DOCTYPE html>
 <html lang="am" dir="ltr"><head>
+    <link rel="stylesheet" media="screen" href="<?= htmlspecialchars(rtrim($_ENV['BASE_URL'] ?? '', '/') . '/public/plugins/fontawesome-free/css/all.min.css', ENT_QUOTES, 'UTF-8') ?>">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= htmlspecialchars($_SESSION['user']['branch_name']);?> — የሥራ ልምድ</title>
@@ -1217,8 +1127,8 @@ $logo = $_SESSION['user']['logo_url'] ?? '';
             <input id="letter-spacing" type="range" min="65" max="120" value="100" disabled>
         </div>
         <div class="letter-layout-actions">
-            <button class="layout-button" type="button" id="letter-fit-page" disabled>በአንድ ገጽ አስማማ</button>
-            <button class="layout-button" type="button" id="letter-reset-layout" disabled>መደበኛ አቀማመጥ</button>
+            <button class="layout-button" type="button" id="letter-fit-page" disabled><i class="fas fa-compress-arrows-alt mr-1" aria-hidden="true"></i> በአንድ ገጽ አስማማ</button>
+            <button class="layout-button" type="button" id="letter-reset-layout" disabled><i class="fas fa-undo mr-1" aria-hidden="true"></i> መደበኛ አቀማመጥ</button>
         </div>
     </div>
     <button class="btn-print" id="print-btn">
@@ -1376,7 +1286,7 @@ $logo = $_SESSION['user']['logo_url'] ?? '';
                 <li><span>የጡረታ መ/ቁጥር፡</span> <?= htmlspecialchars($employee['pension_number']) ?></li>
                 <?php endif; ?>
                 <?php if (isset($employee['salary'])): ?>
-                <li><span>የደመወዝ መጠን፡</span> <?= number_format((float)($employee['salary']), 2) ?></li>
+                <li><span>ጠቅላላ የወር ደመወዝ፡</span> <?= number_format((float) ($employee['salary']), 2) ?></li>
                 <?php endif; ?>
                 <?php if (!empty($employee['displin_situation'])): ?>
                 <li><span>የዲሲፕሊን ክስ፡</span> <?= htmlspecialchars(($employee['displin_situation']), 2) ?></li>
@@ -1725,7 +1635,7 @@ $employmentTypeLabels = [
     <div class="signature-block">
         <div class="sig-col">
             <div class="sig-line"></div>
-            <div class="sig-label"><?= $_SESSION['user']['first_name'].' '.$_SESSION['user']['father_name'] ?></div>
+            <div class="sig-label"><?= htmlspecialchars(($_SESSION['user']['first_name'] ?? '') . ' ' . ($_SESSION['user']['father_name'] ?? ''), ENT_QUOTES, 'UTF-8') ?></div>
         </div>
     </div><!-- /.signature-block -->
     </div><!-- /.letter-closing -->

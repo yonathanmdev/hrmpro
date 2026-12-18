@@ -1,3 +1,4 @@
+// Search employees, populate warranty registration and manage guarantee interactions through WarrantyController endpoints.
 $(function () {
     $('[data-warranty-confirm]').on('submit', function (event) {
         if (!window.confirm(this.dataset.warrantyConfirm)) {

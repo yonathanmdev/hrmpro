@@ -1,4 +1,5 @@
 <?php
+// EmployeeOnleaveController::showLeaveTracking renders leave history, return reminders and action controls. Return and cancellation requests update Anual_rest_Model.
 $escape = static fn ($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 $baseUrl = rtrim($_ENV['BASE_URL'], '/');
 $employeeFilter = $employeeFilter ?? '';
@@ -15,6 +16,11 @@ $badges = [
     'cancelled' => 'dark',
 ];
 $changeLabels = ['cancel' => 'ፈቃድ ሰርዝ', 'delete' => 'መዝገብ አስወግድ'];
+$filterIcons = [
+    'all' => 'history', 'active' => 'calendar-alt', 'tomorrow' => 'calendar-day',
+    'three_days' => 'clock', 'week' => 'calendar-week', 'returned' => 'calendar-check',
+    'cancelled' => 'calendar-times',
+];
 ?>
 
 <section class="content" lang="am">
@@ -39,7 +45,7 @@ $changeLabels = ['cancel' => 'ፈቃድ ሰርዝ', 'delete' => 'መዝገብ �
                             <a href="<?= $escape($trackingUrl . '?' . http_build_query($scope + ['filter' => $key])) ?>"
                                class="btn btn-sm <?= $key === $filter ? 'btn-primary' : 'btn-outline-primary' ?> mr-2 mb-2"
                                <?= $key === $filter ? 'aria-current="page"' : '' ?>>
-                                <?= $escape($label) ?> <span class="badge badge-light ml-1"><?= (int) ($counts[$key] ?? 0) ?></span>
+                                <i class="fas fa-<?= $escape($filterIcons[$key] ?? 'filter') ?> mr-1" aria-hidden="true"></i> <?= $escape($label) ?> <span class="badge badge-light ml-1"><?= (int) ($counts[$key] ?? 0) ?></span>
                             </a>
                         <?php endforeach; ?>
                     </nav>
@@ -133,7 +139,7 @@ $changeLabels = ['cancel' => 'ፈቃድ ሰርዝ', 'delete' => 'መዝገብ �
                                                     <?php if ($status !== 'cancelled'): ?>
                                                         <a class="btn btn-sm btn-outline-primary text-nowrap mr-1 mb-1"
                                                            href="<?= $escape($baseUrl . '/employee-leave-edit/' . rawurlencode($record['usage_id']) . '?' . $editQuery) ?>">
-                                                            አስተካክል
+                                                            <i class="fas fa-edit mr-1" aria-hidden="true"></i> አስተካክል
                                                         </a>
                                                     <?php endif; ?>
                                                     <?php if (in_array($status, ['on_leave', 'due_today', 'overdue'], true)): ?>
@@ -141,7 +147,7 @@ $changeLabels = ['cancel' => 'ፈቃድ ሰርዝ', 'delete' => 'መዝገብ �
                                                                 data-toggle="modal" data-target="#annualLeaveReturnModal"
                                                                 data-usage-id="<?= $escape($record['usage_id']) ?>" data-employee-name="<?= $escape($employeeName) ?>"
                                                                 data-start-date="<?= $escape($record['start_date']) ?>">
-                                                            መመለሻ መዝግብ
+                                                            <i class="fas fa-calendar-check mr-1" aria-hidden="true"></i> መመለሻ መዝግብ
                                                         </button>
                                                     <?php endif; ?>
                                                     <?php foreach ($changeLabels as $change => $label): ?>
@@ -151,7 +157,7 @@ $changeLabels = ['cancel' => 'ፈቃድ ሰርዝ', 'delete' => 'መዝገብ �
                                                                 data-usage-id="<?= $escape($record['usage_id']) ?>" data-employee-name="<?= $escape($employeeName) ?>"
                                                                 data-start-date-label="<?= $escape($record['start_date_label'] ?? $record['start_date']) ?>"
                                                                 data-already-cancelled="<?= $status === 'cancelled' ? '1' : '0' ?>">
-                                                            <?= $escape($label) ?>
+                                                            <i class="fas fa-<?= $change === 'delete' ? 'trash-alt' : 'ban' ?> mr-1" aria-hidden="true"></i> <?= $escape($label) ?>
                                                         </button>
                                                     <?php endforeach; ?>
                                                 </div>
@@ -192,8 +198,8 @@ $changeLabels = ['cancel' => 'ፈቃድ ሰርዝ', 'delete' => 'መዝገብ �
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-outline-secondary" data-dismiss="modal">ተመለስ</button>
-                <button type="submit" class="btn btn-success">መመለሻውን አስቀምጥ</button>
+                <button type="button" class="btn btn-outline-secondary" data-dismiss="modal"><i class="fas fa-arrow-left mr-1" aria-hidden="true"></i> ተመለስ</button>
+                <button type="submit" class="btn btn-success"><i class="fas fa-check-circle mr-1" aria-hidden="true"></i> መመለሻውን አስቀምጥ</button>
             </div>
         </form>
     </div>
@@ -217,8 +223,8 @@ $changeLabels = ['cancel' => 'ፈቃድ ሰርዝ', 'delete' => 'መዝገብ �
                 <p class="mb-0" id="annualLeaveChangeStatusMessage"></p>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-outline-secondary" data-dismiss="modal">ተመለስ</button>
-                <button type="submit" class="btn btn-danger" id="annualLeaveChangeStatusConfirm"></button>
+                <button type="button" class="btn btn-outline-secondary" data-dismiss="modal"><i class="fas fa-arrow-left mr-1" aria-hidden="true"></i> ተመለስ</button>
+                <button type="submit" class="btn btn-danger" id="annualLeaveChangeStatusConfirm"><i class="fas fa-ban mr-1" aria-hidden="true"></i> <span></span></button>
             </div>
         </form>
     </div>
@@ -260,7 +266,8 @@ document.addEventListener('DOMContentLoaded', () => {
         changeForm.elements.usage_id.value = record.usageId;
         changeForm.elements.namedItem('action').value = record.change;
         changeEmployee.textContent = `${record.employeeName} · ${record.startDateLabel}`;
-        confirmChange.textContent = changeLabels[record.change];
+        confirmChange.querySelector('i').className = 'fas fa-' + (record.change === 'delete' ? 'trash-alt' : 'ban') + ' mr-1';
+        confirmChange.querySelector('span').textContent = changeLabels[record.change];
 
         if (record.change === 'cancel') {
             changeTitle.textContent = 'ፈቃዱን ይሰርዙ?';

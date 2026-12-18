@@ -1,9 +1,11 @@
+// Shared Ethiopian calendar picker. Converts selected dates to Gregorian values in dependent hidden inputs and dispatches events for other forms.
 (function() {
     /* -----------------------------------------------------------
         1. የቀን መቀየሪያ ሎጂኮች (ሙሉ በሙሉ ያንተ ኮድ)
     ----------------------------------------------------------- */
     
     // ኢትዮጵያ ወደ ግሪጎርያን
+    // Convert a selected Ethiopian date into a Gregorian date for the hidden storage field.
     function ethiopianToGregorian(ethDay, ethMonth, ethYear) {
         let leapEffect = 0, gDay = 0, gMonth = 0, gYear = 0, gLeap = 0;
         if ((((ethYear - 1) + 5500) % 4) == 3) leapEffect = 1;
@@ -46,6 +48,7 @@
     }
 
     // ግሪጎርያን ወደ ኢትዮጵያ
+    // Convert the stored Gregorian date to the calendar's display date.
     function gerigoriantoEthiopian(day, month, year) {
         let ethyear = 0, ethmonth = 0, ethday = 0, ethleapEffect = 0, ethleapEffect2 = 0;
         if ((((year - 9) + 5500) % 4) == 3) ethleapEffect = 1;
@@ -94,6 +97,7 @@
         return `${pad(day)}/${pad(month)}/${year}`;
     }
 
+    // Write both date formats and notify the form so its preview and validation recalculate.
     function writeDate(input, ethiopianValue, gregorianValue) {
         input.value = ethiopianValue;
         const selector = input.dataset.gregorian;
@@ -205,9 +209,9 @@ style.textContent = `
     popup.className = 'eth-cal-popup';
     popup.innerHTML = `
         <div class="cal-head">
-            <button id="prevM" style="color:#C8962A; background:none; border:none; cursor:pointer; font-size:20px;">&lsaquo;</button>
+            <button type="button" id="prevM" aria-label="ቀዳሚ ወር" title="ቀዳሚ ወር" style="color:#C8962A; background:none; border:none; cursor:pointer; font-size:20px;"><i class="fas fa-chevron-left" aria-hidden="true"></i></button>
             <div><span id="mDisp" style="cursor:pointer"></span> <span id="yDisp" style="cursor:pointer"></span></div>
-            <button id="nextM" style="color:#C8962A; background:none; border:none; cursor:pointer; font-size:20px;">&rsaquo;</button>
+            <button type="button" id="nextM" aria-label="ቀጣይ ወር" title="ቀጣይ ወር" style="color:#C8962A; background:none; border:none; cursor:pointer; font-size:20px;"><i class="fas fa-chevron-right" aria-hidden="true"></i></button>
             <div id="mList" class="drop-list"></div>
             <div id="yList" class="drop-list" style="right: 10px;"></div>
         </div>
@@ -253,6 +257,7 @@ style.textContent = `
         return { day, month, year };
     }
 
+    // Build the Ethiopian month grid and attach the day selection behavior.
     function render() {
         popup.querySelector('#mDisp').textContent = ET_MONTHS[viewM - 1];
         popup.querySelector('#yDisp').textContent = viewY;
@@ -280,6 +285,7 @@ style.textContent = `
         }
     }
 
+    // Read the date field, select its month/year, and position the shared picker beside it.
     function openCalendar(event) {
         const input = event.target;
         if (!input.classList?.contains('ethiopian-date') || (input === activeInput && popup.style.display === 'block')) {

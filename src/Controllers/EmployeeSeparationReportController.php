@@ -1,4 +1,5 @@
 <?php
+// Parse period and demographic filters, scope the query, and prepare chart and name-list data for employee-separation-report.php using EmployeeSeparationReport.
 
 namespace App\Controllers;
 
@@ -23,6 +24,7 @@ class EmployeeSeparationReportController extends BaseController
         'custom' => 'የተመረጡ ቀናት',
     ];
 
+    // HTTP route /employee-separation-report (registered in the router).
     public function index(): void
     {
         AuthHelper::checkRole(['hr_director', 'hr_officer']);

@@ -1,4 +1,5 @@
 <?php
+// Report menu and printable staff reports. ReportModel builds branch-scoped summaries; report.php and report_*.php define the display.
 namespace App\Controllers;
 
 use App\Models\ReportModel;
@@ -26,6 +27,7 @@ class ReportController extends BaseController {
         'performance' => 'የሰራተኞች የBSC አፈጻጸም ምዘና ማጠቃለያ ሪፖርት',
     ];
 
+    // HTTP route /report (registered in the router).
     public function handleReport(array $params = []) {
         if (empty($params['uuid'])) {
             $this->showReportCards();
@@ -34,6 +36,7 @@ class ReportController extends BaseController {
         }
     }
 
+    // Render the report selection screen when no report type was requested.
     private function showReportCards() {
         AuthHelper::checkRole(['hr_director', 'hr_officer']);
         $branch_id = $_SESSION['user']['branch_id'] ?? null;
@@ -48,6 +51,7 @@ class ReportController extends BaseController {
         ]);
     }  
 
+    // Choose a printable report template and supply the matching ReportModel results.
     private function generateReportView(array $params) {
         AuthHelper::checkRole(['hr_director', 'hr_officer']);
 

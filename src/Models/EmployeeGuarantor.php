@@ -1,4 +1,5 @@
 <?php
+// Store and retrieve employee guarantor information used by the registration, edit and employee profile views.
 
 namespace App\Models;
 use Ramsey\Uuid\Uuid;

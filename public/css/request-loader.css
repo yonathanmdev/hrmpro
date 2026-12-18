@@ -1,3 +1,4 @@
+/* Visual appearance and loading animation for the shared request overlay. */
 .request-loader[hidden] {
     display: none;
 }

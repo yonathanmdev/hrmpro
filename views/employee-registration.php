@@ -1,4 +1,5 @@
 <?php
+// EmployeeRegistrationController::listofOnboardingEmployees supplies the registration/onboarding list and links for review.
 use App\Helpers\EthiopianDateHelper; 
  $is_employee_registration_page = true; ?>
 <section class="content">
@@ -401,8 +402,8 @@ $regethDate = EthiopianDateHelper::toEthCalendar($regdateParts[2], $regdateParts
         </div>
 
         <div class="modal-footer justify-content-between">
-          <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">ዝጋ</button>
-          <button type="submit" class="btn btn-primary btn-sm">መዝግብ</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal"><i class="fas fa-times mr-1" aria-hidden="true"></i> ዝጋ</button>
+          <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-save mr-1" aria-hidden="true"></i> መዝግብ</button>
         </div>
       </form>
     </div>

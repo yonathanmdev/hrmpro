@@ -1,4 +1,5 @@
 <?php
+// Configure BSC evaluation seasons and branch-specific time windows. EvaluationSeason and BranchEvaluationWindow persist settings for evaluation-settings.php.
 
 namespace App\Controllers;
 
@@ -23,6 +24,7 @@ class EvaluationSettingsController extends BaseController
      *
      * @param  array $params  Route parameters injected by the router.
      */
+  // HTTP route /evaluation-settings (registered in the router).
   public function index(array $params = []): void
 {
     AuthHelper::checkRole(['system_admin']);
@@ -66,6 +68,7 @@ class EvaluationSettingsController extends BaseController
     /**
      * Handle POST: create a new evaluation season.
      */
+    // HTTP route /save-season (registered in the router).
     public function saveSeason(): void
     {
         AuthHelper::checkRole(['system_admin']);
@@ -137,6 +140,7 @@ if ($fiscalYear < 2010 || $fiscalYear > 2100) {
 
         $this->redirectToSettings();
     }
+// HTTP route /update-season (registered in the router).
 public function updateSeason(): void
 {
     AuthHelper::checkRole(['system_admin']);
@@ -229,6 +233,7 @@ if ($fiscalYear < 2018 || $fiscalYear > 2100) {
     /**
      * Handle POST: upsert branch evaluation windows for a season.
      */
+    // HTTP route /save-branch-settings (registered in the router).
     public function saveBranchSettings(): void
     {
         AuthHelper::checkRole(['system_admin']);
@@ -320,6 +325,7 @@ if ($fiscalYear < 2018 || $fiscalYear > 2100) {
     /**
      * Handle GET: delete an evaluation season by ID.
      */
+    // HTTP route /delete-season (registered in the router).
     public function deleteSeason(): void
     {
         AuthHelper::checkRole(['system_admin']);

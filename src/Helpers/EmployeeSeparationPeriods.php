@@ -1,4 +1,5 @@
 <?php
+// Central Ethiopian fiscal periods, date buckets and display helpers for separation reports, annual leave and date-aware salary calculations.
 
 namespace App\Helpers;
 
@@ -7,22 +8,26 @@ use DateTimeZone;
 
 class EmployeeSeparationPeriods
 {
+    // Use the shared application date for fiscal-year and effective-date calculations.
     public static function today(): DateTimeImmutable
     {
         return new DateTimeImmutable('today', new DateTimeZone(EthiopianDateHelper::TIME_ZONE));
     }
 
+    // Map the supplied date to its Ethiopian fiscal year.
     public static function fiscalYear(DateTimeImmutable $date): int
     {
         return (int) $date->format('Y') - ($date->format('m-d') < '07-08' ? 8 : 7);
     }
 
+    // Return the Gregorian start and end dates of the selected Ethiopian fiscal year.
     public static function fiscalRange(int $year): array
     {
         $start = self::today()->setDate($year + 7, 7, 8);
         return [$start, $start->modify('+1 year -1 day')];
     }
 
+    // Convert the selected reporting period and anchor into its date range.
     public static function range(string $period, DateTimeImmutable $anchor): array
     {
         if ($period === 'week') {
@@ -49,6 +54,7 @@ class EmployeeSeparationPeriods
         return [$from, $next->modify('-1 day')];
     }
 
+    // Create chronological report buckets for graph aggregation.
     public static function buckets(DateTimeImmutable $from, DateTimeImmutable $to): array
     {
         $span = (int) $from->diff($to)->days + 1;

@@ -1,6 +1,8 @@
+// Build report display and update report state for annual leave, using data supplied by the report view and controller.
 const downloadLeaveReport = document.getElementById('download-leave-report');
 const leaveReportStatus = document.getElementById('leave-report-status');
 
+// Convert the Ethiopian font into embedded base64 data for PDF generation.
 function readLeaveReportFont(blob) {
     return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -10,6 +12,7 @@ function readLeaveReportFont(blob) {
     });
 }
 
+// Build a PDF from the report's visible header, table and embedded font.
 async function saveLeaveReportPdf() {
     downloadLeaveReport.disabled = true;
     leaveReportStatus.textContent = 'PDF በመዘጋጀት ላይ ነው።';

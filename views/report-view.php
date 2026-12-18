@@ -1,4 +1,5 @@
 <?php
+// Printable employee counts and payroll summary from ReportController/ReportModel. Change table layout here and query rules in the model.
 use App\Helpers\EthiopianDateHelper; 
 $is_report_view_page = true;
 $branchId = $branchId ?? ($_SESSION['user']['branch_id'] ?? null);

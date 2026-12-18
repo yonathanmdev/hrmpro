@@ -1,4 +1,5 @@
 <?php
+// Employment history, employment-type and study-overlap checks, date validation and soft deletion. ExperiencesController calls this model.
 namespace App\Models;
 use App\Helpers\EthiopianDateHelper;
 use DateTimeImmutable;
@@ -100,6 +101,7 @@ private function overlapsWithScholarship(
     return false;
 }
 
+// Check the entered work period against employment-type-specific overlap rules, including study leave.
 public function checkEmploymentTypeOverlap(
     string $employee_uuid,
     string $start_date,
@@ -209,6 +211,7 @@ public function checkEmploymentTypeOverlap(
     // ── Case 2c: Non-Delegate → blocked by scholarship overlap ────────────────
     return $this->overlapsWithScholarship($employee_uuid, $start_date, $comparison_end);
 }
+// Validate dates and overlaps and save the experience for the scoped employee.
 public function saveExperienceData(array $experienceData, string $organization, string $branch): bool
 {
     $this->validateDates($experienceData);
@@ -247,6 +250,7 @@ public function getExperienceById(string $id) {
     return $stmt->fetch(\PDO::FETCH_ASSOC);
 }
 
+// Lock and correct an existing manual experience with the same validation rules.
 public function updateExperienceData(array $experienceData, string $organization, string $branch): bool
 {
     $this->db->beginTransaction();
@@ -310,6 +314,7 @@ private function lockEmployee(string $uuid, string $organization, string $branch
     return $employee;
 }
 
+// Obtain the editable experience record while protecting automatically generated assignment history.
 private function lockManualExperience(string $id, string $employee): array
 {
     $stmt = $this->db->prepare('SELECT x.*, ' . self::ASSIGNMENT_RECORD . ' AS is_assignment
@@ -326,6 +331,7 @@ private function lockManualExperience(string $id, string $employee): array
     return $experience;
 }
 
+// Check the proposed period against the employee's current and recorded assignments.
 private function validateExperienceRange(array $experience, array $employee, ?string $exclude = null): void
 {
     [$uuid, $company, $start, $end, $type] = [
@@ -348,6 +354,7 @@ private function validateExperienceRange(array $experience, array $employee, ?st
     }
 }
 
+// Mark an allowed manual experience as deleted while retaining history.
 public function softDelete(
     string $id, string $userId, string $deletionReason, string $deletionSource, string $organization, string $branch
 ): array {

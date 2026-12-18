@@ -1,3 +1,4 @@
+-- Annual leave usage, per-year allocations, excluded days and disposition schema used by Anual_rest_Model.
 CREATE TABLE IF NOT EXISTS annual_leave_usages (
     id CHAR(36) NOT NULL,
     employee_id CHAR(36) NOT NULL,

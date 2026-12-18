@@ -1,4 +1,4 @@
-<?php 
+<?php /* EmployeeRegistrationController::showOnBoardingForm provides the onboarding record for review; employee-onboadring-approve is the decision route. */
 use App\Helpers\EthiopianDateHelper; 
 ?>
 
@@ -212,7 +212,7 @@ use App\Helpers\EthiopianDateHelper;
                 <i class="fas fa-shield-alt"></i> HR Director ማረጋገጫ ፎርም
               </span>
               <a href="<?= rtrim($_ENV['BASE_URL'], '/') ?>/employee-registration"
-                 class="btn btn-default border mr-2 px-4">ዝጋ</a>
+                 class="btn btn-default border mr-2 px-4"><i class="fas fa-times mr-1" aria-hidden="true"></i> ዝጋ</a>
               <?php if (isset($userRole) && $userRole === 'hr_director'): ?>
               <button type="submit" class="btn btn-success btn-lg px-5 shadow">
                 <i class="fas fa-check-circle mr-2"></i> አጽድቅ

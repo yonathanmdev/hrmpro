@@ -1,4 +1,5 @@
 <?php
+// Debt suspension registration, director approval, clearing, corrections and removal. DebtSuspension persists the records; employee-debt-suspension views render the workflow.
 namespace App\Controllers;
 use App\Models\DebtSuspension;
 use App\Models\EmployeeRegistration;
@@ -10,6 +11,7 @@ use \App\Traits\FileUploadTrait;
 class DebtSuspensionController extends BaseController {
     use FileUploadTrait;
 
+    // HTTP route /employee-debt-suspension (registered in the router).
     public function showdebtSuspensionForm() {
          AuthHelper::checkRole(['hr_director', 'hr_officer']);
         $user = $_SESSION['user'] ?? [];
@@ -32,6 +34,7 @@ class DebtSuspensionController extends BaseController {
 
         $this->render('employee-debt-suspension', $data);
     }
+// HTTP route /employee-debt-search (registered in the router).
 public function liveSearch() {
     // 1. ማንኛውንም ቀድሞ የወጣ Output (Warning/Notice) ለማጽዳት
     if (ob_get_length()) ob_clean();
@@ -64,6 +67,7 @@ public function liveSearch() {
     
     exit; // ከዚህ በኋላ ምንም አይነት ዳታ እንዳይወጣ ያረጋግጣል
 }
+// HTTP route /employee-debt-suspension-store (registered in the router).
 public function storeDebtSuspension() {
     AuthHelper::checkRole(['hr_director', 'hr_officer']);
 
@@ -136,6 +140,7 @@ if (empty($_FILES['debt_suspension_file']['name']) || $_FILES['debt_suspension_f
         }
     }
 }
+// HTTP route /debt-suspension-count (registered in the router).
 function countPending() {
      $user = $_SESSION['user'] ?? [];
     $organizationId = $user['organization_id'] ?? null;
@@ -148,6 +153,7 @@ function countPending() {
     echo json_encode(['count' => $count]);
     exit(); // <-- add this to stop any extra output
 }
+    // HTTP route /employee-debt-suspension-pending (registered in the router).
     public function showDebtSuspensionPending() {
          AuthHelper::checkRole(['hr_director', 'hr_officer']);
         $user = $_SESSION['user'] ?? [];
@@ -170,6 +176,7 @@ function countPending() {
         $this->render('employee-debt-suspension-pending', $data);
     }
 
+    // HTTP route /employee-debt-suspension-approval-view (registered in the router).
     public function getDebtSuspensionDetails($params = []){ 
      AuthHelper::checkRole(['hr_director', 'hr_officer']);
      $employee_uuid = $params['uuid']?? $_GET['uuid'] ?? null;
@@ -200,6 +207,7 @@ function countPending() {
 
         $this->render('employee-debt-suspension-approval-view', $data);
 }
+     // HTTP route /employee-debt-suspension-approval (registered in the router).
      public function handleDebtSuspensionApproval() {
            AuthHelper::checkRole(['hr_director']);
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -242,6 +250,7 @@ function countPending() {
         exit();
     }
 
+   // HTTP route /employee-debt-suspension-clearing (registered in the router).
    public function getDebtSuspensionClearing($params = []){ 
      AuthHelper::checkRole(['hr_director', 'hr_officer']);
      $employee_uuid = $params['uuid'] ?? $_GET['uuid'] ?? null;
@@ -266,6 +275,7 @@ function countPending() {
         $this->render('employee-debt-suspension-clearing', $data);
 }
 
+    // HTTP route /employee-debt-suspension-edit (registered in the router).
     public function showDebtSuspensionEdit($params=[]) {
         AuthHelper::checkRole(['hr_director', 'hr_officer']);
         
@@ -294,6 +304,7 @@ function countPending() {
     }
 
 
+    // HTTP route /employee-debt-suspension-update (registered in the router).
     public function updateDebtSuspension() {
         AuthHelper::checkRole(['hr_director', 'hr_officer']);
 
@@ -367,6 +378,7 @@ function countPending() {
             }
         }
     }
+// HTTP route /employee-debt-suspension-clearing-approval (registered in the router).
 public function storeDebtSuspensionClearing() {
     AuthHelper::checkRole(['hr_director', 'hr_officer']);
 
@@ -437,6 +449,7 @@ public function storeDebtSuspensionClearing() {
         }
     }
 }
+// HTTP route /delete-debt-suspension-process (registered in the router).
 public function delete(): void
 {
     AuthHelper::checkRole(['hr_director', 'hr_officer']);

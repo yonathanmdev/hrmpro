@@ -1,3 +1,4 @@
+// Job registration table edit/delete interactions, position data and UI toggles; uses DirectorController position routes.
 // ============================================================
 // POSITION TOGGLE MANAGER
 // ============================================================

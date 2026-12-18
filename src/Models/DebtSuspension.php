@@ -1,4 +1,5 @@
 <?php
+// Debt suspension requests, decisions, clearing and corrections. Called by DebtSuspensionController.
 namespace App\Models;
 use App\Helpers\AmharicNormalizer;
 use PDO;
@@ -35,6 +36,7 @@ public function autoSearch($term, $branchId) {
     return $stmt->fetchAll(\PDO::FETCH_ASSOC);
 }
 
+// Save the employee debt suspension request and supporting attachment together.
 public function saveDebtSuspensionWithDocument($debtSuspensionData, $documentData) {
     try {
         $this->db->beginTransaction();
@@ -185,11 +187,13 @@ public function updateDebtSuspension($debtSuspensionData) {
         throw new \Exception("Model Error: " . $e->getMessage()); 
     }
 }
+ // Persist the director's decision on the selected request.
  public function approveDebtSuspension($uuid, $recordId, $userId): bool {
     $sql = "UPDATE debt_suspension SET status = 'active', approved_by = ?, approval_date = NOW() WHERE id = ? AND emp_id = ? AND status = 'pending'";
     $stmt = $this->db->prepare($sql);
     return $stmt->execute([$userId, $recordId, $uuid]);
 }
+// Record the debt suspension clearing information and related document.
 public function saveDebtSuspensionClearingData($clearingDebtSuspensionData) {
     try {
         $this->db->beginTransaction();

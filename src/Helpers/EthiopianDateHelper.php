@@ -1,4 +1,5 @@
 <?php
+// Shared Gregorian/Ethiopian conversion, date parsing and weekday/exclusion calculations. Keep the matching browser calendar in public/js/ethiopian-calendar.js in sync.
 
 namespace App\Helpers;
 
@@ -8,6 +9,7 @@ use DateTimeZone;
 class EthiopianDateHelper {
     public const TIME_ZONE = 'Africa/Addis_Ababa';
 
+    // Parse a stored or submitted Gregorian date in the format expected by the model.
     public static function parseGregorianDate(mixed $value): ?DateTimeImmutable
     {
         if (!is_string($value) || !preg_match('/^[1-9]\d{3}-\d{2}-\d{2}$/D', $value)) {
@@ -17,6 +19,7 @@ class EthiopianDateHelper {
         return $date && $date->format('Y-m-d') === $value ? $date : null;
     }
 
+    // Count working weekdays between leave start and expected return.
     public static function countWeekdays(DateTimeImmutable $start, DateTimeImmutable $return): int
     {
         if ($return <= $start) {
@@ -35,6 +38,7 @@ class EthiopianDateHelper {
         return $weekdays;
     }
 
+    // Validate explicitly excluded dates within the selected leave interval.
     public static function excludedWeekdays(DateTimeImmutable $start, DateTimeImmutable $return, array $values): array
     {
         $dates = [];
@@ -49,6 +53,7 @@ class EthiopianDateHelper {
         return $excluded;
     }
 
+    // Convert Gregorian day/month/year into an Ethiopian calendar date for display.
     public static function toEthCalendar($day, $month, $year) {
         // Your logic starts here
         $gregday = (int)$day;

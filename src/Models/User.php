@@ -1,4 +1,5 @@
 <?php
+// User account persistence, branch hierarchy, verification/password updates, deletion and restoration. Used by AuthController and UserController.
 namespace App\Models;
 use PDO;
 
@@ -107,6 +108,7 @@ public function findById($id){
     $stmt->execute([$id]);
     return $stmt->fetch();
 }
+// Resolve the user within the administrator's allowed account scope.
 public function findPasswordResetTarget(string $id, array $admin): array|false
 {
     $sql = "SELECT u.id, u.first_name, u.father_name, u.phone, u.email FROM users u
@@ -157,6 +159,7 @@ public function updateUser($id, $data)
 }
 
 // User Model ውስጥ
+// Check a supplied password against the stored password hash.
 public function verifyPassword(string $userId, string $password): bool 
 {
     $stmt = $this->db->prepare("SELECT password FROM users WHERE id = ?");
@@ -177,6 +180,7 @@ public function updatePassword(string $userId, string $hashedPassword): bool {
     $stmt->execute([$hashedPassword, $userId]);
     return $stmt->rowCount() === 1;
 }
+// Mark an account deleted and retain deletion tracking information.
 public function softDelete(string $id, string $userId, string $reason, $source): array
 {
     try {
@@ -310,6 +314,7 @@ public function findAllDeleted(?string $branchId): array
     $stmt->execute($params);
     return $stmt->fetchAll(\PDO::FETCH_ASSOC);
 }
+// Re-enable the deleted user when the restore conditions are satisfied.
 public function restore(string $id, string $userId): array
 {
     try {
@@ -342,6 +347,7 @@ public function restore(string $id, string $userId): array
 // ============================================================
 // PURGE (hard delete)
 // ============================================================
+// Process an eligible account's permanent removal with its archive record.
 public function purge(string $id, string $archiveId, string $entityType = 'user'): array
 {
     try {

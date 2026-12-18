@@ -1,4 +1,4 @@
-<?php 
+<?php /* ScholarshipController::getScholarshipDetails supplies an individual study-leave record; decision actions update ScholarshipModel. */
 use App\Helpers\EthiopianDateHelper; 
 ?>
 <section class="content">

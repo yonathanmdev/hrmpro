@@ -1,3 +1,4 @@
+// Experience delete/confirmation controls for employee-experience.php; the controller validates the action.
 // employee-experience.js
 document.addEventListener('DOMContentLoaded', function () {
 

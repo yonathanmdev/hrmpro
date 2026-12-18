@@ -1,4 +1,5 @@
 <?php
+// Organization and branch registration, edit, deletion, archive and restoration. Organization/Branch models own database changes; register and archive views display them.
 namespace App\Controllers;
 use App\Models\Organization;
 use App\Models\Branch;
@@ -9,6 +10,7 @@ use \App\Traits\FileUploadTrait;
 // 1. BaseControllerን እንዲወርስ እናደርጋለን
 class OrgController extends BaseController {
      use FileUploadTrait;
+   // HTTP routes /register-organization, /register-branch (registered in the router).
    public function showRegisterForm() {
      AuthHelper::checkRole(['system_admin', 'org_admin']);
     $organizations =[];
@@ -32,6 +34,7 @@ class OrgController extends BaseController {
     }
    }
 
+    // HTTP route /register-organization-process (registered in the router).
     public function handleRegistration() {
         AuthHelper::checkRole(['system_admin']);
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -134,6 +137,7 @@ if (!$imageName) {
 }
     
     
+// HTTP route /update-organization-process (registered in the router).
 public function handleEditOrganization() {
     AuthHelper::checkRole(['system_admin', 'org_admin']);
     header('Content-Type: application/json');
@@ -216,6 +220,7 @@ if (!preg_match('/^\d{1,6}$/', $postal_code)) {
         }
     }
 }
+// HTTP route /register-branch-process (registered in the router).
 public function handleBranchRegistration() {
      AuthHelper::checkRole(['system_admin', 'org_admin']);
     // የቅርንጫፍ መመዝገቢያ ሂደት እዚህ ይገባል
@@ -322,6 +327,7 @@ if (!$imageName) {
         }
     }
 }
+// HTTP route /update-branch-process (registered in the router).
 public function handleEditBranch() {
     // Set headers immediately for JavaScript compatibility
     AuthHelper::checkRole(['org_admin']);
@@ -401,6 +407,7 @@ if (!preg_match('/^\d{1,6}$/', $postal_code)) {
     }
 }
  // Handle delete — returns JSON
+// HTTP routes /delete-organization-process, /delete-branch-process (registered in the router).
 public function delete(): void
 {
     AuthHelper::checkRole(['system_admin', 'org_admin']);
@@ -502,6 +509,7 @@ public function delete(): void
         echo json_encode(['status' => 'error', 'message' => 'ስህተት ተፈጥሯል፤ እባክዎ በድጋሚ ይሞክሩ።']);
     }
 }
+// HTTP routes /organization-deleted-lists, /deleted-branches (registered in the router).
 public function showDeletedLists() {
      AuthHelper::checkRole(['system_admin', 'org_admin']);
     $deletedOrgs =[];
@@ -525,6 +533,7 @@ public function showDeletedLists() {
  // ============================================================
     // RESTORE
     // ============================================================
+   // HTTP routes /restore-organization, /restore-branch (registered in the router).
    public function restore(): void
 {
     AuthHelper::checkRole(['system_admin', 'org_admin']);
@@ -589,6 +598,7 @@ public function showDeletedLists() {
     // ============================================================
     // PURGE (permanent delete)
     // ============================================================
+  // HTTP routes /purge-organization, /purge-branch (registered in the router).
   public function purge(): void
 {
     AuthHelper::checkRole(['system_admin', 'org_admin']);
@@ -678,6 +688,7 @@ public function showDeletedLists() {
         echo json_encode(['status' => 'error', 'message' => 'መሰረዝ አልተቻለም።']);
     }
 }
+// HTTP route /archived-organizations (registered in the router).
 public function archiveList(): void
 {
     AuthHelper::checkRole(['system_admin']);
@@ -689,6 +700,7 @@ public function archiveList(): void
     ]);
     
 }
+// HTTP route /archived-branches (registered in the router).
 public function branchArchiveList(): void
 {
     AuthHelper::checkRole(['system_admin']);
@@ -703,6 +715,7 @@ public function branchArchiveList(): void
 // ============================================================
 // RESTORE FROM ARCHIVE — system_admin only
 // ============================================================
+// HTTP routes /restore-from-archive, /restore-from-archive-branch (registered in the router).
 public function restoreFromArchive(): void
 {
     AuthHelper::checkRole(['system_admin']);

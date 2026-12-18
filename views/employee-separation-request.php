@@ -1,4 +1,5 @@
 <?php
+// EmployeeSeparationController::showRequest supplies status, details and permitted approval/cancel/restore actions. The model enforces the workflow.
 use App\Helpers\EthiopianDateHelper;
 
 $escape = static fn ($value): string => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
@@ -36,6 +37,7 @@ if (!empty($canCancel)) {
         'label' => 'ጥያቄውን አቋርጥ',
         'description' => 'ጥያቄው ከማጽደቂያ ዝርዝሩ ይወጣል። በመልቀቂያ መዝገቡ ውስጥ ይቆያል።',
         'color' => 'secondary',
+        'icon' => 'ban',
     ];
 }
 if (!empty($canDelete)) {
@@ -43,6 +45,7 @@ if (!empty($canDelete)) {
         'label' => 'ጥያቄውን ሙሉ በሙሉ ሰርዝ',
         'description' => 'ይህ ጥያቄ ከመልቀቂያ መዝገቡ ሙሉ በሙሉ ይወገዳል።',
         'color' => 'danger',
+        'icon' => 'trash-alt',
     ];
 }
 if (!empty($canRevoke)) {
@@ -50,6 +53,7 @@ if (!empty($canRevoke)) {
         'label' => 'ማጽደቂያውን ሻር',
         'description' => 'የሠራተኛው መዝገብ ወደ ቀድሞ ሁኔታው ይመለሳል። ጥያቄው ለኦፊሰሩ ማስተካከያ ይመለሳል።',
         'color' => 'danger',
+        'icon' => 'undo',
     ];
 }
 $positionLabel = static function (?string $name, ?string $code): string {
@@ -63,7 +67,7 @@ $positionLabel = static function (?string $name, ?string $code): string {
             <div class="card-header d-flex flex-wrap justify-content-between align-items-center">
                 <h1 class="h6 m-0 font-weight-bold"><?= $escape($title) ?></h1>
                 <div class="mt-2 mt-sm-0">
-                    <a href="<?= $escape($requestsUrl) ?>" class="btn btn-sm btn-outline-secondary">ወደ መዝገብ ተመለስ</a>
+                    <a href="<?= $escape($requestsUrl) ?>" class="btn btn-sm btn-outline-secondary"><i class="fas fa-arrow-left mr-1" aria-hidden="true"></i> ወደ መዝገብ ተመለስ</a>
                     <?php if (!$internal && $status === 'approved' && !empty($hasArchive)): ?>
                         <a href="<?= $escape($baseUrl . '/employee-separation-archive/' . rawurlencode($record['id'])) ?>" class="btn btn-sm btn-outline-primary">
                             <i class="fas fa-archive mr-1" aria-hidden="true"></i> የሠራተኛውን ማህደር እይ
@@ -191,6 +195,12 @@ $positionLabel = static function (?string $name, ?string $code): string {
                     <?php endif; ?>
                 </dl>
 
+                <?php if (isset($details['salary'])): ?>
+                    <p class="bg-light border rounded px-3 py-2 mb-3">
+                        <strong>ጠቅላላ የወር ደመወዝ</strong> <?= number_format((float) $details['salary'], 2) ?> ብር
+                    </p>
+                <?php endif; ?>
+
                 <?php if ($canDecide && $status === 'pending'): ?>
                     <form action="<?= $escape($baseUrl . '/employee-separation-decide') ?>" method="post" class="border-top pt-3">
                         <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
@@ -217,7 +227,7 @@ $positionLabel = static function (?string $name, ?string $code): string {
                             <label for="separationDecisionNote">ማስታወሻ <span class="text-muted font-weight-normal">(አማራጭ)</span></label>
                             <textarea name="decision_note" class="form-control" id="separationDecisionNote" rows="2" maxlength="500"></textarea>
                         </div>
-                        <button type="submit" class="btn btn-primary">ውሳኔውን አስቀምጥ</button>
+                        <button type="submit" class="btn btn-primary"><i class="fas fa-check-circle mr-1" aria-hidden="true"></i> ውሳኔውን አስቀምጥ</button>
                     </form>
                 <?php endif; ?>
 
@@ -231,7 +241,7 @@ $positionLabel = static function (?string $name, ?string $code): string {
                         <?php foreach ($actions as $action => $settings): ?>
                             <button type="button" class="btn btn-sm btn-outline-<?= $escape($settings['color']) ?> mr-2 mb-2"
                                     data-toggle="modal" data-target="#separation-manage-<?= $escape($action) ?>">
-                                <?= $escape($settings['label']) ?>
+                                <i class="fas fa-<?= $escape($settings['icon']) ?> mr-1" aria-hidden="true"></i> <?= $escape($settings['label']) ?>
                             </button>
                         <?php endforeach; ?>
                     </div>
@@ -263,8 +273,8 @@ $positionLabel = static function (?string $name, ?string $code): string {
                     <?php endif; ?>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-outline-secondary" data-dismiss="modal">ተመለስ</button>
-                    <button type="submit" class="btn btn-<?= $escape($settings['color']) ?>"><?= $escape($settings['label']) ?></button>
+                    <button type="button" class="btn btn-outline-secondary" data-dismiss="modal"><i class="fas fa-arrow-left mr-1" aria-hidden="true"></i> ተመለስ</button>
+                    <button type="submit" class="btn btn-<?= $escape($settings['color']) ?>"><i class="fas fa-<?= $escape($settings['icon']) ?> mr-1" aria-hidden="true"></i> <?= $escape($settings['label']) ?></button>
                 </div>
             </form>
         </div>

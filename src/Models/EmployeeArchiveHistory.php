@@ -1,4 +1,5 @@
 <?php
+// Read archived employee profiles, related history and authorized attachments. EmployeeArchiveController displays them; other letters also read salary snapshots here.
 
 namespace App\Models;
 
@@ -43,12 +44,14 @@ class EmployeeArchiveHistory
         $record = $stmt->fetch(PDO::FETCH_ASSOC);
         if ($record) {
             $details = json_decode($record['separation_form_details'] ?? '', true);
-            $record['salary'] = $details['salary'] ?? null;
+            // Use the archived salary breakdown when reading a separated employee.
+            $record = array_replace($record, EmployeeSalary::fromSnapshot(is_array($details) ? $details : []));
             unset($record['separation_form_details']);
         }
         return $record;
     }
 
+    // Read records linked to the archived employee identity for the archive profile.
     public function relatedHistory(string $employee): array
     {
         return [
@@ -69,6 +72,7 @@ class EmployeeArchiveHistory
         ];
     }
 
+    // Resolve an attachment belonging to the authorized archived employee.
     public function findAttachment(array $archive, string $kind, string $id): ?array
     {
         $employee = $archive['uuid'];
@@ -101,6 +105,7 @@ class EmployeeArchiveHistory
         return ['folder' => $folder, 'file' => $file];
     }
 
+    // Fetch related module history using the employee identity and stored scope.
     private function employeeRows(string $query, string $employee): array
     {
         $stmt = $this->db->prepare($query);

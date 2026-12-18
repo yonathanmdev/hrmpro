@@ -1,3 +1,4 @@
+// Shared overlay lifecycle for forms, network requests and navigation to discourage repeated submissions; markup is in views/partials/request-loader.php.
 (() => {
     const overlay = document.getElementById('hrm-request-loader');
     if (!overlay) return;
@@ -8,6 +9,7 @@
     let showTimer = null;
     const isBusy = () => navigation !== null || pendingRequests > 0;
 
+    // Show the overlay after a brief delay while navigation or requests are pending, and hide it on completion.
     function render() {
         if (!isBusy()) {
             clearTimeout(showTimer);
@@ -21,6 +23,7 @@
         }
     }
 
+    // Track a page navigation until completion or fallback timeout.
     function beginNavigation() {
         if (!navigation) {
             navigation = {};
@@ -32,6 +35,7 @@
         return navigation;
     }
 
+    // Release the current navigation token so the page can accept input again.
     function finishNavigation(token = navigation) {
         if (navigation !== token) return;
         clearTimeout(navigationTimeout);
@@ -40,6 +44,7 @@
         render();
     }
 
+    // Increase the pending network count and release it automatically once the request settles.
     function track(request) {
         pendingRequests += 1;
         render();
@@ -61,13 +66,15 @@
         if (!url || url.origin !== window.location.origin || !['http:', 'https:'].includes(url.protocol)) return false;
         const docxExport = url.pathname.endsWith('/employee-leave-report') && url.searchParams.get('format') === 'docx';
         const auditExport = url.searchParams.get('action') === 'audit-logs-export';
-        return !docxExport && !auditExport;
+        const dossierExport = url.pathname.endsWith('/employee-dossier-export');
+        return !docxExport && !auditExport && !dossierExport;
     }
 
     function isSameTab(target) {
         return !target || target.toLowerCase() === '_self';
     }
 
+    // Prevent duplicate clicks and submissions while the overlay is active.
     function blockWhileBusy(event) {
         if (!isBusy()) return;
         event.preventDefault();
@@ -90,6 +97,7 @@
         beginNavigation();
     });
 
+    // Decide whether a form submission should activate the shared overlay.
     function tracksForm(form, submitter) {
         const target = submitter?.getAttribute('formtarget') ?? form.getAttribute('target') ?? document.querySelector('base[target]')?.target;
         const method = submitter?.getAttribute('formmethod') ?? form.method;

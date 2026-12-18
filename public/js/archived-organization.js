@@ -1,3 +1,4 @@
+// Handle organization archive restore confirmation and POST to restore-from-archive for OrgController.
 // public/js/archived-organization.js
 
 document.addEventListener('DOMContentLoaded', function () {

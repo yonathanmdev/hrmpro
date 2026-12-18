@@ -1,4 +1,5 @@
 <?php
+// Routes for users, backups, organization structure, positions, employee registration, experiences, evaluation, scholarship, warranty, debt, files and audit. The controller methods provide role checks and business actions.
 // src/Routes/Yoniroutes.php
 
 return [
@@ -8,6 +9,11 @@ return [
     'edit-user'                     => ['UserController', 'getUserById', true],
     'edit-user-process'             => ['UserController', 'handleUpdateUser', true],
     'admin-reset-password'          => ['UserController', 'adminSendResetLink', true],
+    'database-backups'         => ['DatabaseBackupController', 'index', true],
+    'database-backup-create'  => ['DatabaseBackupController', 'create', true],
+    'database-backup-download'=> ['DatabaseBackupController', 'download', true],
+    'database-backup-key'     => ['DatabaseBackupController', 'revealKey', true],
+    'database-backup-restore' => ['DatabaseBackupController', 'restore', true],
     'delete-user-process'           => ['UserController', 'delete', true],
     'deleted-users'                 => ['UserController', 'showDeletedLists', true],
     'restore-user'           => ['UserController', 'restore', true],

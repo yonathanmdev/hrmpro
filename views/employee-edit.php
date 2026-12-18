@@ -1,4 +1,4 @@
-<?php 
+<?php /* EmployeeRegistrationController::showEditForm supplies profile fields. employee-edit.js manages input and employee-edit-save sends updates to the controller. */
 use App\Helpers\EthiopianDateHelper; 
 $is_employee_edit_page = true; ?>
 <section class="content">
@@ -381,8 +381,8 @@ $ethDate = EthiopianDateHelper::toEthCalendar($dateParts[2], $dateParts[1], $dat
                 <p class="mb-0">ወደ: <strong id="job-confirm-to"></strong></p>
             </div>
             <div class="modal-footer py-2">
-                <button type="button" class="btn btn-sm btn-secondary" data-dismiss="modal">ይቅር</button>
-                <button type="button" class="btn btn-sm btn-primary" id="jobConfirmYes">አዎ፣ ቀይር</button>
+                <button type="button" class="btn btn-sm btn-secondary" data-dismiss="modal"><i class="fas fa-times mr-1" aria-hidden="true"></i> ይቅር</button>
+                <button type="button" class="btn btn-sm btn-primary" id="jobConfirmYes"><i class="fas fa-check mr-1" aria-hidden="true"></i> አዎ፣ ቀይር</button>
             </div>
         </div>
     </div>

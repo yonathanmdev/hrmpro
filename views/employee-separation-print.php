@@ -1,4 +1,5 @@
 <?php
+// Standalone printable separation form from EmployeeSeparationController::printRequest. Change document layout here; the record is loaded from EmployeeSeparation.
 use App\Helpers\EthiopianDateHelper;
 
 $escape = static fn ($value): string => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
@@ -30,7 +31,7 @@ $fields = [
     'የትውልድ ቀን' => $formatDate($details['birth_date'] ?? null),
     'የቅጥር ቀን' => $formatDate($record['hire_date'] ?? null),
     'የቀድሞ የሥራ መደብ' => $record['old_position_name'],
-    'የወር ደመወዝ' => $salary === null ? null : number_format((float) $salary, 2) . ' ብር',
+    'ጠቅላላ የወር ደመወዝ' => $salary === null ? null : number_format((float) $salary, 2) . ' ብር',
     'የትምህርት ደረጃ' => $details['level_of_education'] ?? null,
     'የሰለጠኑበት ሙያ' => $details['training_profession'] ?? null,
     'የጡረታ መለያ ቁጥር' => $details['pension_number'] ?? null,
@@ -45,6 +46,7 @@ $fields = [
 <!doctype html>
 <html lang="am">
 <head>
+    <link rel="stylesheet" media="screen" href="<?= htmlspecialchars(rtrim($_ENV['BASE_URL'] ?? '', '/') . '/public/plugins/fontawesome-free/css/all.min.css', ENT_QUOTES, 'UTF-8') ?>">
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= $escape($title) ?></title>
@@ -82,7 +84,7 @@ $fields = [
 </head>
 <body>
 <main>
-    <button type="button" class="print-control" id="print-separation">አትም</button>
+    <button type="button" class="print-control" id="print-separation"><i class="fas fa-print mr-1" aria-hidden="true"></i> አትም</button>
     <header class="heading">
         <div>
             <p><?= $escape($record['organization_name']) ?></p>

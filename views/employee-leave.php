@@ -1,4 +1,5 @@
 <?php
+// EmployeeOnleaveController::showOnLeavePage supplies entitlement years and balances. Annual leave create/edit/delete actions go through Teddyroutes.php.
 use App\Helpers\EthiopianDateHelper;
 
 $escape = static fn ($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
@@ -23,10 +24,10 @@ rsort($duplicateYears, SORT_NUMERIC);
                         <i class="fas fa-list mr-1" aria-hidden="true"></i> የተመዘገበ ዝርዝር
                     </a>
                     <a href="<?= $escape($baseUrl . '/employee-leave-tracking?employee=' . rawurlencode($employee['uuid'])) ?>"
-                       class="btn btn-sm btn-outline-secondary">የእረፍት ታሪክ</a>
+                       class="btn btn-sm btn-outline-secondary"><i class="fas fa-history mr-1" aria-hidden="true"></i> የእረፍት ታሪክ</a>
                     <?php if ($availableDays > 0): ?>
                         <a href="<?= $escape($baseUrl . '/employee-leave-take/' . rawurlencode($employee['uuid'])) ?>"
-                           class="btn btn-sm btn-success">ፈቃድ መውጣት መዝግብ</a>
+                           class="btn btn-sm btn-success"><i class="fas fa-calendar-plus mr-1" aria-hidden="true"></i> ፈቃድ መውጣት መዝግብ</a>
                     <?php endif; ?>
                     <button type="button" class="btn btn-sm btn-primary" data-toggle="modal" data-target="#annualLeaveModal">
                         <i class="fas fa-plus mr-1" aria-hidden="true"></i> የዓመት እረፍት መዝግብ
@@ -112,7 +113,7 @@ rsort($duplicateYears, SORT_NUMERIC);
                                                 data-leave-days="<?= $escape($rest['restaamout']) ?>"
                                                 data-has-usage-history="<?= (int) $rest['has_usage_history'] ?>"
                                                 data-used-days="<?= $usedDays ?>">
-                                            አስተካክል
+                                            <i class="fas fa-edit mr-1" aria-hidden="true"></i> አስተካክል
                                         </button>
                                     <?php endif; ?>
                                     <?php if ($usedDays === 0): ?>
@@ -120,7 +121,7 @@ rsort($duplicateYears, SORT_NUMERIC);
                                                 data-toggle="modal" data-target="#deleteAnnualLeaveModal"
                                                 data-record-id="<?= $escape($rest['rest_table_id']) ?>"
                                                 data-budget-year="<?= $escape($rest['budget_year']) ?>">
-                                            ሰርዝ
+                                            <i class="fas fa-trash-alt mr-1" aria-hidden="true"></i> ሰርዝ
                                         </button>
                                     <?php endif; ?>
                                 </td>
@@ -167,8 +168,8 @@ rsort($duplicateYears, SORT_NUMERIC);
                 </p>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-default btn-sm" data-dismiss="modal">ዝጋ</button>
-                <button type="submit" class="btn btn-primary btn-sm">መረጃውን አስቀምጥ</button>
+                <button type="button" class="btn btn-default btn-sm" data-dismiss="modal"><i class="fas fa-times mr-1" aria-hidden="true"></i> ዝጋ</button>
+                <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-save mr-1" aria-hidden="true"></i> መረጃውን አስቀምጥ</button>
             </div>
         </form>
     </div>
@@ -188,8 +189,8 @@ rsort($duplicateYears, SORT_NUMERIC);
                 የ<strong id="deleteAnnualLeaveYear"></strong> በጀት ዓመት የእረፍት ምዝገባን ማስወገድ ይፈልጋሉ?
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-default btn-sm" data-dismiss="modal">ተመለስ</button>
-                <button type="submit" class="btn btn-danger btn-sm">አዎ፣ አስወግድ</button>
+                <button type="button" class="btn btn-default btn-sm" data-dismiss="modal"><i class="fas fa-arrow-left mr-1" aria-hidden="true"></i> ተመለስ</button>
+                <button type="submit" class="btn btn-danger btn-sm"><i class="fas fa-trash-alt mr-1" aria-hidden="true"></i> አዎ፣ አስወግድ</button>
             </div>
         </form>
     </div>

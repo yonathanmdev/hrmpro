@@ -1,4 +1,5 @@
 <?php
+// Study leave requests, status changes, return, documents and date overlap validation. ScholarshipController coordinates the workflow.
 namespace App\Models;
 use App\Helpers\AmharicNormalizer;
 use PDO;
@@ -61,6 +62,7 @@ public function autoSearch($term, $branchId) {
     /**
      * Check if scholarship overlaps with existing scholarships or work experiences
      */
+   // Check the requested study-leave period for conflicting existing periods.
    public function checkOverlaps($employeeId, $agreementDate, $endDate = null, $excludeId = null) {
     // Two ranges [startA, endA] and [startB, endB] overlap iff:
     //   startA <= (endB or +infinity) AND startB <= (endA or +infinity)
@@ -129,6 +131,7 @@ public function autoSearch($term, $branchId) {
 
     return ['has_overlap' => false];
 }
+    // Persist the study-leave request and its linked supporting document.
     public function saveScholarshipWithDocument($scholarshipData, $documentData = null) {
         try {
             $this->db->beginTransaction();
@@ -326,6 +329,7 @@ public function countPendingScholarshipEmployees(string $organizationId, string 
     // Use fetchAll if an employee can have multiple scholarship records
     return $stmt->fetch(\PDO::FETCH_ASSOC);
 }
+   // Apply the approved study leave and update the employee's corresponding state.
    public function approveOnLeaveEmployee(string $uuid, string $scholarship_uuid, string $userID): bool {
     try {
         // Start the transaction
@@ -451,6 +455,7 @@ public function updateScholarship($scholarshipData) {
     }
 }
 
+// Record the return-related updates for a scholarship.
 public function updateScholarshipReturn($updateData) {
     try {
         // --- OVERLAP CHECK ---
@@ -516,6 +521,7 @@ public function updateScholarshipReturn($updateData) {
         throw new \Exception("Model Error: " . $e->getMessage()); 
     }
 }
+// Save the completed return information and associated employee/document updates.
 public function updateScholarshipReturnee($scholarshipData) {
     try {
         $this->db->beginTransaction();

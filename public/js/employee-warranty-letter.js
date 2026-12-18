@@ -1,3 +1,4 @@
+// Print controls for the generated warranty letter in employee-warranty-letter.php.
 (() => {
     const printButton = document.getElementById('print-warranty-letter');
     const frame = document.querySelector('.warranty-frame');
@@ -10,6 +11,7 @@
         }
     });
 
+    // Adjust printable body spacing so the warranty content fits the document template.
     function fitBody() {
         flow.style.zoom = '';
         const contentHeight = flow.getBoundingClientRect().height;

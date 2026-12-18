@@ -1,4 +1,5 @@
 <?php
+// Annual leave balances, usage registration/correction, return tracking, cancellation and reports. Anual_rest_Model owns balances; EthiopianDateHelper and EmployeeSeparationPeriods handle dates.
 
 namespace App\Controllers;
 
@@ -26,6 +27,7 @@ class EmployeeOnleaveController extends BaseController
         'cancelled' => 'የተሰረዙ ፈቃዶች',
     ];
 
+    // HTTP route /employee-leave-list (registered in the router).
     public function showRegisteredLeaves(): void
     {
         [$organization, $branch] = $this->leaveScope();
@@ -44,6 +46,7 @@ class EmployeeOnleaveController extends BaseController
         $this->render('employee-leave-list', compact('records', 'loadError'));
     }
 
+    // HTTP route /employee-leave (registered in the router).
     public function showOnLeavePage(array $params = []): void
     {
         [$organization, $branch] = $this->leaveScope();
@@ -69,6 +72,7 @@ class EmployeeOnleaveController extends BaseController
         $this->render('employee-leave', compact('employee', 'anualRestData', 'csrfToken', 'eligibleYears', 'availableDays'));
     }
 
+    // HTTP route /employee-leave-take (registered in the router).
     public function showLeaveTakePage(array $params = []): void
     {
         [$organization, $branch] = $this->leaveScope();
@@ -88,6 +92,7 @@ class EmployeeOnleaveController extends BaseController
         }
     }
 
+    // HTTP route /employee-leave-edit (registered in the router).
     public function showLeaveEditPage(array $params = []): void
     {
         [$organization, $branch] = $this->leaveScope();
@@ -109,6 +114,7 @@ class EmployeeOnleaveController extends BaseController
         $this->redirectToTracking($trackingFilter, $employeeFilter);
     }
 
+    // Build the shared take/edit form from available yearly entitlements and the existing usage, if any.
     private function renderLeaveUsageForm(
         Anual_rest_Model $model,
         string $organization,
@@ -142,16 +148,19 @@ class EmployeeOnleaveController extends BaseController
             'usage', 'trackingFilter', 'employeeFilter'));
     }
 
+    // HTTP route /employee-leave-take-store (registered in the router).
     public function storeLeaveUsage(): void
     {
         $this->saveLeaveUsage(false);
     }
 
+    // HTTP route /employee-leave-edit-store (registered in the router).
     public function updateLeaveUsage(): void
     {
         $this->saveLeaveUsage(true);
     }
 
+    // Read dates, allocations and exclusions, validate the request and pass it to recordUsage/editUsage.
     private function saveLeaveUsage(bool $editing): void
     {
         [$organization, $branch, $employee] = $this->leavePost();
@@ -290,11 +299,13 @@ class EmployeeOnleaveController extends BaseController
         $this->redirectToTracking($filter, $employeeFilter);
     }
 
+    // HTTP route /employee-leave-tracking (registered in the router).
     public function showLeaveTracking(): void
     {
         $this->render('employee-leave-tracking', $this->trackingData());
     }
 
+    // HTTP route /employee-leave-return (registered in the router).
     public function recordLeaveReturn(): void
     {
         [$organization, $branch] = $this->requireLeavePost();
@@ -329,6 +340,7 @@ class EmployeeOnleaveController extends BaseController
         $this->redirectToTracking($filter, $employee);
     }
 
+    // HTTP route /employee-leave-change-status (registered in the router).
     public function changeLeaveUsageStatus(): void
     {
         [$organization, $branch] = $this->requireLeavePost();
@@ -359,6 +371,7 @@ class EmployeeOnleaveController extends BaseController
         $this->redirectToTracking($filter, $employee);
     }
 
+    // HTTP route /employee-leave-report (registered in the router).
     public function leaveReport(): void
     {
         $format = $_GET['format'] ?? 'print';
@@ -410,16 +423,19 @@ class EmployeeOnleaveController extends BaseController
         }
     }
 
+    // HTTP route /employee-rest-store (registered in the router).
     public function anualRestRegstration(): void
     {
         $this->saveLeave(false);
     }
 
+    // HTTP route /employee-rest-update (registered in the router).
     public function updateLeave(): void
     {
         $this->saveLeave(true);
     }
 
+    // HTTP route /employee-rest-delete (registered in the router).
     public function deleteLeave(): void
     {
         [$organization, $branch, $employee] = $this->leavePost();
@@ -448,6 +464,7 @@ class EmployeeOnleaveController extends BaseController
         $this->redirectToLeave($employee);
     }
 
+    // Pass a new or corrected yearly entitlement to the model after validating the eligible fiscal years.
     private function saveLeave(bool $editing): void
     {
         [$organization, $branch, $employee] = $this->leavePost();
@@ -501,6 +518,7 @@ class EmployeeOnleaveController extends BaseController
         $this->redirectToLeave($employee);
     }
 
+    // Prepare leave usage history and return reminder filters for the list and exported report.
     private function trackingData(): array
     {
         [$organization, $branch] = $this->leaveScope();
@@ -643,6 +661,7 @@ class EmployeeOnleaveController extends BaseController
         return [$organization, $branch];
     }
 
+    // Require an authorized POST and a valid CSRF token before changing annual leave.
     private function requireLeavePost(): array
     {
         [$organization, $branch] = $this->leaveScope();

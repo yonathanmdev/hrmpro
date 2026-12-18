@@ -1,4 +1,5 @@
 <?php
+// Shared dashboard and employee headcount filters. DashboardController uses counts and detail rows; keep employee eligibility consistent with ReportModel.
 
 namespace App\Models;
 
@@ -25,6 +26,7 @@ class DashboardOverview
         return (int) $statement->fetchColumn();
     }
 
+    // Calculate employee dashboard totals with the same scoped eligibility used for details.
     public function employeeCounts(string $organization, string $branch): array
     {
         $statement = $this->db->prepare('SELECT COUNT(*) AS employees,
@@ -47,6 +49,7 @@ class DashboardOverview
         return $counts;
     }
 
+    // Return category-specific employee/detail data for the dashboard card opened by the user.
     public function details(string $category, string $role, string $organization, string $branch, string $search, int $page): array
     {
         $employeeList = in_array($category, self::EMPLOYEE_CATEGORIES, true);
@@ -100,6 +103,7 @@ class DashboardOverview
         return (bool) $statement->fetchColumn();
     }
 
+    // Define the shared in-service employee condition for counts and detail lists.
     private function employeeScope(string $category, string $organization, string $branch): array
     {
         $condition = self::STAFF_SCOPE . match ($category) {
@@ -110,6 +114,7 @@ class DashboardOverview
         return [$condition, compact('organization', 'branch')];
     }
 
+    // Build the scope for administrative account and organization statistics.
     private function adminScope(string $category, string $role, string $organization, string $branch): array
     {
         if ($category === 'branches') {

@@ -1,4 +1,12 @@
 <?php
+// Main request flow: load configuration and session -> merge src/Routes -> check authentication -> instantiate src/Controllers -> call the route method. Controllers use src/Models for data and views for HTML.
+// የፕሮጀክቱ ኮድ መፈለጊያ መመሪያ
+// 1. የሜኑ ቦታ ለመቀየር views/layout/sidebar.php ይክፈቱ።
+// 2. የገጹን URL በ src/Routes ፋይሎች ውስጥ ይፈልጉ፤ ከዚያ Controller እና method ይገኛሉ።
+// 3. በ src/Controllers የምዝገባ፣ ማጽደቂያ፣ ፍለጋና የገጽ መክፈቻ ሥራዎች ይገኛሉ።
+// 4. የዳታቤዝ ጥያቄዎችንና የሂሳብ ሕጎችን ለማረም src/Models እና src/Helpers ይመልከቱ።
+// 5. የቅጽ፣ የዝርዝርና የደብዳቤ መልክ views ውስጥ፤ የገጹ ተግባራት public/js ውስጥ ይገኛሉ።
+// 6. የዳታቤዝ ሰንጠረዥ አወቃቀርና ማዘመኛ ስክሪፕቶች database ውስጥ ይገኛሉ።
 require_once __DIR__ . '/../vendor/autoload.php';
 
 // 1. .env ፋይሉን መጫን

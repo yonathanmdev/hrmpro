@@ -1,3 +1,4 @@
+<?php /* HrBscPlanController::index supplies open evaluation periods and plan records. The form submits upload/confirmation actions through Yoniroutes.php. */ ?>
 <style>
     .bsc-page { font-family: 'Segoe UI', sans-serif; }
 

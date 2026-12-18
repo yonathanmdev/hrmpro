@@ -1,4 +1,5 @@
 <?php
+// Query branch-scoped employee reports by demographic, employment and performance criteria. ReportController calls getReport and gender summaries.
 namespace App\Models;
 
 use PDO;
@@ -22,6 +23,7 @@ class ReportModel {
   }
 
   // ─── 🔄 የሪፖርት አይነቶችን ወደየፈንክሽናቸው መምሪያ ───────────────────
+  // Select the appropriate staff report query based on the requested report type.
   public function getReport(string $type, array $filters = []): array {
     return match($type) {
       'employees'   => $this->getEmployees($filters),
@@ -158,6 +160,7 @@ private function getPerformanceSummary(array $filters): array {
   }
 
   // ─── 🔄 የፆታ፣ ቅጥር ሁኔታ እና የብራንች ስም መፈለጊያ ───────────────────
+  // Count employee groups by gender and employment type within the report scope.
   public function getGenderCounts(array $filters = []): array {
     $sql = 'SELECT (SELECT b.name FROM branches b WHERE b.id = :report_branch AND b.organization_id = :report_organization) AS branch_name, '
           . self::EMPLOYEE_BREAKDOWN . ' FROM employees_table e WHERE ' . DashboardOverview::STAFF_SCOPE;
@@ -166,6 +169,7 @@ private function getPerformanceSummary(array $filters): array {
     return $this->query($sql, $params)[0];
   }
 
+  // Execute a grouping query and prepare its count data for the report table.
   private function groupCounts(string $sql, array $params, string $groupColumn): array {
     $groups = [];
     foreach ($this->query($sql, $params) as $row) {
@@ -176,6 +180,7 @@ private function getPerformanceSummary(array $filters): array {
     return $groups;
   }
 
+  // Append the optional employment-date range conditions and parameters.
   private function hireDateFilter(array $filters, array &$params): string {
     $hireDate = EmployeeSeparation::originalHireDateSql();
     $condition = '';

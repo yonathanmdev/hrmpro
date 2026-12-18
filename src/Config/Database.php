@@ -1,4 +1,5 @@
 <?php
+// Shared PDO database connection configured through environment variables; public/index.php injects it into all controllers and migrations reuse it.
 namespace App\Config;
 
 use PDO;

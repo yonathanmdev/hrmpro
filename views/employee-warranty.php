@@ -1,4 +1,5 @@
 <?php
+// WarrantyController supplies guarantee list and registration modal. employee-warranty.js searches employees and sends guarantee requests.
 use App\Helpers\EthiopianDateHelper;
 
 $is_employee_warranty_page = true;

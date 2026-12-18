@@ -1,4 +1,5 @@
 <?php
+// EmployeeOnleaveController supplies leave balances, Ethiopian date fields and the usage form. The inline script below previews charged days, off-days and the calculated return; Anual_rest_Model validates and records them.
 use App\Helpers\EthiopianDateHelper;
 
 $escape = static fn ($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
@@ -139,7 +140,7 @@ $ethiopianDateValue = static function (string $value): string {
                                         <span class="mr-2"><?= $escape($ethiopianDateValue($excludedDate)) ?></span>
                                         <span class="text-muted small mr-2" data-excluded-outside hidden>ከተመረጠው ጊዜ ውጭ</span>
                                         <button type="button" class="btn btn-sm btn-outline-secondary" data-remove-excluded-date
-                                                aria-label="<?= $escape($ethiopianDateValue($excludedDate)) ?> አስወግድ">አስወግድ</button>
+                                                aria-label="<?= $escape($ethiopianDateValue($excludedDate)) ?> አስወግድ"><i class="fas fa-times mr-1" aria-hidden="true"></i> አስወግድ</button>
                                     </li>
                                 <?php endforeach; ?>
                             </ul>
@@ -209,13 +210,13 @@ $ethiopianDateValue = static function (string $value): string {
                             </p>
                             <div id="annualLeaveAllocationError" class="alert alert-warning" tabindex="-1" hidden>
                                 <p id="annualLeaveAllocationMessage" class="mb-0" role="status"></p>
-                                <button type="button" id="annualLeaveAdjustReturn" class="btn btn-sm btn-outline-primary mt-2" hidden></button>
+                                <button type="button" id="annualLeaveAdjustReturn" class="btn btn-sm btn-outline-primary mt-2" hidden><i class="fas fa-calendar-check mr-1" aria-hidden="true"></i> <span></span></button>
                             </div>
                         </fieldset>
 
                         <div class="d-flex justify-content-end">
-                            <a href="<?= $escape($editing ? $historyUrl : $balanceUrl) ?>" class="btn btn-outline-secondary mr-2">ተመለስ</a>
-                            <button type="submit" class="btn btn-primary"><?= $editing ? 'ማስተካከያውን አስቀምጥ' : 'ፈቃዱን አስቀምጥ' ?></button>
+                            <a href="<?= $escape($editing ? $historyUrl : $balanceUrl) ?>" class="btn btn-outline-secondary mr-2"><i class="fas fa-arrow-left mr-1" aria-hidden="true"></i> ተመለስ</a>
+                            <button type="submit" class="btn btn-primary"><i class="fas fa-save mr-1" aria-hidden="true"></i> <?= $editing ? 'ማስተካከያውን አስቀምጥ' : 'ፈቃዱን አስቀምጥ' ?></button>
                         </div>
                     </form>
                 <?php endif; ?>
@@ -368,7 +369,10 @@ document.addEventListener('DOMContentLoaded', () => {
         remove.className = 'btn btn-sm btn-outline-secondary';
         remove.setAttribute('data-remove-excluded-date', '');
         remove.setAttribute('aria-label', `${dateLabel} አስወግድ`);
-        remove.textContent = 'አስወግድ';
+        const removeIcon = document.createElement('i');
+        removeIcon.className = 'fas fa-times mr-1';
+        removeIcon.setAttribute('aria-hidden', 'true');
+        remove.append(removeIcon, ' አስወግድ');
 
         row.append(input, label, outside, remove);
         excludedDates.set(time, row);
@@ -455,7 +459,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (canAdjustReturn) {
             const earliestReturn = nextReturnDate(startTime, totalDays);
             adjustReturn.dataset.returnDate = earliestReturn;
-            adjustReturn.textContent = `መመለሻ ቀኑን ወደ ${window.EthiopianCalendar.formatGregorianDate(earliestReturn)} ቀይር`;
+            adjustReturn.querySelector('span').textContent = `መመለሻ ቀኑን ወደ ${window.EthiopianCalendar.formatGregorianDate(earliestReturn)} ቀይር`;
         }
 
         if (invalidDate) {

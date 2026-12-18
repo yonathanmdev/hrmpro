@@ -1,4 +1,5 @@
 <?php
+// WarrantyController::showWarrantyLetter loads verified employee, guarantee and salary information for this printable letter; employee-warranty-letter.js handles print controls.
 use App\Helpers\WarrantyLetter;
 
 $escape = static fn ($value): string => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
@@ -19,6 +20,7 @@ $backUrl = $baseUrl . (($warranty['status'] ?? '') === 'active' ? '/employee-has
 <!doctype html>
 <html lang="am">
 <head>
+    <link rel="stylesheet" media="screen" href="<?= htmlspecialchars(rtrim($_ENV['BASE_URL'] ?? '', '/') . '/public/plugins/fontawesome-free/css/all.min.css', ENT_QUOTES, 'UTF-8') ?>">
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>ዋስትና ቅጽ · OF/HRD/007</title>
@@ -126,7 +128,7 @@ $backUrl = $baseUrl . (($warranty['status'] ?? '') === 'active' ? '/employee-has
 <body>
     <nav class="warranty-tools" aria-label="የዋስትና ደብዳቤ ተግባሮች">
         <a href="<?= $escape($backUrl) ?>">ወደ ዋስትና መዝገብ</a>
-        <button type="button" id="print-warranty-letter" disabled>አትም / PDF አስቀምጥ</button>
+        <button type="button" id="print-warranty-letter" disabled><i class="fas fa-print mr-1" aria-hidden="true"></i> አትም / PDF አስቀምጥ</button>
         <p>የደብዳቤ ቁጥር በቅጹ ላይ ይጻፉ። PDF ለማስቀመጥ በማተሚያ መስኮቱ ላይ <b>Save as PDF</b> ይምረጡ።</p>
         <?php if (!empty($warranty['has_prior_warranty'])): ?>
             <p class="verification-note" role="note">ለዚህ ሠራተኛ ከዚህ በፊት የተያያዘ የዋስትና ሰነድ ተመዝግቧል። ደብዳቤው ከመፈረሙ በፊት የዋስትና ታሪኩን ያረጋግጡ።</p>
@@ -145,7 +147,7 @@ $backUrl = $baseUrl . (($warranty['status'] ?? '') === 'active' ? '/employee-has
                     <p class="warranty-city"><u>ባህር ዳር፣</u></p>
                     <p class="warranty-subject">ጉዳዩ፡- <u>የዋስትና ማስረጃ መስጠትን ይመለከታል፣</u></p>
                     <p class="warranty-paragraph">አቶ/ወ/ሮ/ወ/ሪ<?= $inlineField($employeeName, '---------------------------') ?>የቢሯችን<?= $inlineField($employee['job_name'] ?? '', '-------------------------------') ?>ሲሆኑ በቀን<?= $inlineField($applicationDate, '-----------------', '') ?>ዓ.ም በተፃፈ ደብዳቤ ለአቶ/ወ/ሮ/ወ/ሪ<?= $inlineField($warranty['the_person'] ?? '', '---------------------------') ?>የስራ/ብድር ዋስ ለመሆን ስለፈለጉ ዋስትና ማስረጃ ይፃፍልኝ ሲሉ ጠይቀዋል፡፡</p>
-                    <p class="warranty-paragraph">ስለዚህ አቶ/ወ/ሮ/ወ/ሪ<?= $inlineField($employeeName, '---------------------------') ?>የቢሮው ቋሚ ሠራተኛ ሲሆኑ ከዚህ በፊት ዋስ ያልሆኑ እና ያልተጣራ የወር ደመወዛቸው ብር <?= $field($salary, '---------------------') ?> /<?= $field($salaryWords, '------------------------') ?>/ ሲሆን ከመ/ቤታችን የሚለቁ ከሆነ ከመልቀቃቸው በፊት ለመሥሪያ ቤታችሁ የምናሳውቅ መሆኑን እንገልፃለን፡፡</p>
+                    <p class="warranty-paragraph">ስለዚህ አቶ/ወ/ሮ/ወ/ሪ<?= $inlineField($employeeName, '---------------------------') ?>የቢሮው ቋሚ ሠራተኛ ሲሆኑ ከዚህ በፊት ዋስ ያልሆኑ እና ጠቅላላ ያልተጣራ የወር ደመወዛቸው ብር <?= $field($salary, '---------------------') ?> /<?= $field($salaryWords, '------------------------') ?>/ ሲሆን ከመ/ቤታችን የሚለቁ ከሆነ ከመልቀቃቸው በፊት ለመሥሪያ ቤታችሁ የምናሳውቅ መሆኑን እንገልፃለን፡፡</p>
                     <p class="warranty-closing">ከሠላምታ ጋር//</p>
                 </div>
             </div>

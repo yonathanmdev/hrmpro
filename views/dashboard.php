@@ -1,4 +1,5 @@
 <?php
+// DashboardController::index passes DashboardOverview totals. Card links open /dashboard-details/{category} for the matching records.
 $is_dashboard = true;
 $baseUrl = rtrim($_ENV['BASE_URL'] ?? '', '/');
 $escape = static fn ($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');

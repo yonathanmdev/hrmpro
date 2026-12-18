@@ -1,4 +1,5 @@
 <?php
+// Add separation request lifecycle and revision fields for cancellation, deletion, correction and revocation.
 
 use App\Config\Database;
 

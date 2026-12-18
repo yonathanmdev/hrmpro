@@ -1,4 +1,5 @@
 <?php
+// DirectorController::showDeletedLists supplies deleted directorates. deleted-directors.js sends restore/purge requests.
 use App\Helpers\EthiopianDateHelper; 
 $is_director_deleted_page = true;
  ?>

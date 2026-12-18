@@ -1,3 +1,4 @@
+// Send deleted organization restore/purge actions to OrgController and refresh the table.
 // public/js/deleted-organizations.js
 
 document.addEventListener('DOMContentLoaded', function () {

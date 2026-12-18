@@ -1,4 +1,4 @@
-<?php 
+<?php /* EmployeeRegistrationController::employeeDetails or DashboardController supplies profile data. EmployeeSalary provides the current salary breakdown through employee-salary-summary.php. */
 use App\Helpers\EthiopianDateHelper; 
 $profileEscape = static fn ($value): string => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $profileBase = rtrim($_ENV['BASE_URL'], '/');
@@ -16,6 +16,11 @@ $profileFileUrls ??= [];
             <i class="fas fa-id-card mr-2 text-primary"></i> <?= $profileEscape($profileTitle ?? 'የተመዘገበ ሰራተኛ መረጃ') ?>
           </h3>
           <div class="card-tools">
+            <?php if (!empty($employee['uuid'])): ?>
+                <a class="btn btn-sm btn-outline-primary mr-1" href="<?= $profileEscape($profileBase . '/employee-dossier?' . http_build_query(['employee' => $employee['uuid']])) ?>">
+                    <i class="fas fa-folder-open mr-1" aria-hidden="true"></i>ሙሉ ማህደር
+                </a>
+            <?php endif; ?>
             <a href="<?= $profileEscape($profileBackUrl ?? $profileBase . '/employee-active') ?>" class="btn btn-sm btn-outline-secondary" aria-label="ተመለስ">
              <i class="fas fa-times fa-lg"></i>
             </a>
@@ -60,6 +65,12 @@ $profileFileUrls ??= [];
               </div>
             </div>
           </div>
+
+          <?php if (isset($employee['salary_base']) || isset($employee['salary'])): ?>
+            <div class="bg-light border rounded px-3 py-2 mb-4">
+              <?php require __DIR__ . '/partials/employee-salary-summary.php'; ?>
+            </div>
+          <?php endif; ?>
 
           <!-- Secondary Information Grid -->
           <div class="row">

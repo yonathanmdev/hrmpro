@@ -1,4 +1,4 @@
-<?php $is_position_page = true; ?>
+<?php /* DirectorController::showPosition supplies job properties, grades and availability. positions-logic.js handles edit/delete; Position persists them. */ $is_position_page = true; ?>
  
 <!-- Main content -->
 <section class="content">
@@ -40,7 +40,7 @@
         <th>ዳይሪክተር </th>
         <th>መደብ</th>
         <th>ደረጃ</th>
-        <th>ደመወዝ</th>
+        <th>የመደቡ መነሻ ደመወዝ</th>
         <th>የመደብ መታወቂያ ቁጥር</th>
         <th>Status</th>
         <th>action</th>
@@ -151,7 +151,7 @@
             </div>
             <div class="col-md-6">
               <div class="form-group mb-2">
-                <label class="mb-1"><small class="font-weight-bold">የመደቡ ደመወዝ</small></label>
+                <label class="mb-1"><small class="font-weight-bold">የመደቡ መነሻ ደመወዝ</small></label>
                 <input type="number" class="form-control form-control-sm" placeholder="ደመወዝ" name="salary" required>
               </div>
             </div>

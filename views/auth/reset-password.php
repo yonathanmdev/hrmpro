@@ -1,4 +1,5 @@
 <?php
+// AuthController::showResetForm validates the link and renders new password entry; reset-password-process stores the password.
 // src/Views/auth/reset-password.php
 
 $nonce = $GLOBALS['nonce'] ?? '';
@@ -7,6 +8,7 @@ $nonce = $GLOBALS['nonce'] ?? '';
 <html lang="am">
 
 <head>
+    <link rel="stylesheet" media="screen" href="<?= htmlspecialchars(rtrim($_ENV['BASE_URL'] ?? '', '/') . '/public/plugins/fontawesome-free/css/all.min.css', ENT_QUOTES, 'UTF-8') ?>">
 
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -346,7 +348,7 @@ $nonce = $GLOBALS['nonce'] ?? '';
                                    minlength="8" maxlength="72" autocomplete="new-password"
                                    placeholder="አዲስ የይለፍ ቃል ያስገቡ" required autofocus>
                             <button type="button" class="password-toggle" id="togglePassword"
-                                    aria-label="የይለፍ ቃል አሳይ" title="የይለፍ ቃል አሳይ">አሳይ</button>
+                                    aria-label="የይለፍ ቃል አሳይ" title="የይለፍ ቃል አሳይ"><i class="fas fa-eye" aria-hidden="true"></i></button>
                         </div>
 
                         <!-- Strength meter -->
@@ -392,7 +394,7 @@ $nonce = $GLOBALS['nonce'] ?? '';
                                    minlength="8" maxlength="72" autocomplete="new-password"
                                    placeholder="የይለፍ ቃሉን እንደገና ያስገቡ" required>
                             <button type="button" class="password-toggle" id="toggleConfirmPassword"
-                                    aria-label="የይለፍ ቃል አሳይ" title="የይለፍ ቃል አሳይ">አሳይ</button>
+                                    aria-label="የይለፍ ቃል አሳይ" title="የይለፍ ቃል አሳይ"><i class="fas fa-eye" aria-hidden="true"></i></button>
                         </div>
                     </div>
 
@@ -406,7 +408,7 @@ $nonce = $GLOBALS['nonce'] ?? '';
                     </div>
 
                     <button type="submit" class="submit-button" id="submitBtn" disabled>
-                        <span id="submitText">ቀይር</span>
+                        <i class="fas fa-key mr-1" aria-hidden="true"></i> <span id="submitText">ቀይር</span>
                     </button>
 
                 </form>
@@ -448,13 +450,12 @@ document.addEventListener('DOMContentLoaded', function () {
     };
 
     function toggleVisibility(input, btn) {
-        if (input.type === 'password') {
-            input.type = 'text';
-            btn.textContent = 'ደብቅ';
-        } else {
-            input.type = 'password';
-            btn.textContent = 'አሳይ';
-        }
+        const show = input.type === 'password';
+        input.type = show ? 'text' : 'password';
+        btn.querySelector('i').className = show ? 'fas fa-eye-slash' : 'fas fa-eye';
+        const label = show ? 'የይለፍ ቃል ደብቅ' : 'የይለፍ ቃል አሳይ';
+        btn.setAttribute('aria-label', label);
+        btn.title = label;
     }
 
     togglePassword.addEventListener('click', () => toggleVisibility(password, togglePassword));

@@ -1,4 +1,5 @@
 <?php
+// Institution registration, updates, cascading deletion, restoration and archive. OrgController handles forms and decisions.
 namespace App\Models;
 
 use PDO;
@@ -129,6 +130,7 @@ public function updateOrganization($id, $branchId, $name, $description, $orgAlte
    // ============================================================
     // SOFT DELETE
     // ============================================================
+    // Apply organization deletion with its related hierarchy rules and retain archive information.
     public function softDelete(string $id, string $userId): array
 {
     try {
@@ -277,6 +279,7 @@ public function findAllDeleted(): array
 }
 
 
+// Restore the organization and related deletion state according to the recorded operation.
 public function restore(string $id, string $userId): array
 {
     try {
@@ -359,6 +362,7 @@ public function restore(string $id, string $userId): array
 // ============================================================
 // PURGE (hard delete)
 // ============================================================
+// Archive eligible organization records before permanent removal.
 public function purge(string $id, string $archiveId, string $entityType = 'organization'): array
 {
     try {
@@ -457,6 +461,7 @@ public function findAllArchived(): array
 // ============================================================
 // RESTORE FROM ARCHIVE
 // ============================================================
+// Recreate institution data from the selected archive record.
 public function restoreFromArchive(string $originalId, string $restoredBy): array
 {
     try {

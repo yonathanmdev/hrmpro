@@ -1,3 +1,4 @@
+// Open the correct employee report from report.php cards. ReportController reads the report type and selects the model/view.
 document.addEventListener('DOMContentLoaded', () => {
   const selector = '.report-type-card[data-report][data-branch]';
   document.addEventListener('click', event => {

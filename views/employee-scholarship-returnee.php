@@ -1,4 +1,5 @@
 <?php
+// ScholarshipController::showScholarshipReturnees supplies the study-leave return list and forms for recording return details.
 use App\Helpers\EthiopianDateHelper;
 $is_employee_scholarship_returnee = true; 
 ?>
@@ -272,7 +273,7 @@ $is_employee_scholarship_returnee = true;
                     </div>
                 </div>
                 <div class="modal-footer justify-content-between">
-                    <button type="button" class="btn btn-default btn-sm" data-dismiss="modal">ዝጋ</button>
+                    <button type="button" class="btn btn-default btn-sm" data-dismiss="modal"><i class="fas fa-times mr-1" aria-hidden="true"></i> ዝጋ</button>
                     <button type="submit" class="btn btn-warning btn-sm" id="submit_edit_btn">
                         <i class="fas fa-save mr-1"></i> አስተካክል
                     </button>

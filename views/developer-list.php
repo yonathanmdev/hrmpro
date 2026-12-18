@@ -1,3 +1,4 @@
+<?php /* Developer listing view source. Developer data is loaded through TeddyController::showdeveloper and Developer. */ ?>
 <section class="content">
   <div class="container-fluid">
     <div class="card card-primary card-outline">
@@ -31,8 +32,8 @@
               <td>2:00 LT - 11:00 LT</td>   
               <td>5000.00 ብር</td>
               <td>
-                <button class="btn btn-sm btn-info">አስተካክል</button>
-                <button class="btn btn-sm btn-danger">ሰርዝ</button>
+                <button class="btn btn-sm btn-info"><i class="fas fa-edit mr-1" aria-hidden="true"></i> አስተካክል</button>
+                <button class="btn btn-sm btn-danger"><i class="fas fa-trash-alt mr-1" aria-hidden="true"></i> ሰርዝ</button>
               </td>
             </tr>
             <!-- ተጨማሪ ባለሙያዎችን እዚህ መጨመር -->
@@ -86,8 +87,8 @@
           </div>
         </div>
         <div class="modal-footer justify-content-between">
-          <button type="button" class="btn btn-default" data-dismiss="modal">ዝጋ</button>
-          <button type="submit" class="btn btn-primary">መረጃውን መዝግብ</button>
+          <button type="button" class="btn btn-default" data-dismiss="modal"><i class="fas fa-times mr-1" aria-hidden="true"></i> ዝጋ</button>
+          <button type="submit" class="btn btn-primary"><i class="fas fa-save mr-1" aria-hidden="true"></i> መረጃውን መዝግብ</button>
         </div>
       </form>
     </div>

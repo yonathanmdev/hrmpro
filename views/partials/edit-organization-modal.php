@@ -1,3 +1,4 @@
+<?php /* Organization edit dialog populated by organizations-logic.js; saves through OrgController::handleEditOrganization. */ ?>
 <div class="modal fade" id="editOrgModal">
   <div class="modal-dialog">
     <div class="modal-content">
@@ -121,7 +122,7 @@
         <!-- Footer -->
         <div class="modal-footer justify-content-between">
           <button type="button" class="btn btn-default btn-sm" data-dismiss="modal">
-            ዝጋ
+            <i class="fas fa-times mr-1" aria-hidden="true"></i> ዝጋ
           </button>
           <button type="submit" class="btn btn-warning btn-sm">
             <i class="fas fa-save mr-1"></i> አስተካክል

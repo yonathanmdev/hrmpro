@@ -1,3 +1,4 @@
+// Send deleted user restoration requests to UserController and update the deleted-user list.
 // public/js/deleted-users.js
 
 document.addEventListener('DOMContentLoaded', function () {

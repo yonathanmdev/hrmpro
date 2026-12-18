@@ -1,4 +1,5 @@
 <?php
+// WarrantyController::getWarrantyDetails supplies the guarantee and supporting documents; attach/release actions go to the same controller.
 use App\Helpers\EthiopianDateHelper;
 
 $is_employee_warranty_page = true;
@@ -158,7 +159,7 @@ $startDateEth = $date ? EthiopianDateHelper::toEthCalendar($date->format('d'), $
           <div class="row mt-4">
             <div class="col-md-12 d-flex justify-content-end">
                 <a href="<?= $escape($baseUrl . '/employee-has-warranty') ?>" class="btn btn-default mr-2 px-4">
-                    ዝጋ
+                    <i class="fas fa-times mr-1" aria-hidden="true"></i> ዝጋ
                 </a>
                 <button type="submit" class="btn btn-primary px-4">
                     <i class="fas fa-unlock-alt" aria-hidden="true"></i> ዋስትናውን አንሳ

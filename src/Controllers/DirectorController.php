@@ -1,4 +1,5 @@
 <?php
+// Directorate and position administration. Director and Position models handle registration, updates, availability, deletion and restoration; register-director/register-position views provide forms.
 namespace App\Controllers;
 use App\Models\Director;
 use App\Models\Position;
@@ -6,6 +7,7 @@ use App\Models\User;
 use App\Helpers\AuthHelper;
 use Ramsey\Uuid\Uuid;   
 class DirectorController extends BaseController {
+      // HTTP route /register-director (registered in the router).
       public function showDirector() {
          AuthHelper::checkRole(['hr_director', 'hr_officer']);
          $branch_id = $_SESSION['user']['branch_id'] ?? null;
@@ -22,6 +24,7 @@ class DirectorController extends BaseController {
             'directors' => $directors
         ]);
     }  
+    // HTTP route /register-director-process (registered in the router).
     public function handleDirector() {
    // 1. Check roles
     AuthHelper::checkRole(['hr_director', 'hr_officer']);
@@ -79,6 +82,7 @@ class DirectorController extends BaseController {
             }
 
     }
+    // HTTP route /register-position (registered in the router).
     public function showPosition() {
         AuthHelper::checkRole(['hr_director', 'hr_officer']);
         $branch_id = $_SESSION['user']['branch_id'] ?? null;
@@ -100,6 +104,7 @@ class DirectorController extends BaseController {
             'directors' => $directors
         ]);
     }  
+    // HTTP route /register-position-process (registered in the router).
     public function handlePositionRegistration() {
     AuthHelper::checkRole(['hr_director', 'hr_officer']);
     
@@ -193,6 +198,7 @@ class DirectorController extends BaseController {
     header("Location: " . $_ENV['BASE_URL'] . "/register-position");
     exit();
 }
+// HTTP route /update-director-process (registered in the router).
 public function handleEditDirector() {
     // ለጃቫ ስክሪፕት ምላሽ ለመስጠት header ማስተካከል
      AuthHelper::checkRole(['hr_director', 'hr_officer']);
@@ -236,6 +242,7 @@ public function handleEditDirector() {
     }
 }
 
+// HTTP route /update-position-process (registered in the router).
 public function handleEditPosition() {
     AuthHelper::checkRole(['hr_director', 'hr_officer']);
     header('Content-Type: application/json');
@@ -305,6 +312,7 @@ public function handleEditPosition() {
     }
 }
 
+// HTTP routes /get-position, /getPositionById (registered in the router).
 public function getPositionById() {
     AuthHelper::checkRole(['hr_director', 'hr_officer']);
     header('Content-Type: application/json');
@@ -334,6 +342,7 @@ public function getPositionById() {
     }
 }
 
+// HTTP route /delete-position-process (registered in the router).
 public function deletePosition(): void
 {
     AuthHelper::checkRole(['hr_director', 'hr_officer']);
@@ -419,6 +428,7 @@ public function deletePosition(): void
 }
 
  // Handle delete — returns JSON
+// HTTP route /delete-director-process (registered in the router).
 public function delete(): void
 {
     AuthHelper::checkRole(['hr_director', 'hr_officer']);
@@ -514,6 +524,7 @@ public function delete(): void
     }
 }
  
+// HTTP route /deleted-directors (registered in the router).
 public function showDeletedLists() {
      AuthHelper::checkRole(['hr_director', 'hr_officer']);
 
@@ -526,6 +537,7 @@ public function showDeletedLists() {
     ]);
    
 }
+// HTTP route /deleted-positions (registered in the router).
 public function showDeletedPositions() {
      AuthHelper::checkRole(['hr_director', 'hr_officer']);
 
@@ -539,6 +551,7 @@ public function showDeletedPositions() {
    
 }
 
+ // HTTP route /restore-director (registered in the router).
  public function restore(): void
 {
     AuthHelper::checkRole(['hr_director', 'hr_officer']);
@@ -589,6 +602,7 @@ public function showDeletedPositions() {
     }
 }
 
+// HTTP route /restore-position (registered in the router).
 public function restorePosition(): void
 {
     AuthHelper::checkRole(['hr_director', 'hr_officer']);

@@ -1,4 +1,5 @@
 <?php
+// User registration, editing, deletion, restoration and administrator-triggered password reset. User/PasswordResetModel store account data; MailHelper and SmsHelper send reset information.
 namespace App\Controllers;
 use App\Models\Organization;
 use App\Models\Branch;
@@ -13,6 +14,7 @@ use Ramsey\Uuid\Uuid;
 // 1. BaseControllerን እንዲወርስ እናደርጋለን
 class UserController extends BaseController {
     
+  // HTTP route /register-user (registered in the router).
   public function showRegisterForm() {
     AuthHelper::checkRole(['system_admin', 'org_admin']);
 
@@ -46,6 +48,7 @@ class UserController extends BaseController {
     ]);
 }
 
+   // HTTP route /register-process (registered in the router).
    public function handleRegistration() {
     AuthHelper::checkRole(['system_admin', 'org_admin']);
 
@@ -207,6 +210,7 @@ if (!\App\Helpers\SmsHelper::normalize($phone)) {
     }
 }
 
+// HTTP route /edit-user (registered in the router).
 public function getUserById()
 {
      AuthHelper::checkRole(['system_admin', 'org_admin']);
@@ -237,6 +241,7 @@ public function getUserById()
         ]);
     }
 }
+// HTTP route /edit-user-process (registered in the router).
 public function handleUpdateUser()
 {
     AuthHelper::checkRole(['system_admin', 'org_admin']);
@@ -298,6 +303,7 @@ public function handleUpdateUser()
     exit();
 }
 // in UserController, alongside showRegisterForm()
+// HTTP route /admin-reset-password (registered in the router).
 public function adminSendResetLink() {
     AuthHelper::checkRole(['system_admin', 'org_admin']);
 
@@ -386,6 +392,7 @@ public function adminSendResetLink() {
 }
 
 
+// HTTP route /delete-user-process (registered in the router).
 public function delete(): void
 {
     AuthHelper::checkRole(['system_admin', 'org_admin']);
@@ -482,6 +489,7 @@ if($user['role'] === 'org_admin') {
         echo json_encode(['status' => 'error', 'message' => 'ስህተት ተፈጥሯል፤ እባክዎ በድጋሚ ይሞክሩ።']);
     }
 }
+// HTTP route /deleted-users (registered in the router).
 public function showDeletedLists() {
      AuthHelper::checkRole(['system_admin', 'org_admin']);
 
@@ -494,6 +502,7 @@ public function showDeletedLists() {
     ]);
    
 }
+ // HTTP route /restore-user (registered in the router).
  public function restore(): void
 {
     AuthHelper::checkRole(['system_admin', 'org_admin']);
@@ -549,6 +558,7 @@ public function showDeletedLists() {
     // ============================================================
     // PURGE (permanent delete)
     // ============================================================
+  // HTTP route /purge-user (registered in the router).
   public function purge(): void
 {
     AuthHelper::checkRole(['system_admin', 'org_admin']);
@@ -656,6 +666,7 @@ public function showDeletedLists() {
     );
 }
 
+// Send a generated password-reset link or OTP through the selected delivery helper.
 private function deliverReset(PasswordResetModel $model, string $userId, string $id, callable $send): bool
 {
     try {

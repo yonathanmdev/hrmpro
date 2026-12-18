@@ -1,4 +1,5 @@
 <?php
+// Branch archive table from OrgController::branchArchiveList. archived-branches.js submits archive restore actions.
 use App\Helpers\EthiopianDateHelper; 
 $is_archived_branches_page = true;
  ?>
