@@ -19,6 +19,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - name: Prepare PHP release
         shell: bash
@@ -33,6 +34,8 @@ jobs:
           composer install --no-dev --prefer-dist --no-progress --no-interaction --no-plugins --no-scripts --optimize-autoloader
           test -s vendor/autoload.php
           test -s public/index.php
+          sed -i '/die(.*getMessage()/c\                http_response_code(503); exit("Database connection unavailable.");' src/Config/Database.php
+          php -l src/Config/Database.php
           sed -i 's|^RewriteBase .*|RewriteBase /public/|' public/.htaccess
           cat > .htaccess <<'ROOT'
           Options -Indexes
@@ -66,6 +69,48 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$LFTP_PASSWORD"
+          cat > connect.lftp <<'FTP'
+          set cmd:fail-exit yes
+          set net:max-retries 2
+          set net:timeout 20
+          set ftp:ssl-force yes
+          set ftp:ssl-protect-data yes
+          set ftp:ssl-protect-list yes
+          set ssl:verify-certificate yes
+          set ssl:check-hostname yes
+          open --env-password -u hrmdeploy@hrm.ltbdev.com ftp://acapulco.hostns.io
+          cd /
+          FTP
+          { cat connect.lftp; echo 'cls -1a'; echo bye; } | lftp > listing
+          base=14241a6bbbbf93fcdc7598a804e5a5f94e8d2eae
+          if grep -Eq '^([.]/)?[.]hrm-revision$' listing; then
+            { cat connect.lftp; echo 'get .hrm-revision -o previous'; echo bye; } | lftp
+            base=$(cat previous)
+          fi
+          [[ "$base" =~ ^[0-9a-f]{40}$ ]]
+          if git merge-base --is-ancestor "$GITHUB_SHA" "$base" && [[ "$base" != "$GITHUB_SHA" ]]; then exit 0; fi
+          git merge-base --is-ancestor "$base" "$GITHUB_SHA"
+          git diff --name-only --no-renames --diff-filter=AMT -z "$base" HEAD -- src views js public composer.json composer.lock > delta
+          mkdir patch
+          cp release/.htaccess patch/
+          while IFS= read -r -d '' path; do
+            case "$path" in
+              public/storage/*|public/uploads/*|public/backups/*|public/dist/*|public/plugins/*) continue ;;
+              composer.json|composer.lock) test -d patch/vendor || cp -a release/vendor patch/ ;;
+            esac
+            test -f "release/$path"
+            mkdir -p "patch/$(dirname "$path")"
+            cp "release/$path" "patch/$path"
+          done < delta
+          printf '%s\n' "$GITHUB_SHA" > revision
+          cat >> connect.lftp <<'FTP'
+          put patch/.htaccess -o .htaccess
+          mirror --reverse --parallel=3 --no-perms --no-symlinks patch/ /
+          get .htaccess -o check-rules
+          bye
+          FTP
+          lftp -f connect.lftp
+          cmp patch/.htaccess check-rules
           lftp <<'FTP'
           set cmd:fail-exit yes
           set net:max-retries 2
@@ -77,14 +122,8 @@ jobs:
           set ssl:check-hostname yes
           open --env-password -u hrmdeploy@hrm.ltbdev.com ftp://acapulco.hostns.io
           cd /
-          put release/.htaccess -o .htaccess
-          mkdir -p public
-          put release/public/.htaccess -o public/.htaccess
-          cd /
-          mirror --reverse --parallel=3 --no-perms --no-symlinks --exclude-glob .htaccess release/ /
-          get .htaccess -o check-rules
-          get public/index.php -o check-index.php
+          put revision -o .hrm-revision
+          get .hrm-revision -o deployed
           bye
           FTP
-          cmp release/.htaccess check-rules
-          cmp release/public/index.php check-index.php
+          cmp revision deployed
