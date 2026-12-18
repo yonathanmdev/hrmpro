@@ -48,7 +48,9 @@ jobs:
           RewriteCond %{DOCUMENT_ROOT}/.env !-s
           RewriteRule ^ - [R=503,L]
           RewriteRule ^public(/|$) - [L]
-          RewriteRule ^(.*)$ public/$1 [L]
+          RewriteRule ^(css|js|plugins|fonts|images|dist)/(.*)$ public/$1/$2 [L]
+          RewriteRule ^(index\.php)?$ public/index.php [L,QSA]
+          RewriteRule ^(.*)$ public/index.php?action=$1 [B,L,QSA]
           ROOT
           cat > rules <<'RULES'
           Options -Indexes
