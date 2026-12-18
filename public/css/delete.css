@@ -1,3 +1,4 @@
+/* Confirmation/purge dialog presentation shared by deletion controls and confirm-delete.js. */
 .purge-popup {
     border-radius: 16px !important;
     padding: 24px !important;

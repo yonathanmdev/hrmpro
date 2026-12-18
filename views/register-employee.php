@@ -1,4 +1,4 @@
-<?php $is_registration_page = true; ?>
+<?php /* TeddyController/EmployeeController render this registration template. Active employee registration and approval are in EmployeeRegistrationController. */ $is_registration_page = true; ?>
 <section class="content">
   <div class="container-fluid">
     <div class="card card-primary card-outline">

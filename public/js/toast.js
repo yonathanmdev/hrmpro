@@ -1,3 +1,4 @@
+// Shared client-side notification display for feedback from HRM page actions.
 // assets/js/toast.js
 $(function () {
   var Toast = Swal.mixin({

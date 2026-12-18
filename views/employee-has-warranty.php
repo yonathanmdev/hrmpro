@@ -1,4 +1,5 @@
 <?php
+// WarrantyController::showActiveWarranties supplies attached/active guarantees and links to their details and letters.
 use App\Helpers\EthiopianDateHelper;
 
 $baseUrl = rtrim($_ENV['BASE_URL'], '/');

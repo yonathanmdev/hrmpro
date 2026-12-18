@@ -1,3 +1,4 @@
+// Reusable client interactions for selecting and attaching employee document files. PHP upload controllers enforce server validation.
 document.addEventListener('DOMContentLoaded', function () {
 
   // ─── DOM ELEMENTS (ከ var ይልቅ በ const ተተክተዋል - መረጃቸው አይቀየርም) ───

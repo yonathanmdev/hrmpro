@@ -1,4 +1,5 @@
 <?php
+// Regression checks for lossless upload optimization and safe fallback using temporary test files; run with PHP CLI.
 
 use App\Helpers\UploadOptimizer;
 

@@ -1,4 +1,5 @@
 <?php
+// EmployeeRegistrationController::showForm supplies employee registration and active list data. EmployeeRegistration and the registration JavaScript implement the submission and job selection.
 use App\Helpers\EthiopianDateHelper; 
 $is_employee_active_page = true;
 ?>
@@ -89,6 +90,11 @@ $regethDate = EthiopianDateHelper::toEthCalendar($regdateParts[2], $regdateParts
            title="እይ" 
            class="btn btn-sm btn-outline-primary">
             <i class="fas fa-eye"></i>
+        </a>
+
+        <a class="btn btn-sm btn-outline-primary" title="ሙሉ ማህደር / ኤክስፖርት" aria-label="ሙሉ ማህደር / ኤክስፖርት"
+           href="<?= htmlspecialchars(rtrim($_ENV['BASE_URL'], '/') . '/employee-dossier?' . http_build_query(['employee' => $employee['uuid'] ?? '']), ENT_QUOTES, 'UTF-8') ?>">
+            <i class="fas fa-folder-open" aria-hidden="true"></i>
         </a>
 
         <?php if (($employee['is_deleted'] ?? 0) !== 2): ?>

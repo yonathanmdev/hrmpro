@@ -1,4 +1,5 @@
 <?php
+// EmployeeSeparationReportController supplies date filters, counts, chart data and employee rows. employee-separation-report.js handles graphs and interactive controls.
 $escape = static fn ($value): string => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $baseUrl = rtrim($_ENV['BASE_URL'], '/');
 $reportUrl = $baseUrl . '/employee-separation-report';
@@ -95,7 +96,7 @@ $badges = [
         <section class="separation-report__section" aria-labelledby="separation-report-filter-title">
             <div class="separation-report__section-head">
                 <h2 id="separation-report-filter-title">ማጣሪያ</h2>
-                <a class="btn btn-sm btn-link" href="<?= $escape($reportUrl) ?>">ማጣሪያዎችን አጽዳ</a>
+                <a class="btn btn-sm btn-link" href="<?= $escape($reportUrl) ?>"><i class="fas fa-eraser mr-1" aria-hidden="true"></i> ማጣሪያዎችን አጽዳ</a>
             </div>
             <form class="separation-report__filters" action="<?= $escape($reportUrl) ?>" method="get" role="search" aria-label="የመልቀቂያ ሪፖርት ማጣሪያ">
                 <div class="form-group">
@@ -181,7 +182,7 @@ $badges = [
                         <div class="separation-report__section-head"><h2 id="separation-report-trend-title">በሪፖርቱ የተካተቱ ሠራተኞች በጊዜ</h2></div>
                         <div class="separation-report__chart"><canvas id="separation-report-trend" role="img" aria-label="በሪፖርቱ የተካተቱ ሠራተኞች፣ የደረጃ ዕድገትና የጡረታ ብዛት በጊዜ"></canvas></div>
                         <details class="separation-report__chart-data">
-                            <summary>የግራፉን ቁጥሮች እይ</summary>
+                            <summary><i class="fas fa-table mr-1" aria-hidden="true"></i> የግራፉን ቁጥሮች እይ</summary>
                             <div class="table-responsive mt-2">
                                 <table class="table separation-report__table">
                                     <thead><tr><th scope="col">ጊዜ</th><th scope="col" class="separation-report__count">ሠራተኞች</th><th scope="col" class="separation-report__count">የደረጃ ዕድገት</th><th scope="col" class="separation-report__count">ጡረታ</th><th scope="col" class="separation-report__count">መዝገቦች</th></tr></thead>
@@ -206,7 +207,7 @@ $badges = [
                         <div class="separation-report__chart" id="separation-report-distribution-container"><canvas id="separation-report-distribution" role="img" aria-label="የሠራተኞች ብዛት በምድብ የሚያሳይ ግራፍ"></canvas></div>
                         <p id="separation-report-distribution-empty" class="separation-report__empty mb-0" hidden>በዚህ ምድብ መረጃ የለም።</p>
                         <details class="separation-report__chart-data">
-                            <summary>የግራፉን ቁጥሮች እይ</summary>
+                            <summary><i class="fas fa-table mr-1" aria-hidden="true"></i> የግራፉን ቁጥሮች እይ</summary>
                             <?php foreach ($breakdowns as $key => $groups): ?>
                                 <div class="table-responsive mt-2" data-report-breakdown="<?= $escape($key) ?>">
                                     <table class="table separation-report__table">
@@ -261,7 +262,7 @@ $badges = [
                                         <td><?= $escape($labelFor('reason', $row['reason'] ?? null)) ?><div class="text-muted small"><?= $escape($labelFor('movement', $row['movement'] ?? null)) ?></div></td>
                                         <td class="text-nowrap"><?= $escape($formatDate($row['effective_date'] ?? null)) ?></td>
                                         <td><span class="badge badge-<?= $badges[$row['status']] ?? 'secondary' ?>"><?= $escape($labelFor('status', $row['status'] ?? null)) ?></span></td>
-                                        <td><a class="btn btn-sm btn-outline-primary text-nowrap" href="<?= $escape($detailUrl . rawurlencode($row['id'])) ?>">ዝርዝር እይ</a></td>
+                                        <td><a class="btn btn-sm btn-outline-primary text-nowrap" href="<?= $escape($detailUrl . rawurlencode($row['id'])) ?>"><i class="fas fa-eye mr-1" aria-hidden="true"></i> ዝርዝር እይ</a></td>
                                     </tr>
                                 <?php endforeach; ?>
                             </tbody>

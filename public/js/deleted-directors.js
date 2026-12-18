@@ -1,3 +1,4 @@
+// Send directorate restore/purge actions to DirectorController and update the deleted-director list.
 // public/js/deleted-directors.js
 
 document.addEventListener('DOMContentLoaded', function () {

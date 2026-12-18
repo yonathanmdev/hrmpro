@@ -1,4 +1,5 @@
 <?php
+// Password reset token and SMS OTP records, expiry/attempt handling, one-time use and failure limits. Used by AuthController and UserController.
 // src/Models/PasswordResetModel.php
 namespace App\Models;
 
@@ -18,6 +19,7 @@ public function create(string $id, string $userId, string $tokenHash, ?string $r
     return $stmt->execute([$id, $userId, $requestedBy, $tokenHash]);
 }
 
+    // Locate a matching unused and unexpired password-reset token.
     public function findValidByHash(string $tokenHash): ?array {
         $sql = "SELECT * FROM password_resets
                 WHERE token_hash = ? AND used = 0 AND otp_hash IS NULL AND expires_at > NOW()
@@ -44,6 +46,7 @@ public function create(string $id, string $userId, string $tokenHash, ?string $r
         $stmt->execute([$userId, $currentId]);
     }
 
+    // Atomically consume the reset token so that it cannot be used twice.
     public function claimToken(string $id, string $tokenHash): bool {
         $stmt = $this->db->prepare('UPDATE password_resets SET used = 1
             WHERE id = ? AND token_hash = ? AND otp_hash IS NULL AND used = 0 AND expires_at > NOW()');
@@ -58,6 +61,7 @@ public function createOtp(string $id, string $userId, string $tokenHash, string 
     return $this->db->prepare($sql)->execute([$id, $userId, $requestedBy, $tokenHash, $otpHash]);
 }
 
+// Retrieve the active OTP request for the normalized phone number.
 public function findActiveOtpByPhone(string $last9): ?array {
     $sql = "SELECT pr.* FROM password_resets pr
             JOIN users u ON u.id = pr.user_id
@@ -81,6 +85,7 @@ public function incrementAttempts(string $id): void {
 }
 
 // After a correct code: swap in a real reset token and clear the OTP so it can't be reused
+// Turn a verified OTP request into a password-reset token, within the attempt limit.
 public function rotateToken(string $id, string $otpHash, string $newTokenHash, int $maxAttempts): bool {
     $stmt = $this->db->prepare(
         "UPDATE password_resets
@@ -100,6 +105,7 @@ public function countRecentSms(string $userId, int $minutes = 60): int {
     $stmt->execute([$userId]);
     return (int) $stmt->fetchColumn();
 }
+// Count recent reset failures for request throttling.
 public function countRecentFailures(string $ip, int $minutes = 15): int {
     $stmt = $this->db->prepare(
         "SELECT COUNT(*) FROM otp_failures

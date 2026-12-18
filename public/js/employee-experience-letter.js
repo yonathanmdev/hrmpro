@@ -1,3 +1,4 @@
+// Page layout, page numbering, print density and printing for employee-experience-letter.php.
 (() => {
     const preview = document.getElementById('letter-preview');
     const printButton = document.getElementById('print-btn');
@@ -17,15 +18,18 @@
     const standardLayout = { size: Number(sizeInput.defaultValue), spacing: Number(spacingInput.defaultValue) };
     let frame;
 
+    // Keep the edited reference number when rebuilding the page preview.
     function saveReference() {
         reference.textContent = preview.querySelector('.ref-number-field')?.textContent ?? reference.textContent;
     }
 
+    // Apply the selected text size and vertical spacing to the flowing letter content.
     function applyLayout(flow, layout) {
         flow.style.setProperty('--letter-content-scale', layout.size / 100);
         flow.style.setProperty('--letter-spacing', layout.spacing / 100);
     }
 
+    // Create an A4 page with its own copied document header and footer.
     function createSheet(layout, withContent = false) {
         const page = source.cloneNode(false);
         const body = sourceBody.cloneNode(false);
@@ -37,10 +41,12 @@
         return { page, body, flow };
     }
 
+    // Measure whether the page body fits inside its allocated height.
     function fitsSheet(sheet, reserve = 0) {
         return sheet.flow.getBoundingClientRect().bottom <= sheet.body.getBoundingClientRect().bottom - reserve;
     }
 
+    // Split the original content into as many pages as required and assign page numbers.
     function paginate(layout) {
         saveReference();
         preview.replaceChildren();
@@ -62,6 +68,7 @@
             }
         }
 
+        // Move a whole paragraph or closing block to the next page when needed.
         function appendBlock(block) {
             const hasContent = sheet.flow.childElementCount > 0;
             sheet.flow.append(block);
@@ -73,6 +80,7 @@
             fitOversizedBlock(block);
         }
 
+        // Repeat the table headings and split the original experience rows between pages.
         function appendTable(section, table, originalRows) {
             function startTable() {
                 const block = section.cloneNode(false);
@@ -140,6 +148,7 @@
         return best;
     }
 
+    // Search for a permitted size/spacing combination that fits the letter on one page.
     function onePageLayout(layout, minSize, minSpacing) {
         saveReference();
         const proof = createSheet(layout, true);
@@ -178,6 +187,7 @@
         layoutMessage.hidden = !message;
     }
 
+    // Rebuild the preview after changing the user-selected layout controls.
     function updateLayout(layout) {
         cancelAnimationFrame(frame);
         sizeInput.value = layout.size;

@@ -1,4 +1,4 @@
-<?php 
+<?php /* DebtSuspensionController::getDebtSuspensionClearing supplies clearing records; the clearing form posts the action to the same controller. */
 use App\Helpers\EthiopianDateHelper; 
 $is_employee_debt_suspension_clearing_page = true; 
 ?>

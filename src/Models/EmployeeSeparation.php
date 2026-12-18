@@ -1,4 +1,5 @@
 <?php
+// Transactional separation, promotion and transfer records, director decisions, employee archive, position occupancy and automatic experience dates.
 
 namespace App\Models;
 
@@ -37,6 +38,7 @@ class EmployeeSeparation
     {
     }
 
+    // Recover original hire date from assignment history for service-length calculations.
     public static function originalHireDateSql(): string
     {
         return "COALESCE((SELECT s.hire_date FROM employee_separations s
@@ -53,7 +55,7 @@ class EmployeeSeparation
                    e.organization_id, e.branch_id, e.job_property_id, e.employment_situation, e.status, e.is_deleted,
                    e.date_of_employed, e.rdate, e.birth_date, e.sex, e.level_of_education, e.department,
                    e.pension_number, e.displin_situation, o.name AS organization_name, b.name AS branch_name,
-                   j.job_name, j.job_identifier_no, j.dereja,
+                   j.job_name, j.job_identifier_no, j.dereja, j.salary,
                    e.date_of_employed AS assignment_start_date, {$originalHireDate} AS original_hire_date
             FROM employees_table e
             INNER JOIN organizations o ON o.id = e.organization_id
@@ -80,6 +82,7 @@ class EmployeeSeparation
         return $this->saveRequest($organization, $branch, $employee, $id, $data, $actor, $today, $revision);
     }
 
+    // Validate the employee, proposed destination and request details; insert/update the pending request without applying the final move.
     private function saveRequest(
         string $organization, string $branch, string $employee, string $id,
         array $data, string $actor, string $today, ?int $revision
@@ -160,10 +163,10 @@ class EmployeeSeparation
             }
 
             $destination = $internal ? $current['organization_name'] : ($data['destination_organization'] ?? null);
+            $current['salary'] = $old['salary'];
             $formDetails = [
                 'assignment_start_source' => 'employment_date',
                 'birth_date' => $current['birth_date'],
-                'salary' => $old['salary'],
                 'level_of_education' => $current['level_of_education'],
                 'education_evidence' => $educationEvidence,
                 'training_profession' => $educationEvidence === 'different' ? $newProfession : $this->department($current),
@@ -257,6 +260,7 @@ class EmployeeSeparation
         return array_map($this->withFormDetails(...), $stmt->fetchAll(PDO::FETCH_ASSOC));
     }
 
+    // Apply branch/status/search filters, count matching requests and return the selected page.
     public function paginateRequests(
         string $organization,
         string $branch,
@@ -329,23 +333,39 @@ class EmployeeSeparation
         return (int) $stmt->fetchColumn();
     }
 
+    // Find the start of the current job assignment for overlap and service-date validation.
     public function findCurrentPositionPeriod(string $organization, string $branch, string $employee, string $currentJobId): ?array
     {
         $scope = 's.organization_id = :organization AND s.branch_id = :branch AND s.employee_uuid = :employee';
         $params = compact('organization', 'branch', 'employee');
-        $stmt = $this->db->prepare("SELECT s.movement, s.assignment_start_date, s.effective_date
+        $stmt = $this->db->prepare("SELECT s.id, s.movement, s.status, s.assignment_start_date, s.effective_date,
+            s.decision_date, s.registered_date, s.old_position_id, s.target_position_id, s.experience_id
             FROM employee_separations s WHERE {$scope}
-            AND ((s.movement = 'internal' AND s.status = 'completed' AND s.target_position_id = :internalJob)
-                OR (s.movement = 'external' AND s.status = 'approved' AND s.old_position_id = :externalJob))
-            ORDER BY s.effective_date DESC, s.decision_date DESC, s.registered_date DESC, s.id DESC LIMIT 1");
-        $stmt->execute($params + ['internalJob' => $currentJobId, 'externalJob' => $currentJobId]);
-        $period = $stmt->fetch(PDO::FETCH_ASSOC);
-        $stmt->closeCursor();
-
-        $stmt = $this->db->prepare("SELECT s.experience_id FROM employee_separations s WHERE {$scope}
-            AND s.movement = 'internal' AND s.status = 'completed' AND s.experience_id IS NOT NULL");
+            AND ((s.movement = 'internal' AND s.status = 'completed') OR (s.movement = 'external' AND s.status = 'approved'))");
         $stmt->execute($params);
-        $experienceIds = $stmt->fetchAll(PDO::FETCH_COLUMN);
+        return self::positionPeriodFromHistory($stmt->fetchAll(PDO::FETCH_ASSOC), $currentJobId);
+    }
+
+    // Reuse the recorded assignment-period rule when printing a captured dossier.
+    public static function positionPeriodFromHistory(array $rows, string $currentJobId): ?array
+    {
+        $periods = [];
+        $experienceIds = [];
+        foreach ($rows as $row) {
+            $internal = $row['movement'] === 'internal' && $row['status'] === 'completed';
+            $external = $row['movement'] === 'external' && $row['status'] === 'approved';
+            if ($internal && $row['experience_id'] !== null) {
+                $experienceIds[] = $row['experience_id'];
+            }
+            if (($internal && $row['target_position_id'] !== null && strcasecmp((string) $row['target_position_id'], $currentJobId) === 0)
+                || ($external && $row['old_position_id'] !== null && strcasecmp((string) $row['old_position_id'], $currentJobId) === 0)) {
+                $periods[] = $row;
+            }
+        }
+        usort($periods, static fn (array $a, array $b): int =>
+            [$b['effective_date'], $b['decision_date'], $b['registered_date'], $b['id']]
+            <=> [$a['effective_date'], $a['decision_date'], $a['registered_date'], $a['id']]);
+        $period = $periods[0] ?? false;
         if (!$period && !$experienceIds) {
             return null;
         }
@@ -358,6 +378,7 @@ class EmployeeSeparation
         ];
     }
 
+    // Lock the request and employee/positions, apply the director decision, archive or transfer the employee and store prior assignment experience.
     public function decideRequest(
         string $organization, string $branch, string $id, string $decision,
         string $actor, ?string $note, string $today, ?int $revision = null
@@ -425,7 +446,9 @@ class EmployeeSeparation
                     throw new DomainException('position_unavailable');
                 }
                 $details['assignment_start_source'] = 'employment_date';
-                $details = $this->refreshPendingDetails($details, $current, EthiopianDateHelper::parseGregorianDate($today));
+                $current['salary'] = $positions[$oldId]['salary'];
+                $details = $this->refreshPendingDetails($details, $current, EthiopianDateHelper::parseGregorianDate($today),
+                    $effective->format('Y-m-d'));
                 $formDetails = json_encode($details, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
                 $this->releasePosition($oldId);
 
@@ -458,6 +481,7 @@ class EmployeeSeparation
         }
     }
 
+    // Route a requested cancellation, deletion or director revocation according to current request state.
     public function manageRequest(
         string $organization, string $branch, string $id, string $action, string $actor, int $revision, string $reason = ''
     ): array {
@@ -507,6 +531,7 @@ class EmployeeSeparation
         }
     }
 
+    // Cancel a pending request and retain its record and reason.
     private function cancelRequest(array $request): string
     {
         if (!in_array($request['status'], self::CANCELLABLE_STATUSES, true)) {
@@ -517,6 +542,7 @@ class EmployeeSeparation
         return 'cancelled';
     }
 
+    // Remove a permitted request under the existing lifecycle rules.
     private function deleteRequest(array $request): string
     {
         if (!in_array($request['status'], self::EDITABLE_STATUSES, true)) {
@@ -526,6 +552,7 @@ class EmployeeSeparation
         return 'deleted';
     }
 
+    // Reverse an approved decision, restore the previous employee/position state and remove the generated experience when applicable.
     private function revokeRequest(array $request, string $actor, string $reason): string
     {
         $internal = $request['movement'] === 'internal';
@@ -561,7 +588,9 @@ class EmployeeSeparation
             $this->assertEmployeeCodeAvailable($request['employee_code'], $employee);
             $this->removeAutomaticExperience($request);
             $this->releasePosition($target);
-            $this->updateAssignment($employee, $old, $request['employee_code'], $request['assignment_start_date'], $actor);
+            $details = $this->withFormDetails($request)['form_details'];
+            $this->updateAssignment($employee, $old, $request['employee_code'], $request['assignment_start_date'], $actor,
+                $details['salary_assignment_id'] ?? $employee);
         } else {
             (new EmployeeArchive($this->db))->restoreEmployee($employee, $request['id']);
         }
@@ -593,6 +622,7 @@ class EmployeeSeparation
         return $record;
     }
 
+    // Reject decisions based on stale request data.
     private function checkRevision(array $request, ?int $revision): void
     {
         if ($revision !== null && (int) $request['revision'] !== $revision) {
@@ -619,7 +649,10 @@ class EmployeeSeparation
         return $row;
     }
 
-    private function refreshPendingDetails(array $details, array $employee, ?DateTimeImmutable $date = null): array
+    // Refresh the employee's leave balance and salary snapshot before a decision.
+    private function refreshPendingDetails(
+        array $details, array $employee, ?DateTimeImmutable $date = null, ?string $salaryAsOf = null
+    ): array
     {
         if (!isset($details['education_evidence'])) {
             $details['education_evidence'] = 'same';
@@ -629,7 +662,8 @@ class EmployeeSeparation
         $details['unused_leave_days'] = (new Anual_rest_Model($this->db))->availableDaysForEmployee(
             $employee['organization_id'], $employee['branch_id'], $employee['uuid'], $date
         );
-        return $details;
+        // Preserve the salary and step applicable on the separation date for the archive and letters.
+        return array_replace($details, (new EmployeeSalary($this->db))->breakdown($employee, $salaryAsOf));
     }
 
     private function assertExternalArchiveEligibility(array $employee): void
@@ -652,6 +686,7 @@ class EmployeeSeparation
         $stmt->closeCursor();
     }
 
+    // Lock the old and proposed job properties in a consistent order before changing occupancy.
     private function lockPositions(string $organization, string $branch, string $oldPosition, ?string $targetPosition): array
     {
         $ids = $targetPosition === null ? [$oldPosition] : [$oldPosition, $targetPosition];
@@ -694,6 +729,7 @@ class EmployeeSeparation
             ->execute([$id]);
     }
 
+    // Read the new job property's identifier for the employee's updated code.
     private function positionEmployeeCode(array $position, string $employee): string
     {
         $code = trim($position['job_identifier_no']);
@@ -713,7 +749,10 @@ class EmployeeSeparation
         }
     }
 
-    private function updateAssignment(string $employee, string $position, string $code, string $start, string $actor): void
+    // Apply employee position/code/date changes and coordinate the salary assignment ID.
+    private function updateAssignment(
+        string $employee, string $position, string $code, string $start, string $actor, ?string $restoreSalaryAssignment = null
+    ): void
     {
         try {
             $this->db->prepare('UPDATE employees_table SET job_property_id = ?, employee_id = ?, date_of_employed = ?,
@@ -724,8 +763,11 @@ class EmployeeSeparation
             }
             throw $error;
         }
+        // Moving positions starts a fresh benefits assignment; reversing the move restores the original ID.
+        (new EmployeeSalary($this->db))->changeAssignment($employee, $restoreSalaryAssignment);
     }
 
+    // Undo only the experience record created by the reversed position change.
     private function removeAutomaticExperience(array $request): void
     {
         if (!$request['experience_id'] || (isset($request['experience_created']) && !(int) $request['experience_created'])) {
@@ -754,6 +796,7 @@ class EmployeeSeparation
         $this->db->prepare('DELETE FROM employee_experiences WHERE id = ?')->execute([$request['experience_id']]);
     }
 
+    // Locate an existing experience that can be linked safely to the assignment.
     private function findCompatibleExperience(array $request, string $employmentSituation, DateTimeImmutable $effective): ?string
     {
         $employmentType = $employmentSituation === 'ጊዜያዊ' ? 'Contract' : 'Full-time';
@@ -791,6 +834,7 @@ class EmployeeSeparation
         return $record['id'];
     }
 
+    // Record the previous assignment as work experience when a position changes.
     private function archiveExperience(array $request, string $employmentSituation, DateTimeImmutable $effective): array
     {
         $existing = $this->findCompatibleExperience($request, $employmentSituation, $effective);

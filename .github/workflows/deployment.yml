@@ -1,3 +1,4 @@
+# A push to main deploys the PHP application to cPanel using configured repository secrets.
 name: Deploy PHP App to cPanel
 
 on:

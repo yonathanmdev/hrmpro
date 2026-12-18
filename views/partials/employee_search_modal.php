@@ -1,3 +1,4 @@
+<?php /* Shared employee search dialog. employee_search.js queries employee-search-api and redirects to the module selected by data-source. */ ?>
 <div class="modal fade" id="employeeSearchModal" tabindex="-1" role="dialog" aria-hidden="true">
   <div class="modal-dialog" role="document">
     <div class="modal-content">

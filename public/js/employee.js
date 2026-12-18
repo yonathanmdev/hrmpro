@@ -1,3 +1,4 @@
+// Employee approval/deletion/restore interactive controls and confirmation dialogs. Requests go to EmployeeRegistrationController.
 
 // employee.js
 document.addEventListener('DOMContentLoaded', function () {

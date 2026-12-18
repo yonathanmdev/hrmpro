@@ -1,9 +1,11 @@
 <?php
+// SMS delivery helper used by the password reset OTP workflow in UserController/AuthController.
 namespace App\Helpers;
 
 class SmsHelper
 {
     /** Convert 09xxxxxxxx / 9xxxxxxxx / +2519xxxxxxxx to 2519xxxxxxxx */
+    // Normalize the phone string for the SMS provider.
     public static function normalize(string $phone): ?string
     {
         $p = preg_replace('/\D+/', '', $phone);
@@ -12,6 +14,7 @@ class SmsHelper
         }
         return null;
     }
+// Submit the message through the configured SMS delivery service.
 public static function send(string $phoneNumber, string $message): bool
 {
     $to = self::normalize($phoneNumber);

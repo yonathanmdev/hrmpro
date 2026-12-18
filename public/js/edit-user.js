@@ -1,3 +1,4 @@
+// Handle account edits/deletion controls for register-user.php; routes resolve to UserController.
 $(document).ready(function () {
 
     $(document).on("click", ".edit-user", function () {

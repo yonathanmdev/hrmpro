@@ -1,4 +1,5 @@
 <?php
+// ScholarshipController::showScholarshipForm supplies study-leave application fields; employee-scholarship-store registers the request.
 use App\Helpers\EthiopianDateHelper; 
 $is_employee_on_scholarship_page = true; 
 ?>

@@ -1,4 +1,5 @@
 <?php
+// Branch-scoped separation/transfer filters, distinct employee counts, breakdowns, chronological charts and paginated rows. EmployeeSeparationReportController prepares the view.
 
 namespace App\Models;
 
@@ -34,6 +35,7 @@ class EmployeeSeparationReport
         return $stmt->fetch(PDO::FETCH_NUM);
     }
 
+    // Build summary totals, time series, dimension breakdowns and the paginated name list from one filtered dataset.
     public function report(
         string $organization, string $branch, array $filters, ?array $buckets = [], int $page = 1, int $pageSize = 20
     ): array {
@@ -75,6 +77,7 @@ class EmployeeSeparationReport
         }
     }
 
+    // Build organization/branch and lifecycle status conditions.
     private function separationScope(string $organization, string $branch, array $filters): array
     {
         $where = ['s.organization_id = :organization', 's.branch_id = :branch'];
@@ -96,6 +99,7 @@ class EmployeeSeparationReport
         return [implode(' AND ', $where), $params];
     }
 
+    // Apply period, reason, demographic and search filters to the separation records.
     private function filteredRecords(string $organization, string $branch, array $filters): array
     {
         [$scope, $params] = $this->separationScope($organization, $branch, $filters);
@@ -135,6 +139,7 @@ class EmployeeSeparationReport
         return [$sql, $params];
     }
 
+    // Extract comparable employee and separation information from recorded request details.
     private function facts(string $scope): string
     {
         $validSnapshot = "CASE WHEN JSON_VALID(s.form_details) THEN s.form_details ELSE '{}' END";
@@ -163,6 +168,7 @@ class EmployeeSeparationReport
             ) f";
     }
 
+    // Calculate distinct employees and totals by movement/separation reason.
     private function summary(string $records, array $params): array
     {
         $stmt = $this->db->prepare("SELECT COUNT(*) AS records, COUNT(DISTINCT r.employee_uuid) AS people,
@@ -177,6 +183,7 @@ class EmployeeSeparationReport
         return $stmt->fetch(PDO::FETCH_ASSOC);
     }
 
+    // Group records into report dimensions such as sex, education and service.
     private function breakdowns(string $records, array $params): array
     {
         $groups = array_fill_keys(['reason', 'sex', 'tenure', 'education', 'status', 'movement'], []);
@@ -199,6 +206,7 @@ class EmployeeSeparationReport
         return $groups;
     }
 
+    // Aggregate records into Ethiopian reporting-period buckets.
     private function timeline(string $records, array $params, array $buckets): array
     {
         if (!$buckets) {
@@ -229,6 +237,7 @@ class EmployeeSeparationReport
         return $buckets;
     }
 
+    // Return the matching employee-level detail page.
     private function namedRows(string $records, array $params, int $page, int $pageSize): array
     {
         $offset = ($page - 1) * $pageSize;

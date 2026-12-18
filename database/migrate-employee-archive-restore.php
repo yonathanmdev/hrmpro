@@ -1,4 +1,5 @@
 <?php
+// Update database rules for moving and restoring employee archive records; used by EmployeeArchive and separation/deletion reversal.
 
 use App\Config\Database;
 

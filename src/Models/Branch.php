@@ -1,4 +1,5 @@
 <?php
+// Branch creation, hierarchy, edits, deletion and archive/restoration. OrgController is the HTTP entry point; Organization supplies the parent institution.
 namespace App\Models;
 
 use PDO;
@@ -30,6 +31,7 @@ class Branch {
 /**
  * የራሴን ቅርንጫፍ ቀጥተኛ ንዑስ ቅርንጫፎች (Immediate Sub-branches) ብቻ ያመጣል
  */
+// Read direct children of a branch for the organization hierarchy.
 public function getImmediateSubBranches($myBranchId) {
     // parent_id የእኔን ID የመሰሉትን ብቻ ይፈልጋል
     $sql = "SELECT * FROM branches 
@@ -71,6 +73,7 @@ public function getBranchById($branchId) {
         return false;
     }
 }
+// Check whether a proposed branch belongs to the parent hierarchy.
 public function isSubBranchOf($branchId, $parentBranchId) {
     $stmt = $this->db->prepare(
         "SELECT id FROM branches WHERE id = :branch_id AND parent_id = :parent_id AND status = 'active'"
@@ -98,6 +101,7 @@ public function updateBranch($id, $name, $alt_name, $logo_url, $phone_number, $p
             throw $e;
         }
     }
+// Mark the branch and affected related records deleted according to the hierarchy rules.
 public function softDelete(string $id, string $userId, string $reason, string $source): array
     {
         try {
@@ -383,6 +387,7 @@ public function findAllArchived(): array
 // ============================================================
 // RESTORE FROM ARCHIVE
 // ============================================================
+// Restore a branch using its stored archive data.
 public function restoreFromArchive(string $originalId, string $restoredBy): array
 {
     try {

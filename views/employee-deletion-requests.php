@@ -1,4 +1,5 @@
 <?php
+// EmployeeRegistrationController::showPendingDeletions supplies deletion approval, rejected and approved records; decision/restore actions go through the same controller.
 $is_employee_deletion_page = true;
 $approvedTab = ($_GET['status'] ?? '') === 'approved';
 $employees = $approvedTab ? $approved : $pending;

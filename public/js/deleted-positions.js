@@ -1,3 +1,4 @@
+// Send restore/purge actions for job properties to DirectorController and update the deleted-position list.
 // public/js/deleted-positions.js
 
 document.addEventListener('DOMContentLoaded', function () {

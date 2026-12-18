@@ -1,4 +1,5 @@
 <?php
+// Dashboard totals and clickable detail pages. DashboardOverview supplies the scoped records; dashboard.php and dashboard-details.php render them.
 
 namespace App\Controllers;
 
@@ -15,6 +16,7 @@ class DashboardController extends BaseController
     private const ADMIN_ROLES = ['system_admin', 'org_admin'];
     private const HR_ROLES = ['hr_director', 'hr_officer'];
 
+    // HTTP route /dashboard (registered in the router).
     public function index(): void
     {
         if (session_status() === PHP_SESSION_NONE) {
@@ -55,6 +57,7 @@ class DashboardController extends BaseController
         ]);
     }
 
+    // HTTP route /dashboard-details (registered in the router).
     public function details(array $route): void
     {
         $category = $route['uuid'] ?? '';

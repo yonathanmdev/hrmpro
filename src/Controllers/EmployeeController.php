@@ -1,4 +1,5 @@
 <?php
+// Employee form rendering through BaseController. The full employee registration and approval workflow is in EmployeeRegistrationController.
 namespace App\Controllers;
 
 use App\Models\Employee;

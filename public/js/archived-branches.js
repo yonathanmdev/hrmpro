@@ -1,3 +1,4 @@
+// Handle branch archive restore confirmation and POST to restore-from-archive-branch for OrgController.
 // public/js/archived-organization.js
 
 document.addEventListener('DOMContentLoaded', function () {

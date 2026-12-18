@@ -1,4 +1,5 @@
 <?php
+// Employee CRUD, position assignment, onboarding and deletion approval/restoration. EmployeeRegistrationController supplies requests; EmployeeSalary adds current pay to profile data.
 namespace App\Models;
 use App\Helpers\AmharicNormalizer;
 use App\Models\EmployeeGuarantor;
@@ -9,6 +10,7 @@ class EmployeeRegistration {
     public function __construct($db) {
         $this->db = $db;
     }
+// Reserve an available job property for the selected employee during registration.
 public function assignJob(string $newJobId, string $branchId, ?string $oldJobId = null): void
 {
     if ($newJobId === $oldJobId) {
@@ -59,6 +61,7 @@ public function assignJob(string $newJobId, string $branchId, ?string $oldJobId 
     ");
     $stmt->execute([$newJobId]);
 }
+ // Insert the employee profile and its related registration records.
  public function createEmployee(array $data, ?array $guarantorData = null): bool {
         try {
             $fullNameRaw = $data['first_name'] . ' ' . $data['father_name'] . ' ' . $data['g_father_name'];
@@ -142,6 +145,7 @@ $this->assignJob($data['job_property_id'], $data['branch_id']);            // In
         }
     } 
 
+    // Read employees scoped to the organization and branch for the employee list.
     public function getEmployeesByBranch(string $organizationId, string $branchId) {
         $sql = "
             SELECT 
@@ -176,6 +180,7 @@ $this->assignJob($data['job_property_id'], $data['branch_id']);            // In
         return $stmt->fetchAll(\PDO::FETCH_ASSOC);
     }
 
+    // Load the profile with job/related data and the salary breakdown shared by the letters.
     public function getEmployeeByUuid(string $uuid) {
         $hireDate = EmployeeSeparation::originalHireDateSql();
         $approvedDate = self::approvedAssignmentStartSql();
@@ -196,9 +201,12 @@ $this->assignJob($data['job_property_id'], $data['branch_id']);            // In
 
         $stmt = $this->db->prepare($sql);
         $stmt->execute([$uuid]);
-        return $stmt->fetch(\PDO::FETCH_ASSOC);
+        $employee = $stmt->fetch(\PDO::FETCH_ASSOC);
+        // Add the current total salary and step for profiles and letters using the shared benefits calculation.
+        return $employee ? array_replace($employee, (new EmployeeSalary($this->db))->breakdown($employee)) : false;
     }
 
+    // Choose the recorded effective assignment start for employees with an approved move.
     private static function approvedAssignmentStartSql(): string
     {
         return "(SELECT s.effective_date FROM employee_separations s
@@ -207,6 +215,7 @@ $this->assignJob($data['job_property_id'], $data['branch_id']);            // In
             ORDER BY s.effective_date DESC, s.registered_date DESC, s.id DESC LIMIT 1)";
     }
 
+    // Update the employee profile and related job assignment within a transaction.
     public function updateEmployee(
         string $uuid,
         array $data,
@@ -289,6 +298,10 @@ $this->assignJob($data['job_property_id'], $data['branch_id']);            // In
 
             if (!$result1) {
                 throw new \Exception("Failed to update employee");
+            }
+            if ($oldJobId !== $newJobId) {
+                // A new job assignment begins with its own salary and step history.
+                (new EmployeeSalary($this->db))->changeAssignment($uuid);
             }
 /*
             // Handle job change if job was changed
@@ -383,11 +396,13 @@ public function getOnboardingEmployees(string $organizationId, string $branchId)
         return $stmt->fetchAll(\PDO::FETCH_ASSOC);
     }
 
+   // Move an approved new employee out of the onboarding state.
    public function approveOnBoardingEmployee(string $uuid): bool {
     $sql = "UPDATE employees_table SET status = 'Active' WHERE uuid = ?";
     $stmt = $this->db->prepare($sql);
     return $stmt->execute([$uuid]);
 }
+// Apply the calling module's eligibility rule and search name/employee identifier within its scope.
 public function autoSearch(string $term, string $branchId, ?string $source = null, ?string $organizationId = null): array
 {
     $term = trim(preg_replace('/[\s፡]+/u', ' ', $term) ?? '');
@@ -397,6 +412,8 @@ public function autoSearch(string $term, string $branchId, ?string $source = nul
 
     $employeeScope = match ($source) {
         'employee-separation', 'promotion' => EmployeeSeparation::IN_SERVICE_EMPLOYEE,
+        // The benefits search uses the same eligibility condition as the registration form.
+        'employee-benefits' => EmployeeSalary::ELIGIBLE_EMPLOYEE,
         'onleave', 'annual-leave-take' => "e.status IN ('Active', 'On Leave') AND e.is_deleted <> 2",
         default => "e.status <> 'Onboarding' AND e.is_deleted <> 2",
     };
@@ -434,6 +451,7 @@ public function autoSearch(string $term, string $branchId, ?string $source = nul
         return $stmt->fetch(PDO::FETCH_ASSOC);
     }
 
+    // Record the officer's employee deletion request for director approval.
     public function requestDeletion(string $uuid, string $organizationId, string $branchId, array $data): bool
     {
         $sql = "UPDATE employees_table SET
@@ -490,6 +508,7 @@ public function autoSearch(string $term, string $branchId, ?string $source = nul
 // ================================================================
     // STAGE 2 — Director approves deletion
     // ================================================================
+   // Apply an approved deletion and coordinate employee/job state in the transaction.
    public function approveDeletion(string $uuid, string $organizationId, string $branchId, array $data): bool
 {
     try {
@@ -556,6 +575,7 @@ public function autoSearch(string $term, string $branchId, ?string $source = nul
     // ================================================================
     // STAGE 3 — Director rejects deletion
     // ================================================================
+    // Record the director's rejection and return the employee to the appropriate state.
     public function rejectDeletion(string $uuid, string $organizationId, string $branchId, array $data): bool
     {
         $sql = "UPDATE employees_table SET
@@ -578,6 +598,7 @@ public function autoSearch(string $term, string $branchId, ?string $source = nul
         return $stmt->rowCount() === 1;
     }
 
+    // Restore a previously approved deletion and reconcile employee and position state.
     public function restoreApprovedDeletion(string $uuid, string $organizationId, string $branchId): array|false
     {
         $scope = "uuid = ? AND organization_id = ? AND branch_id = ?

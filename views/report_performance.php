@@ -1,4 +1,5 @@
 <?php
+// Printable BSC performance summary supplied by ReportController and ReportModel::getPerformanceSummary.
 use App\Helpers\EthiopianDateHelper; 
 $is_report_view_page = true;
 $branchId = $branchId ?? ($_SESSION['user']['branch_id'] ?? null);

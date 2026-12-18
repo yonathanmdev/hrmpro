@@ -1,4 +1,4 @@
-<?php $is_director_page = true; ?>
+<?php /* DirectorController::showDirector supplies directorates and registration fields. directors-logic.js manages edit/delete requests. */ $is_director_page = true; ?>
 <!-- Main content -->
 <section class="content">
   <div class="container-fluid">
@@ -45,6 +45,11 @@
     
             <td class="text-center align-middle">
   <div class="btn-group btn-group-sm shadow-sm" role="group">
+
+    <a class="btn btn-outline-primary" title="የዳይሬክቶሬቱ ሠራተኞች ሙሉ ማህደር" aria-label="የዳይሬክቶሬቱ ሠራተኞች ሙሉ ማህደር"
+       href="<?= htmlspecialchars(rtrim($_ENV['BASE_URL'], '/') . '/employee-dossier?' . http_build_query(['director' => $row['id']]), ENT_QUOTES, 'UTF-8') ?>">
+        <i class="fas fa-folder-open" aria-hidden="true"></i>
+    </a>
 
     <button 
       class="btn btn-outline-secondary edit-director" 
@@ -118,9 +123,9 @@
         <!-- Footer -->
         <div class="modal-footer justify-content-between">
           <button type="button" class="btn btn-default btn-sm" data-dismiss="modal">
-            ዝጋ
+            <i class="fas fa-times mr-1" aria-hidden="true"></i> ዝጋ
           </button>
-          <button type="submit" class="btn btn-primary btn-sm">መዝግብ</button>
+          <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-save mr-1" aria-hidden="true"></i> መዝግብ</button>
           
         </div>
 

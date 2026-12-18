@@ -1,4 +1,5 @@
 <?php
+// DebtSuspensionController::showDebtSuspensionPending supplies the pending decision list and links to each approval view.
 use App\Helpers\EthiopianDateHelper; 
 $is_employee_debt_suspension_page = true;
 ?>
@@ -199,7 +200,7 @@ $regethDate = EthiopianDateHelper::toEthCalendar($regdateParts[2], $regdateParts
 
                 <!-- Footer -->
                 <div class="modal-footer d-flex justify-content-between">
-                    <button type="button" class="btn btn-default btn-sm" data-dismiss="modal">ዝጋ</button>
+                    <button type="button" class="btn btn-default btn-sm" data-dismiss="modal"><i class="fas fa-times mr-1" aria-hidden="true"></i> ዝጋ</button>
                     <button type="submit" class="btn btn-primary btn-sm" id="submitBtn" disabled>
                         <i class="fas fa-save"></i> መረጃውን መዝግብ
                     </button>

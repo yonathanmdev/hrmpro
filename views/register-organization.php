@@ -1,4 +1,4 @@
-<?php $is_organization_page = true; ?>
+<?php /* OrgController::showRegisterForm supplies organization registration/list data. organizations-logic.js manages editing and deletion. */ $is_organization_page = true; ?>
 <!-- Main content -->
 <section class="content">
   <div class="container-fluid">
@@ -160,10 +160,10 @@
         <!-- Footer -->
         <div class="modal-footer justify-content-between">
           <button type="button" class="btn btn-default btn-sm" data-dismiss="modal">
-            ዝጋ
+            <i class="fas fa-times mr-1" aria-hidden="true"></i> ዝጋ
           </button>
           <button type="submit" class="btn btn-primary btn-sm">
-            መዝግብ
+            <i class="fas fa-save mr-1" aria-hidden="true"></i> መዝግብ
           </button>
         </div>
 

@@ -1,4 +1,5 @@
 <?php
+// Move employee records from active storage into a separation archive and restore them during reversal. EmployeeSeparation orchestrates the transaction.
 
 namespace App\Models;
 
@@ -13,6 +14,7 @@ class EmployeeArchive
     {
     }
 
+    // Copy employee details into the separation archive and complete the move while related records retain their identity.
     public function moveEmployee(string $uuid, string $separationId): void
     {
         if (!$this->db->inTransaction()) {
@@ -48,6 +50,7 @@ class EmployeeArchive
         }
     }
 
+    // Move the archived employee back to the active employee table and restore associated assignment information.
     public function restoreEmployee(string $uuid, string $separationId): void
     {
         if (!$this->db->inTransaction()) {
@@ -90,6 +93,7 @@ class EmployeeArchive
         }
     }
 
+    // Find matching writable table columns for transferring records across archive and live tables.
     private function writableColumns(): array
     {
         $columns = $this->db->query('SHOW COLUMNS FROM employees_table')->fetchAll(PDO::FETCH_ASSOC);

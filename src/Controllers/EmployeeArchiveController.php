@@ -1,4 +1,5 @@
 <?php
+// Separated employee archive profile and attachment access. EmployeeArchiveHistory retrieves the employee and related records.
 
 namespace App\Controllers;
 
@@ -12,6 +13,7 @@ use Ramsey\Uuid\Uuid;
 
 class EmployeeArchiveController extends BaseController
 {
+    // HTTP route /employee-separation-archive (registered in the router).
     public function show(array $params = []): void
     {
         $model = new EmployeeArchiveHistory($this->db);
@@ -37,6 +39,7 @@ class EmployeeArchiveController extends BaseController
         $this->render('employee-separation-archive', compact('employee', 'guarantor', 'history'));
     }
 
+    // HTTP route /employee-separation-archive-file (registered in the router).
     public function attachment(array $params = []): void
     {
         $model = new EmployeeArchiveHistory($this->db);

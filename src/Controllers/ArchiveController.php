@@ -1,4 +1,5 @@
 <?php
+// Employee document upload and removal endpoints from Yoniroutes.php. ArchiveModel persists the document metadata; FileUploadTrait handles stored files.
 namespace App\Controllers;
 use App\Helpers\AuthHelper;
 use App\Models\ArchiveModel;
@@ -10,6 +11,7 @@ use \App\Traits\FileUploadTrait;
 class ArchiveController extends BaseController {
     use FileUploadTrait;
 
+    // HTTP route /upload-certificate (registered in the router).
     public function attachFile() {
         AuthHelper::checkRole(['hr_director', 'hr_officer']);
 
@@ -187,6 +189,7 @@ class ArchiveController extends BaseController {
             exit();
         }
     }
+// HTTP route /archive-remove (registered in the router).
 public function delete(): void
 {
     AuthHelper::checkRole(['hr_director', 'hr_officer']);

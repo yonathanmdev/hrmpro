@@ -1,10 +1,12 @@
 <?php
+// Optimize supported newly uploaded documents/images while preserving content; FileUploadTrait invokes it and tests/upload-optimizer.php checks fallback behavior.
 
 namespace App\Helpers;
 
 /** Lossless, best-effort optimization of a newly stored upload. */
 final class UploadOptimizer
 {
+    // Select the optimizer based on the uploaded file type and preserve a valid original when optimization is unsuitable.
     public static function optimize(string $path, string $mime): void
     {
         if (!function_exists('proc_open') || !function_exists('proc_close')
@@ -57,6 +59,7 @@ final class UploadOptimizer
         }
     }
 
+    // Use the configured PDF optimization tool with format and safety checks.
     private static function optimizePdf(string $path, string $candidate): bool
     {
         // Rewriting a signature invalidates it. Leave protected and interactive PDFs alone.
@@ -106,6 +109,7 @@ final class UploadOptimizer
     }
 
     /** Run a fixed tool without a shell. Any warning, timeout or unavailable tool keeps the original. */
+    // Execute an optimizer process with the configured resource and time limits.
     private static function run(array $args): ?string
     {
         // Bound time, memory (512 MiB) and output (150 MiB) for untrusted documents.

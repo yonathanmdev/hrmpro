@@ -1,4 +1,5 @@
 <script>
+// Legacy annual entitlement form guard: validate the entered days and prevent duplicate submission.
 document.addEventListener("DOMContentLoaded", function () {
     const leaveDaysInput = document.getElementById("leave_days");
     const daysErrorMsg = document.getElementById("days_error_msg");

@@ -1,3 +1,4 @@
+// Organization registration table edit/delete interactions; communicates with OrgController using the organization routes.
 document.addEventListener('DOMContentLoaded', function() {
     
 

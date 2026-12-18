@@ -1,4 +1,4 @@
-<?php 
+<?php /* DebtSuspensionController::getDebtSuspensionDetails supplies the director decision view. The approval form posts to employee-debt-suspension-approval. */
 use App\Helpers\EthiopianDateHelper; 
 ?>
 <section class="content">

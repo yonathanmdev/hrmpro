@@ -1,3 +1,4 @@
+// Populate branch edit modal and send edit/delete actions to OrgController branch routes from register-branch.php.
 document.addEventListener('DOMContentLoaded', function() {
     
 

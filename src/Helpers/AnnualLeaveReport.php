@@ -1,4 +1,5 @@
 <?php
+// Annual leave print HTML, PDF and Word generation from EmployeeOnleaveController report records. Modify layout/export formatting here.
 
 namespace App\Helpers;
 
@@ -27,11 +28,13 @@ final class AnnualLeaveReport
         'status_label' => ['ሁኔታ', 10],
     ];
 
+    // Return the standalone printable annual leave HTML.
     public static function printable(array $records, string $title, string $branchName, string $filterLabel = ''): string
     {
         return self::html($records, $title, $branchName, $filterLabel, false);
     }
 
+    // Select the requested PDF or Word download format and generate the report.
     public static function download(string $format, array $records, string $title, string $branchName, string $filterLabel = ''): void
     {
         if ($format === 'pdf') {
@@ -83,6 +86,7 @@ final class AnnualLeaveReport
         }
     }
 
+    // Compose the Word document archive and relationship files.
     private static function writeWord(string $path, array $records, string $title, string $branchName, string $filterLabel): void
     {
         $font = file_get_contents(dirname(__DIR__, 2) . self::FONT_PATH);

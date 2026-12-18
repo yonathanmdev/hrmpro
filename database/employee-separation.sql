@@ -1,3 +1,4 @@
+-- Initial separation request table schema for EmployeeSeparation; the migration scripts add archive and lifecycle support.
 CREATE TABLE IF NOT EXISTS employee_separations (
     id CHAR(36) NOT NULL,
     employee_uuid CHAR(36) NOT NULL,

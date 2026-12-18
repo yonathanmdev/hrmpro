@@ -1,4 +1,5 @@
 <?php
+// Printable education-level summary supplied by ReportController and ReportModel::getEducationSummary.
 use App\Helpers\EthiopianDateHelper; 
 $is_report_view_page = true;
 $branchId = $branchId ?? ($_SESSION['user']['branch_id'] ?? null);

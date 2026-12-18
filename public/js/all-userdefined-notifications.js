@@ -1,3 +1,4 @@
+// Fetch pending approval counters from module endpoints and update the navbar notification items/counts.
 function fetchOnboardingCount() {
     fetch(NOTIFICATION_URLS.onboarding)
         .then(response => response.json())

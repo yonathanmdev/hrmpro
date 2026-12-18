@@ -1,4 +1,5 @@
 <?php
+// EmployeeSeparationController::renderForm supplies employee details, available positions and the separation or promotion request. The model applies approved changes.
 use App\Helpers\EthiopianDateHelper;
 use App\Models\EmployeeSeparation;
 
@@ -185,7 +186,7 @@ $requestedPositionUnavailable = $requestedPosition !== '' && !in_array($requeste
                                            placeholder="ቀን/ወር/ዓ.ም. ይምረጡ" readonly style="background-color: #fff; cursor: pointer;">
                                     <div class="input-group-append">
                                         <button type="button" class="btn btn-outline-secondary" id="separationClearLastSalary"
-                                                aria-label="የመጨረሻ ደመወዝ ቀኑን አጥፋ" <?= $lastSalaryDate === '' ? 'disabled' : '' ?>>አጥፋ</button>
+                                                aria-label="የመጨረሻ ደመወዝ ቀኑን አጥፋ" <?= $lastSalaryDate === '' ? 'disabled' : '' ?>><i class="fas fa-eraser mr-1" aria-hidden="true"></i> አጥፋ</button>
                                     </div>
                                 </div>
                                 <input type="hidden" id="separationLastSalaryGregorian" name="last_salary_paid_through" value="<?= $escape($lastSalaryDate) ?>">
@@ -202,7 +203,7 @@ $requestedPositionUnavailable = $requestedPosition !== '' && !in_array($requeste
                         ጥያቄው ሲጸድቅ የሠራተኛው መደብና መለያ ወደ አዲሱ መደብ ይቀየራሉ። የቀድሞው የመደብ ልምድ ለውጡ ከሚፀናበት ቀን አንድ ቀን በፊት ያበቃል።
                     </p>
                     <div class="d-flex justify-content-end">
-                        <button type="submit" class="btn btn-primary"><?= $editing ? 'አስተካክልና ለማጽደቅ ላክ' : 'ለዳይሬክተሩ ማጽደቂያ ላክ' ?></button>
+                        <button type="submit" class="btn btn-primary"><i class="fas fa-paper-plane mr-1" aria-hidden="true"></i> <?= $editing ? 'አስተካክልና ለማጽደቅ ላክ' : 'ለዳይሬክተሩ ማጽደቂያ ላክ' ?></button>
                     </div>
                 </form>
             </div>

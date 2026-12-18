@@ -1,4 +1,5 @@
 <?php
+// Employee entry, position assignment, profile/edit, onboarding approval and deletion approval/restoration. EmployeeRegistration owns persistence; FileUploadTrait handles documents.
 namespace App\Controllers;
 use DateTime;
 use App\Models\EmployeeRegistration;
@@ -17,6 +18,7 @@ class EmployeeRegistrationController extends BaseController {
         'guarantor_letter' => ['documents', 'የተያዥ ደብዳቤ', 150],
     ];
 
+    // HTTP route /employee-active (registered in the router).
     public function showForm() {
          AuthHelper::checkRole(['hr_director', 'hr_officer']);
         $user = $_SESSION['user'] ?? [];
@@ -46,6 +48,7 @@ class EmployeeRegistrationController extends BaseController {
     }
 
 
+    // HTTP route /employee-edit (registered in the router).
     public function showEditForm($params = []){
    
            AuthHelper::checkRole(['hr_director', 'hr_officer']);
@@ -106,6 +109,7 @@ class EmployeeRegistrationController extends BaseController {
         $this->render('employee-edit', $data);
     }
 
+// HTTP route /employee-edit-save (registered in the router).
 public function handleEdit($params = []) {
     AuthHelper::checkRole(['hr_director', 'hr_officer']);
 
@@ -354,6 +358,7 @@ public function handleEdit($params = []) {
         return $limits;
     }
 
+    // Check the submitted document sizes and upload status before storing the files.
     private function checkEmployeeUploads(string $redirectUrl): void {
         // PHP discards both $_POST and $_FILES when the request exceeds post_max_size.
         $limits = $this->employeeUploadLimits();
@@ -385,6 +390,7 @@ public function handleEdit($params = []) {
     }
 
     // Required fields have already been checked. Only an omitted file can keep its old value.
+    // Use the shared upload handling and record stored paths for registration/edit.
     private function storeEmployeeUploads(bool $needsGuarantor, string $redirectUrl): array {
         $uploads = [];
         foreach (self::EMPLOYEE_FILES as $field => [$folder, $label]) {
@@ -420,6 +426,7 @@ public function handleEdit($params = []) {
         };
     }
 
+    // HTTP route /employee-registration-save (registered in the router).
     public function handleRegistration() {
     AuthHelper::checkRole(['hr_director', 'hr_officer']);
 
@@ -600,6 +607,7 @@ if (!preg_match('/^[0-9]{10}$/', $guarantorPhone)) {
     }
 
 
+    // Validate employee profile fields before storing employee/job information.
     private function validateEmployeeData(array $data): array {
         $errors = [];
 
@@ -726,6 +734,7 @@ if (!preg_match('/^[0-9]{10}$/', $guarantorPhone)) {
 
         return $errors;
     }
+    // HTTP route /employee-views (registered in the router).
     public function employeeDetails($params = []) {
            AuthHelper::checkRole(['hr_director', 'hr_officer']);
         $uuid = $params['uuid'] ?? $_GET['uuid'] ?? null;
@@ -764,6 +773,7 @@ $guarantorModel = new EmployeeGuarantor($this->db);
 
         $this->render('employee-views', $data);
     }
+ // HTTP route /onBoardingEmployees (registered in the router).
  public function onboardingEmployees() {
     $user = $_SESSION['user'] ?? [];
     $organizationId = $user['organization_id'] ?? null;
@@ -776,6 +786,7 @@ $guarantorModel = new EmployeeGuarantor($this->db);
     echo json_encode(['count' => $count]);
     exit(); // <-- add this to stop any extra output
 }
+ // HTTP route /employee-registration (registered in the router).
  public function listofOnboardingEmployees() {
          AuthHelper::checkRole(['hr_director', 'hr_officer']);
         $user = $_SESSION['user'] ?? [];
@@ -802,6 +813,7 @@ $jobs = [];
         $data['uploadLimits'] = $this->employeeUploadLimits();
         $this->render('employee-registration', $data);
     }
+// HTTP route /employee-onboarding-views (registered in the router).
 public function showOnBoardingForm($params = []) {
            AuthHelper::checkRole(['hr_director', 'hr_officer']);
         $uuid = $params['uuid'] ?? $_GET['uuid'] ?? null;
@@ -841,6 +853,7 @@ public function showOnBoardingForm($params = []) {
         $this->render('employee-onboarding-views', $data);
     }
     
+     // HTTP route /employee-onboadring-approve (registered in the router).
      public function handleOnboardingApproval() {
            AuthHelper::checkRole(['hr_director']);
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -891,6 +904,7 @@ public function showOnBoardingForm($params = []) {
 // ================================================================
     // STAGE 1 — Officer requests deletion
     // ================================================================
+    // HTTP route /request-employee-deletion (registered in the router).
     public function requestDeletion($params = []): void
     {
         AuthHelper::checkRole(['hr_officer', 'hr_director']);
@@ -994,6 +1008,7 @@ public function showOnBoardingForm($params = []) {
         }
     }
 
+// HTTP route /employee-deletions-request-count (registered in the router).
 function countPendingDeletions() {
     AuthHelper::checkRole(['hr_director']);
     $user = $_SESSION['user'] ?? [];
@@ -1008,6 +1023,7 @@ function countPendingDeletions() {
   // ================================================================
     // Show pending deletions page (Director)
     // ================================================================
+    // HTTP route /employee-deletion-requests (registered in the router).
     public function showPendingDeletions($params = []): void
     {
         AuthHelper::checkRole(['hr_director']);
@@ -1033,6 +1049,7 @@ function countPendingDeletions() {
  // ================================================================
     // STAGE 2 — Director approves deletion
     // ================================================================
+    // HTTP route /approve-employee-deletion (registered in the router).
     public function approveDeletion($params = []): void
     {
         AuthHelper::checkRole(['hr_director']);
@@ -1127,6 +1144,7 @@ function countPendingDeletions() {
     // ================================================================
     // STAGE 3 — Director rejects deletion
     // ================================================================
+    // HTTP route /reject-employee-deletion (registered in the router).
     public function rejectDeletion($params = []): void
     {
         AuthHelper::checkRole(['hr_director']);
@@ -1219,6 +1237,7 @@ function countPendingDeletions() {
         }
     }
 
+    // HTTP route /employee-restore-deletion (registered in the router).
     public function restoreDeletion(): void
     {
         AuthHelper::checkRole(['hr_director']);
@@ -1272,6 +1291,7 @@ function countPendingDeletions() {
         $this->deletionRestoreResponse(200, 'የሠራተኛው መዝገብ ተመልሷል።');
     }
 
+    // Send the result of restoring an approved employee deletion.
     private function deletionRestoreResponse(int $code, string $message): void
     {
         http_response_code($code);

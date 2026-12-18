@@ -1,3 +1,4 @@
+<?php /* Shared closing layout and JavaScript includes used by BaseController::render. Add shared scripts here; page-specific scripts can remain in their own views. */ ?>
     <!-- /.content -->
   </div>
   <!-- /.content-wrapper -->
@@ -271,7 +272,15 @@ $(function () {
     $("#example1").DataTable({
       "responsive": true, "lengthChange": false, "autoWidth": false,
       "deferRender": true,
-      "buttons": ["copy", "csv", "excel", "pdf", "print", "colvis"],
+      // Use the same action symbols as the rest of the HRM interface.
+      "buttons": [
+        { extend: "copy", text: '<i class="fas fa-copy mr-1" aria-hidden="true"></i> Copy' },
+        { extend: "csv", text: '<i class="fas fa-file-csv mr-1" aria-hidden="true"></i> CSV' },
+        { extend: "excel", text: '<i class="fas fa-file-excel mr-1" aria-hidden="true"></i> Excel' },
+        { extend: "pdf", text: '<i class="fas fa-file-pdf mr-1" aria-hidden="true"></i> PDF' },
+        { extend: "print", text: '<i class="fas fa-print mr-1" aria-hidden="true"></i> Print' },
+        { extend: "colvis", text: '<i class="fas fa-columns mr-1" aria-hidden="true"></i> Column visibility' }
+      ],
       "language": {
             "emptyTable": dynamicMsg, // Dynamic Amharic message,
             "zeroRecords": "ምንም የሚዛመድ መረጃ አልተገኘም",

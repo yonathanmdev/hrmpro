@@ -1,4 +1,5 @@
 <?php
+// Login form supplied by AuthController::showLoginForm; login_process verifies credentials and sets the session.
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }

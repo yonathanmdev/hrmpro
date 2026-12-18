@@ -1,6 +1,8 @@
+<?php /* Annual leave printable/export report view. EmployeeOnleaveController and AnnualLeaveReport prepare the report; annual-leave-report.js handles report options. */ ?>
 <!doctype html>
 <html lang="am">
 <head>
+    <link rel="stylesheet" media="screen" href="<?= htmlspecialchars(rtrim($_ENV['BASE_URL'] ?? '', '/') . '/public/plugins/fontawesome-free/css/all.min.css', ENT_QUOTES, 'UTF-8') ?>">
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= $escape($title) ?></title>
@@ -30,9 +32,9 @@
 </head>
 <body>
     <div class="print-controls">
-        <button type="button" id="print-leave-report">አትም</button>
+        <button type="button" id="print-leave-report"><i class="fas fa-print mr-1" aria-hidden="true"></i> አትም</button>
         <?php if ($downloadPdf): ?>
-            <button type="button" id="download-leave-report" data-font-url="<?= $escape($fontUrl) ?>">PDF አውርድ</button>
+            <button type="button" id="download-leave-report" data-font-url="<?= $escape($fontUrl) ?>"><i class="fas fa-file-pdf mr-1" aria-hidden="true"></i> PDF አውርድ</button>
             <span id="leave-report-status" role="status"></span>
         <?php endif; ?>
     </div>

@@ -1,4 +1,5 @@
 <?php
+// Study leave application, approval, return, updates and document access. ScholarshipModel handles overlaps and employee status; employee-scholarship views display records.
 namespace App\Controllers;
 use App\Models\ScholarshipModel;
 use App\Models\EmployeeRegistration;
@@ -13,6 +14,7 @@ use DateTime;
 class ScholarshipController extends BaseController {
     use FileUploadTrait;
 
+    // HTTP route /employee-scholarship (registered in the router).
     public function showScholarshipForm() {
          AuthHelper::checkRole(['hr_director', 'hr_officer']);
         $user = $_SESSION['user'] ?? [];
@@ -41,6 +43,7 @@ class ScholarshipController extends BaseController {
 
         $this->render('employee-scholarship', $data);
     }
+    // HTTP route /employee-scholarship-search (registered in the router).
     public function liveSearch() {
     // 1. ማንኛውንም ቀድሞ የወጣ Output (Warning/Notice) ለማጽዳት
     if (ob_get_length()) ob_clean();
@@ -73,6 +76,7 @@ class ScholarshipController extends BaseController {
     
     exit; // ከዚህ በኋላ ምንም አይነት ዳታ እንዳይወጣ ያረጋግጣል
 }
+// HTTP route /employee-scholarship-store (registered in the router).
 public function storeScholarship() {
     AuthHelper::checkRole(['hr_director', 'hr_officer']);
 
@@ -228,6 +232,7 @@ public function storeScholarship() {
         }
     }
 }
+// HTTP route /on-leave-scholarship-count (registered in the router).
 public function onLeaveScholarshipEmployees() {
     $user = $_SESSION['user'] ?? [];
     $organizationId = $user['organization_id'] ?? null;
@@ -240,6 +245,7 @@ public function onLeaveScholarshipEmployees() {
     echo json_encode(['count' => $count]);
     exit(); // <-- add this to stop any extra output
 }
+ // HTTP route /employee-scholarship-onleave (registered in the router).
  public function showScholarshiponLeavePending() {
          AuthHelper::checkRole(['hr_director', 'hr_officer']);
         $user = $_SESSION['user'] ?? [];
@@ -260,6 +266,7 @@ public function onLeaveScholarshipEmployees() {
         $this->render('employee-scholarship-onleave', $data);
     }
 
+// HTTP route /employee-scholarship-returnee (registered in the router).
 public function showScholarshipReturnees() {
     AuthHelper::checkRole(['hr_director', 'hr_officer']);
     $user = $_SESSION['user'] ?? [];
@@ -281,6 +288,7 @@ public function showScholarshipReturnees() {
     $this->render('employee-scholarship-returnee', $data);
 }
     
+// HTTP route /employee-scholarship-onleave-views (registered in the router).
 public function getScholarshipDetails($params = []) {
      AuthHelper::checkRole(['hr_director', 'hr_officer']);
      $uuId = $params['uuid'] ?? $_GET['uuid'] ?? null;
@@ -305,6 +313,7 @@ public function getScholarshipDetails($params = []) {
         $this->render('employee-scholarship-onleave-views', $data);
 }
 
+// HTTP route /get-scholarship-details (registered in the router).
 public function showScholarshipJson(): void
 {
     header('Content-Type: application/json');
@@ -404,6 +413,7 @@ public function showScholarshipJson(): void
 
     echo json_encode(['status' => 'success', 'data' => $responseData]);
 }
+     // HTTP route /employee-scholarship-onleave-approval (registered in the router).
      public function handleOnLeaveApproval() {
            AuthHelper::checkRole(['hr_director']);
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -445,6 +455,7 @@ public function showScholarshipJson(): void
         header("Location: " . rtrim($_ENV['BASE_URL'], '/') . "/employee-scholarship-onleave");
         exit();
     }
+   // HTTP route /employee-archive (registered in the router).
    public function getDocument($params = []) {
     AuthHelper::checkRole(['hr_director', 'hr_officer']);
     $uuid = $params['uuid'] ?? $_GET['uuid'] ?? null;
@@ -474,6 +485,7 @@ public function showScholarshipJson(): void
     $this->render('employee-archive', $data);
 }
 
+    // HTTP route /employee-scholarship-edit (registered in the router).
     public function showScholarshipEdit($params = []) {
         AuthHelper::checkRole(['hr_director', 'hr_officer']);
         
@@ -501,6 +513,7 @@ public function showScholarshipJson(): void
         $this->render('employee-scholarship-edit', $data);
     }
 
+   // HTTP route /employee-scholarship-update (registered in the router).
    public function updateScholarship() {
         AuthHelper::checkRole(['hr_director', 'hr_officer']);
 
@@ -575,6 +588,7 @@ public function showScholarshipJson(): void
             }
         }
     }
+// HTTP route /employee-scholarship-return-store (registered in the router).
 public function storeReturnScholarship() {
     AuthHelper::checkRole(['hr_director', 'hr_officer']);
 
@@ -671,6 +685,7 @@ public function storeReturnScholarship() {
         exit();
     }
 }
+// HTTP route /update-scholarship-returnee (registered in the router).
 public function updateScholarshipReturnee() {
     AuthHelper::checkRole(['hr_director', 'hr_officer']);
 
@@ -848,6 +863,7 @@ public function updateScholarshipReturnee() {
     }
 }
 
+    // HTTP route /delete-scholarship-process (registered in the router).
     public function delete(): void
 {
     AuthHelper::checkRole(['hr_director', 'hr_officer']);

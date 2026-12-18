@@ -1,9 +1,12 @@
 <?php
+// Employee guarantee registration, attachment/release and printable letter. WarrantyModel stores documents and warranty details; EmployeeSalary supplies the applicable salary.
 
 namespace App\Controllers;
 
 use App\Helpers\AuditHelper;
 use App\Helpers\AuthHelper;
+use App\Models\EmployeeArchiveHistory;
+use App\Models\EmployeeSalary;
 use App\Models\WarrantyModel;
 use App\Traits\FileUploadTrait;
 use PDOException;
@@ -16,16 +19,19 @@ class WarrantyController extends BaseController
 
     private const ROLES = ['hr_director', 'hr_officer'];
 
+    // HTTP route /employee-warranty (registered in the router).
     public function showWarrantyForm(): void
     {
         $this->showWarrantyList('pending', 'employee-warranty');
     }
 
+    // HTTP route /employee-has-warranty (registered in the router).
     public function showActiveWarranties(): void
     {
         $this->showWarrantyList('active', 'employee-has-warranty');
     }
 
+    // Reuse one list loader for the warranty registration, pending and active screens.
     private function showWarrantyList(string $status, string $view): void
     {
         AuthHelper::checkRole(self::ROLES);
@@ -39,6 +45,7 @@ class WarrantyController extends BaseController
         $this->render($view, compact('title', 'user', 'employees', 'csrfToken'));
     }
 
+    // HTTP route /employee-warranty-search (registered in the router).
     public function liveSearch(): void
     {
         if (ob_get_length()) {
@@ -65,6 +72,7 @@ class WarrantyController extends BaseController
         }
     }
 
+    // HTTP route /employee-warranty-store (registered in the router).
     public function storeWarranty(): void
     {
         $write = $this->writeScope();
@@ -110,16 +118,19 @@ class WarrantyController extends BaseController
         $this->redirect('employee-warranty');
     }
 
+    // HTTP route /employee-warranty-pending (registered in the router).
     public function getPendingWarranty(array $params = []): void
     {
         $this->showRecord($params, 'pending', 'employee-warranty-pending');
     }
 
+    // HTTP route /employee-warranty-views (registered in the router).
     public function getWarrantyDetails(array $params = []): void
     {
         $this->showRecord($params, 'active', 'employee-warranty-views');
     }
 
+    // Retrieve the requested warranty and select its appropriate view.
     private function showRecord(array $params, string $status, string $view): void
     {
         AuthHelper::checkRole(self::ROLES);
@@ -140,6 +151,7 @@ class WarrantyController extends BaseController
         ]);
     }
 
+    // HTTP route /employee-warranty-letter (registered in the router).
     public function showWarrantyLetter(array $params = []): void
     {
         $data = $this->warrantyLetterData($params);
@@ -148,6 +160,7 @@ class WarrantyController extends BaseController
         }
     }
 
+    // Prepare the scoped employee, institution, warranty record and applicable total salary for printing.
     private function warrantyLetterData(array $params): ?array
     {
         AuthHelper::checkRole(self::ROLES);
@@ -158,6 +171,13 @@ class WarrantyController extends BaseController
             return null;
         }
         header('Cache-Control: private, no-store');
+        $employee = $data['employee'];
+        $archived = (new EmployeeArchiveHistory($this->db))->findByEmployee(
+            $employee['organization_id'], $employee['branch_id'], $employee['uuid']
+        );
+        // Warranty letters use the salary effective today or the salary preserved in the employee archive.
+        $salary = $archived ? EmployeeSalary::fromSnapshot($archived) : (new EmployeeSalary($this->db))->breakdown($employee);
+        $data['employee'] = array_replace($employee, $salary);
         return $data + ['title' => 'የዋስትና ደብዳቤ'];
     }
 
@@ -181,16 +201,19 @@ class WarrantyController extends BaseController
         return compact('warranty', 'employee', 'branch', 'user');
     }
 
+    // HTTP route /employee-warranty-file-attachment-process (registered in the router).
     public function handleFileAttachment(): void
     {
         $this->saveAttachment(false);
     }
 
+    // HTTP route /employee-warranty-release-process (registered in the router).
     public function handleWarrantyRelease(): void
     {
         $this->saveAttachment(true);
     }
 
+    // Reuse upload, validation and record handling for warranty attachment/release.
     private function saveAttachment(bool $release): void
     {
         $write = $this->writeScope();

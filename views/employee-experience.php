@@ -1,4 +1,5 @@
 <?php
+// ExperiencesController::showExperience supplies employment history and the entry form. search-company-job-title.js and employee-exprience.js handle search, edit and deletion.
 use App\Helpers\EthiopianDateHelper; 
 $is_exprience_registration_page = true; ?>
 <section class="content">
@@ -252,7 +253,7 @@ $employmentTypeLabels = [
           </div>
         </div>
         <div class="modal-footer justify-content-between">
-          <button type="button" class="btn btn-default btn-sm" data-dismiss="modal">ዝጋ</button>
+          <button type="button" class="btn btn-default btn-sm" data-dismiss="modal"><i class="fas fa-times mr-1" aria-hidden="true"></i> ዝጋ</button>
           <button type="submit" class="btn btn-primary btn-sm" id="submitBtn">
             <i class="fas fa-save mr-1"></i> መረጃውን መዝግብ
           </button>

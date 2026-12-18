@@ -1,4 +1,5 @@
 <?php
+// Shared controller foundation. Injects the database, initializes AuditHelper and renders views with layout/header.php and layout/allfooter.php or a standalone printable view.
 namespace App\Controllers;
 
 use App\Helpers\AuditHelper;

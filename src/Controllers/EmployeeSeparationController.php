@@ -1,4 +1,5 @@
 <?php
+// Shared separation, promotion and internal-transfer workflow. EmployeeSeparation validates status and applies position/experience changes; employee-separation views supply forms and decisions.
 
 namespace App\Controllers;
 
@@ -21,18 +22,21 @@ class EmployeeSeparationController extends BaseController
     private const STATUSES = EmployeeSeparation::STATUSES;
     private const HR_ROLES = ['hr_officer', 'hr_director'];
 
+    // HTTP route /employee-separation (registered in the router).
     public function showForm(array $params = []): void
     {
         [$organization, $branch] = $this->scope(['hr_officer']);
         $this->renderForm($organization, $branch, $params['uuid'] ?? '');
     }
 
+    // HTTP route /employee-promotion (registered in the router).
     public function showPromotionForm(array $params = []): void
     {
         [$organization, $branch] = $this->scope(['hr_officer']);
         $this->renderForm($organization, $branch, $params['uuid'] ?? '', promotion: true);
     }
 
+    // HTTP route /employee-separation-edit (registered in the router).
     public function showEdit(array $params = []): void
     {
         AuthHelper::checkRole(['hr_officer']);
@@ -44,6 +48,7 @@ class EmployeeSeparationController extends BaseController
         $this->renderForm($record['organization_id'], $record['branch_id'], $record['employee_uuid'], $record);
     }
 
+    // Prepare a shared separation/promotion form with scoped employee details, available positions and saved draft.
     private function renderForm(
         string $organization, string $branch, string $uuid, ?array $editingRequest = null, bool $promotion = false
     ): void {
@@ -76,21 +81,25 @@ class EmployeeSeparationController extends BaseController
             'unusedLeaveDays', 'trainingProfession', 'editingRequest', 'promotion') + $this->viewLabels());
     }
 
+    // HTTP route /employee-separation-submit (registered in the router).
     public function submit(): void
     {
         $this->saveForm(false);
     }
 
+    // HTTP route /employee-promotion-submit (registered in the router).
     public function submitPromotion(): void
     {
         $this->saveForm(false, promotion: true);
     }
 
+    // HTTP route /employee-separation-update (registered in the router).
     public function update(): void
     {
         $this->saveForm(true);
     }
 
+    // Validate submitted reason, dates, promotion destination and supporting details, then create or update the request.
     private function saveForm(bool $editing, bool $promotion = false): void
     {
         [$organization, $branch] = $this->postScope(['hr_officer']);
@@ -179,16 +188,19 @@ class EmployeeSeparationController extends BaseController
         $this->redirect('/employee-separation-request/' . $id);
     }
 
+    // HTTP route /employee-separation-requests (registered in the router).
     public function showRequests(): void
     {
         $this->renderRequests();
     }
 
+    // HTTP route /employee-promotion-requests (registered in the router).
     public function showPromotionRequests(): void
     {
         $this->renderRequests(promotion: true);
     }
 
+    // Build the searchable, status-filtered and paginated request list for either separation or promotion.
     private function renderRequests(bool $promotion = false): void
     {
         [$organization, $branch] = $this->scope(self::HR_ROLES);
@@ -219,6 +231,7 @@ class EmployeeSeparationController extends BaseController
             + $this->viewLabels());
     }
 
+    // HTTP route /employee-separation-request (registered in the router).
     public function showRequest(array $params = []): void
     {
         $record = $this->authorizedRequest($params);
@@ -237,6 +250,7 @@ class EmployeeSeparationController extends BaseController
             'canCancel', 'canRevoke', 'hasArchive', 'csrfToken') + $this->viewLabels());
     }
 
+    // HTTP route /employee-separation-decide (registered in the router).
     public function decide(): void
     {
         [$organization, $branch] = $this->postScope(['hr_director']);
@@ -284,6 +298,7 @@ class EmployeeSeparationController extends BaseController
         $this->redirect($detail);
     }
 
+    // HTTP route /employee-separation-manage (registered in the router).
     public function manage(): void
     {
         $action = $this->postText('action');
@@ -322,6 +337,7 @@ class EmployeeSeparationController extends BaseController
         $this->redirect($result['status'] === 'deleted' ? '/employee-separation-requests' : $detail);
     }
 
+    // HTTP route /employee-separation-count (registered in the router).
     public function countPending(): void
     {
         AuthHelper::checkRole(['hr_director']);
@@ -344,6 +360,7 @@ class EmployeeSeparationController extends BaseController
         }
     }
 
+    // HTTP route /employee-separation-print (registered in the router).
     public function printRequest(array $params = []): void
     {
         $record = $this->authorizedRequest($params);
@@ -351,6 +368,7 @@ class EmployeeSeparationController extends BaseController
         $this->renderPrintable('employee-separation-print', compact('record') + $this->viewLabels());
     }
 
+    // Check the current role and organization/branch before viewing a request.
     private function authorizedRequest(array $params): array
     {
         [$organization, $branch] = $this->scope(self::HR_ROLES);
@@ -380,6 +398,7 @@ class EmployeeSeparationController extends BaseController
         return [$organization, $branch];
     }
 
+    // Validate role, branch, HTTP method and CSRF for every separation write.
     private function postScope(array $roles): array
     {
         $scope = $this->scope($roles);
@@ -435,6 +454,7 @@ class EmployeeSeparationController extends BaseController
         ];
     }
 
+    // Translate model errors into messages shown to the HR officer or director.
     private function domainMessage(DomainException $e): string
     {
         return match ($e->getMessage()) {

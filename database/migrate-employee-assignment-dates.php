@@ -1,4 +1,5 @@
 <?php
+// Update existing employee/separation assignment date storage and reconciliation used by ExperienceModel and EmployeeSeparation.
 
 use App\Config\Database;
 use App\Helpers\EthiopianDateHelper;

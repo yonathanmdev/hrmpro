@@ -1,4 +1,5 @@
 <?php
+// Organization archive table from OrgController::archiveList. archived-organization.js handles the restore dialog and request.
 use App\Helpers\EthiopianDateHelper; 
 $is_archived_organizations_page = true;
  ?>

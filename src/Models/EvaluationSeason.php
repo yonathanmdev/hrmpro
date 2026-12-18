@@ -1,4 +1,5 @@
 <?php
+// Evaluation period CRUD for EvaluationSettingsController. BranchEvaluationWindow associates each branch with a season.
 
 namespace App\Models;
 

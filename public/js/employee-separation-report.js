@@ -1,3 +1,4 @@
+// Render separation report charts from server-provided data and update period/dimension controls.
 (() => {
     const report = document.getElementById('separation-report');
     if (!report) return;
@@ -32,6 +33,7 @@
     const numericTicks = { beginAtZero: true, precision: 0, fontColor: '#405975' };
     const categoryTicks = { autoSkip: false, fontColor: '#405975', fontSize: 12, fontFamily: "'Abyssinica Report', Nyala, sans-serif" };
 
+    // Turn the report rows prepared by the server into the selected chart.
     function buildChart(canvas, type, rows) {
         const horizontal = type === 'horizontalBar';
         const datasets = horizontal ? [{
@@ -90,6 +92,7 @@
         : null;
 
     let distributionChart = null;
+    // Refresh the breakdown chart when the user selects a demographic or movement dimension.
     function updateDistribution() {
         const key = dimension.value;
         const rows = breakdowns[key] ?? [];

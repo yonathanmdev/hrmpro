@@ -1,4 +1,5 @@
 <?php
+// Route names for developer registration, annual leave, separation and benefits. Each entry maps URL to controller method and authentication requirement.
 // src/Routes/Teddyroutes.php
 
 return [
@@ -33,4 +34,20 @@ return [
     'employee-separation-print'    => ['EmployeeSeparationController', 'printRequest', true],
     'employee-separation-archive' => ['EmployeeArchiveController', 'show', true],
     'employee-separation-archive-file' => ['EmployeeArchiveController', 'attachment', true],
+    // Benefits menu and forms enter through these URLs. EmployeeBenefitsController handles reads and POST writes.
+    'employee-benefits'         => ['EmployeeBenefitsController', 'form', true],
+    'employee-benefits-submit'  => ['EmployeeBenefitsController', 'save', true],
+    'employee-benefits-list'    => ['EmployeeBenefitsController', 'list', true],
+    'employee-benefits-history' => ['EmployeeBenefitsController', 'employeeHistory', true],
+    'employee-benefits-edit'    => ['EmployeeBenefitsController', 'edit', true],
+    'employee-benefits-update'  => ['EmployeeBenefitsController', 'update', true],
+    'employee-benefits-remove'  => ['EmployeeBenefitsController', 'remove', true],
+    'employee-benefits-letter'  => ['EmployeeBenefitsController', 'letter', true],
+    'employee-benefits-letter-save' => ['EmployeeBenefitsController', 'saveLetter', true],
+    // Employee dossier: a scoped list, native Excel/ZIP export, PDF/print view and attachments.
+    'employee-dossier' => ['EmployeeDossierController', 'index', true],
+    'employee-dossier-export' => ['EmployeeDossierController', 'export', true],
+    'employee-dossier-print' => ['EmployeeDossierController', 'print', true],
+    'employee-dossier-file' => ['EmployeeDossierController', 'attachment', true],
+    'employee-dossier-letter' => ['EmployeeDossierController', 'letter', true],
 ];

@@ -1,4 +1,5 @@
 <?php
+// Employee guarantee search, registration, documents, release and detail queries. WarrantyController prepares forms and letter data.
 
 namespace App\Models;
 
@@ -35,6 +36,7 @@ class WarrantyModel
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
+    // Search eligible employees by name or identifier inside the caller's branch.
     public function autoSearch(string $term, string $organization, string $branch): array
     {
         $term = trim(preg_replace('/[\s፡]+/u', ' ', $term) ?? '');
@@ -61,6 +63,7 @@ class WarrantyModel
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
+    // Save the selected employee's guarantee record and metadata.
     public function saveWarrantyData(array $data, string $organization, string $branch): bool
     {
         $this->db->beginTransaction();
@@ -95,7 +98,7 @@ class WarrantyModel
         }
     }
 
-    public function getWarrantyDetails(string $id, string $organization, string $branch, ?string $employee = null): array|false
+    public function getWarrantyDetails(string $id, string $organization, string $branch, ?string $employee = null, bool $includeEmployeeHistory = false): array|false
     {
         $criteria = '';
         $params = [self::LETTER_TYPE, $id, $organization, $branch];
@@ -103,6 +106,9 @@ class WarrantyModel
             $criteria = ' AND e.uuid = ?';
             $params[] = $employee;
         }
+        // The scoped dossier can reproduce a historical warranty for a deleted employee.
+        // Existing warranty screens continue to use the normal eligible-employee condition.
+        $eligibility = $includeEmployeeHistory && $employee !== null ? '' : ' AND e.is_deleted IN (0, 3)';
         $stmt = $this->db->prepare(
             "SELECT w.*, EXISTS (
                  SELECT 1 FROM warranty prior
@@ -113,7 +119,7 @@ class WarrantyModel
              ) AS has_prior_warranty
              FROM warranty w
              INNER JOIN employee_records e ON e.uuid = w.emp_id
-             WHERE w.id = ? AND e.organization_id = ? AND e.branch_id = ? AND e.is_deleted IN (0, 3)
+             WHERE w.id = ? AND e.organization_id = ? AND e.branch_id = ?{$eligibility}
                 AND w.is_deleted = 0{$criteria}"
         );
         $stmt->execute($params);
@@ -146,6 +152,7 @@ class WarrantyModel
         return $stmt->fetch(PDO::FETCH_ASSOC);
     }
 
+    // Save a supporting warranty or release document and update the corresponding record status.
     public function attachDocument(
         string $id,
         string $employee,
@@ -200,6 +207,7 @@ class WarrantyModel
         }
     }
 
+    // Add linked warranty document information to the detail/letter record.
     private function withDocuments(array $record): array
     {
         $stmt = $this->db->prepare(

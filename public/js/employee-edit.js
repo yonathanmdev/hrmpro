@@ -1,3 +1,4 @@
+// Interactive employee edit form, field validation and changes before employee-edit-save reaches EmployeeRegistrationController.
 $(document).ready(function() {
     // Initialize form validation
     $('#employee-edit-form').validate({

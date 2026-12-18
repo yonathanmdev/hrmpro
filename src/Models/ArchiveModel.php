@@ -1,4 +1,5 @@
 <?php
+// Persists employee document archive metadata for ArchiveController and scholarship/archive views.
 namespace App\Models;
 use PDO;
 
