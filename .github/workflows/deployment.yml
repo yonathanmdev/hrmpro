@@ -1,25 +1,90 @@
-name: Deploy PHP App to cPanel
-
+name: Deploy HRM to hrm.ltbdev.com
 on:
   push:
-    branches:
-      - main
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: hrm-ltbdev-production
+  cancel-in-progress: false
 
 jobs:
-  ftp-deploy:
+  deploy:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-
+    timeout-minutes: 25
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Deploy via FTP
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.4
+      - uses: actions/checkout@v4
         with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          server-dir: /
-          exclude: |
-            /public/dist/**
-            /public/plugins/**
+          persist-credentials: false
+
+      - name: Prepare PHP release
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir release
+          git archive HEAD src views js public composer.json composer.lock | tar -x -C release
+          cd release
+          rm -rf public/{storage,uploads,backups,dist,plugins}
+          if find . \( -type l -o -name '.env*' -o -iname '*.sql' -o -name '*.log' -o -name error_log -o -iname '*.pem' -o -iname '*.key' \) -print -quit | grep -q .; then exit 1; fi
+          find src views public -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
+          composer install --no-dev --prefer-dist --no-progress --no-interaction --no-plugins --no-scripts --optimize-autoloader
+          test -s vendor/autoload.php
+          test -s public/index.php
+          sed -i 's|^RewriteBase .*|RewriteBase /public/|' public/.htaccess
+          cat > .htaccess <<'ROOT'
+          Options -Indexes
+          RewriteEngine On
+          RewriteRule ^\.well-known/(acme-challenge|pki-validation)/[a-zA-Z0-9._-]+$ - [L]
+          RewriteRule (^|/)\. - [F,L]
+          RewriteRule ^(src|vendor|views|database|storage|tests)(/|$) - [F,L,NC]
+          RewriteCond %{HTTPS} !=on
+          RewriteRule ^ https://hrm.ltbdev.com%{REQUEST_URI} [R=302,L]
+          RewriteCond %{DOCUMENT_ROOT}/.env !-s
+          RewriteRule ^ - [R=503,L]
+          RewriteRule ^public(/|$) - [L]
+          RewriteRule ^(.*)$ public/$1 [L]
+          ROOT
+          cat > rules <<'RULES'
+          Options -Indexes
+          RewriteEngine On
+          RewriteRule (^|/)\. - [F,L]
+          RewriteRule ^storage/backups(/|$) - [F,L,NC]
+          RewriteRule ^(storage|uploads)/.*\.(php[0-9]*|phtml|phar)(/|$) - [F,L,NC]
+          RULES
+          cat rules public/.htaccess > public/.htaccess.new
+          mv public/.htaccess.new public/.htaccess
+          rm rules
+          sudo apt-get update -qq
+          sudo apt-get install -y lftp
+
+      - name: Sync over verified explicit FTPS
+        env:
+          LFTP_PASSWORD: ${{ secrets.HRM_FTPS_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$LFTP_PASSWORD"
+          lftp <<'FTP'
+          set cmd:fail-exit yes
+          set net:max-retries 2
+          set net:timeout 20
+          set ftp:ssl-force yes
+          set ftp:ssl-protect-data yes
+          set ftp:ssl-protect-list yes
+          set ssl:verify-certificate yes
+          set ssl:check-hostname yes
+          open --env-password -u hrmdeploy@hrm.ltbdev.com ftp://acapulco.hostns.io
+          cd /
+          put release/.htaccess -o .htaccess
+          mkdir -p public
+          put release/public/.htaccess -o public/.htaccess
+          cd /
+          mirror --reverse --parallel=3 --no-perms --no-symlinks --exclude-glob .htaccess release/ /
+          get .htaccess -o check-rules
+          get public/index.php -o check-index.php
+          bye
+          FTP
+          cmp release/.htaccess check-rules
+          cmp release/public/index.php check-index.php
