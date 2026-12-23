@@ -136,7 +136,26 @@ $hireEth   = null;
 if ($hireStart) {
     $hp      = explode('-', $hireStart);
     $hireEth = EthiopianDateHelper::toEthCalendar($hp[2], $hp[1], $hp[0]);
+
+    // The current job ends at the start of active study leave for service calculations.
+    $regularExperiences[] = [
+        'company_name'    => $_SESSION['user']['branch_name'] ?? '',
+        'job_title'       => $employee['job_name'] ?? '',
+        'employment_type' => $employee['employment_situation'] ?? '',
+        'start_date'      => $hireStart,
+        'end_date'        => $activeLeave['start_date'] ?? null,
+    ];
 }
+
+$byStartDate = static fn(array $a, array $b): int => $a['start_date'] <=> $b['start_date'];
+usort($regularExperiences, $byStartDate);
+usort($delegateExperiences, $byStartDate);
+
+$employmentTypeLabels = [
+    'Full-time' => 'ቋሚ',
+    'Contract'  => 'ኮንትራት',
+];
+$generatedBy = trim(($_SESSION['user']['first_name'] ?? '') . ' ' . ($_SESSION['user']['father_name'] ?? ''));
 ?>
 <!DOCTYPE html>
 <html lang="am" dir="ltr"><head>
@@ -684,8 +703,13 @@ if ($hireStart) {
             display: flex;
             align-items: center;
             justify-content: space-between;
+            gap: 12px;
             min-height: var(--footer-h);
             background: var(--page-bg);
+        }
+        .generated-by {
+            font-size: 7pt;
+            overflow-wrap: anywhere;
         }
         .page-footer-right {
             font-size: 7.5pt;
@@ -1028,6 +1052,8 @@ if ($hireStart) {
 
             .print-footer {
                 margin-top: 20px;
+                break-before: avoid;
+                break-inside: avoid;
             }
 
             table,
@@ -1104,35 +1130,10 @@ if ($hireStart) {
             color: var(--ink);
         }
 
-        /* ═══════════════════════════════════════
-           SIGNATURE BLOCK
-        ═══════════════════════════════════════ */
+        /* Leave room below the greeting for the signer's stamp. */
         .signature-block {
-            margin: 8px 32px 0;
-            display: flex;
-            justify-content: flex-end;
+            padding-bottom: 18mm;
             page-break-inside: avoid;
-        }
-        .sig-col {
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-            min-width: 220px;
-            text-align: center;
-        }
-        .sig-line {
-            border-bottom: 1px solid var(--ink);
-            height: 32px;
-            margin-bottom: 4px;
-        }
-        .sig-label {
-            font-size: 9pt;
-            font-weight: 600;
-            color: var(--ink);
-        }
-        .sig-name {
-            font-size: 8pt;
-            color: var(--ink-muted);
         }
     </style>
 </head>
@@ -1328,172 +1329,47 @@ if ($hireStart) {
             <tbody>
 
             <?php
-            $counter = 1;
             $grandTotalDays = 0;
-            $grandDeducted  = 0;
-            ?>
-
-            <!-- ═══════════════════════════════
-                 MAIN EMPLOYMENT
-            ═══════════════════════════════ -->
-            <?php if (!empty($employee['date_of_employed'])): ?>
-
-                <?php
-                $expStart = $employee['date_of_employed'];
-
-                if ($isOnStudyLeave && $activeLeave) {
-                    $expEnd = $activeLeave['start_date'];
-
-                    $priorLeaves = array_values(array_filter(
-                        $studyLeaves,
-                        fn($l) => $l['start_date'] !== $activeLeave['start_date']
-                    ));
-                } else {
-                    $expEnd = $todayStr;
-                    $priorLeaves = $studyLeaves;
-                }
-
+            foreach ($regularExperiences as $i => $exp):
+                $expStart = $exp['start_date'];
+                $expEnd = $exp['end_date'] ?? null;
                 $rawDuration = calcDuration($expStart, $expEnd);
-
-                $net = calcNetExperience(
-                    $rawDuration['total_days'],
-                    $expStart,
-                    $expEnd,
-                    $priorLeaves
-                );
-
+                $net = calcNetExperience($rawDuration['total_days'], $expStart, $expEnd, $studyLeaves);
                 $grandTotalDays += $net['net_days'];
-                $grandDeducted  += $net['deducted_days'];
 
                 $sp = explode('-', $expStart);
                 $startEth = EthiopianDateHelper::toEthCalendar($sp[2], $sp[1], $sp[0]);
-
-                $ep = explode('-', $expEnd);
-                $endEth = EthiopianDateHelper::toEthCalendar($ep[2], $ep[1], $ep[0]);
-                ?>
-
+                $endEth = null;
+                if ($expEnd) {
+                    $ep = explode('-', $expEnd);
+                    $endEth = EthiopianDateHelper::toEthCalendar($ep[2], $ep[1], $ep[0]);
+                }
+                $type = $exp['employment_type'] ?? '';
+            ?>
                 <tr>
-                    <td class="center"><?= $counter++ ?></td>
-
-                    <td>
-                        <?= htmlspecialchars($_SESSION['user']['branch_name'] ?? '') ?>
-                    </td>
-
-                    <td>
-                        <strong><?= htmlspecialchars($employee['job_name'] ?? '') ?></strong>
-                    </td>
-                    <td><?= htmlspecialchars($employee['employment_situation'] ?? '') ?></td>
+                    <td class="center"><?= $i + 1 ?></td>
+                    <td><?= htmlspecialchars($exp['company_name'] ?? '') ?></td>
+                    <td><strong><?= htmlspecialchars($exp['job_title'] ?? '') ?></strong></td>
+                    <td><?= htmlspecialchars($employmentTypeLabels[$type] ?? $type) ?></td>
                     <td>
                         ከ<?= EthiopianDateHelper::getMonthName($startEth['month']) ?>
-                        <?= $startEth['day'] ?>
-                        <?= $startEth['year'] ?>
-
+                        <?= $startEth['day'] ?> <?= $startEth['year'] ?>
                         እስከ
-
-                        <?php if ($isOnStudyLeave && $activeLeave): ?>
-
+                        <?php if ($endEth): ?>
                             <?= EthiopianDateHelper::getMonthName($endEth['month']) ?>
-                            <?= $endEth['day'] ?>
-                            <?= $endEth['year'] ?>
-
+                            <?= $endEth['day'] ?> <?= $endEth['year'] ?>
                         <?php else: ?>
-
-                            <span class="badge-now"> <?= EthiopianDateHelper::getMonthName($todayEth['month']) ?> <?= $todayEth['day'] ?> <?= $todayEth['year'] ?></span>
-
+                            <span class="badge-now">
+                                <?= EthiopianDateHelper::getMonthName($todayEth['month']) ?>
+                                <?= $todayEth['day'] ?> <?= $todayEth['year'] ?>
+                            </span>
                         <?php endif; ?>
                     </td>
-
                     <td class="center">
                         <?= formatDurationBadges(daysToYMD($net['net_days'])) ?>
                     </td>
                 </tr>
-
-            <?php endif; ?>
-
-            <!-- ═══════════════════════════════
-                 EXTERNAL EXPERIENCES
-            ═══════════════════════════════ -->
-            <?php if (!empty($regularExperiences)): ?>
-
-                <?php foreach ($regularExperiences as $exp): ?>
-
-                    <?php
-                    $rawDuration = calcDuration(
-                        $exp['start_date'],
-                        $exp['end_date'] ?? null
-                    );
-
-                    $net = calcNetExperience(
-                        $rawDuration['total_days'],
-                        $exp['start_date'],
-                        $exp['end_date'] ?? null,
-                        $studyLeaves
-                    );
-
-                    $grandTotalDays += $net['net_days'];
-                    $grandDeducted  += $net['deducted_days'];
-
-                    $sp = explode('-', $exp['start_date']);
-                    $startEth = EthiopianDateHelper::toEthCalendar($sp[2], $sp[1], $sp[0]);
-
-                    $endEth = null;
-
-                    if (!empty($exp['end_date'])) {
-                        $ep = explode('-', $exp['end_date']);
-                        $endEth = EthiopianDateHelper::toEthCalendar($ep[2], $ep[1], $ep[0]);
-                    }
-                    ?>
-
-                    <tr>
-
-                        <td class="center"><?= $counter++ ?></td>
-
-                        <td>
-                            <?= htmlspecialchars($exp['company_name'] ?? '') ?>
-                        </td>
-
-                        <td>
-                            <strong><?= htmlspecialchars($exp['job_title'] ?? '') ?></strong>
-                        </td>
-  <?php
-$employmentTypeLabels = [
-    'Full-time' => 'ቋሚ',
-    'Contract'  => 'ኮንትራት',
-    'Delegate'  => 'ውክልና',
-];
-?>
-
-<td><?= htmlspecialchars($employmentTypeLabels[$exp['employment_type']] ?? $exp['employment_type'] ?? '') ?></td>
-
-                        <td>
-                            ከ<?= EthiopianDateHelper::getMonthName($startEth['month']) ?>
-                            <?= $startEth['day'] ?>
-                            <?= $startEth['year'] ?>
-
-                            እስከ
-
-                            <?php if ($endEth): ?>
-
-                                <?= EthiopianDateHelper::getMonthName($endEth['month']) ?>
-                                <?= $endEth['day'] ?>
-                                <?= $endEth['year'] ?>
-
-                            <?php else: ?>
-
-                                <span class="badge-now"> <?= EthiopianDateHelper::getMonthName($todayEth['month']) ?> <?= $todayEth['day'] ?> <?= $todayEth['year'] ?></span>
-
-                            <?php endif; ?>
-                        </td>
-
-                        <td class="center">
-                            <?= formatDurationBadges(daysToYMD($net['net_days'])) ?>
-                        </td>
-
-                    </tr>
-
-                <?php endforeach; ?>
-
-            <?php endif; ?>
+            <?php endforeach; ?>
 
             </tbody>
         </table>
@@ -1619,21 +1495,17 @@ $employmentTypeLabels = [
 
     <?php endif; ?>
 
-    <!-- ══ GREETING ══ -->
-    <p class="closing-greeting">ከሰላምታ ጋር፣</p>
-
     <!-- ══ SIGNATURE BLOCK ══ -->
     <div class="signature-block">
-        <div class="sig-col">
-            <div class="sig-line"></div>
-            <div class="sig-label"><?= $_SESSION['user']['first_name'].' '.$_SESSION['user']['father_name'] ?></div>
-        </div>
+        <p class="closing-greeting">ከሰላምታ ጋር፣</p>
     </div><!-- /.signature-block -->
 
     <!-- ══ PRINT FOOTER ══ -->
     <div class="print-footer">
         <div class="page-footer">
-
+            <?php if ($generatedBy !== ''): ?>
+                <small class="generated-by" lang="en">Generated by <?= htmlspecialchars($generatedBy) ?></small>
+            <?php endif; ?>
             <span class="page-footer-center">
                 <?php if (!empty($_SESSION['user']['phone_number'])): ?>
                     <span>&#x260E; <?= htmlspecialchars($_SESSION['user']['phone_number']) ?></span>

@@ -6,15 +6,16 @@ use App\Models\User;
 use App\Models\Position;
 use App\Models\EmployeeGuarantor;
 use App\Helpers\AuthHelper;
+use App\Helpers\UploadLimits;
 use Ramsey\Uuid\Uuid;
 use \App\Traits\FileUploadTrait;
 class EmployeeRegistrationController extends BaseController {
     use FileUploadTrait;
 
     private const EMPLOYEE_FILES = [
-        'employee_image' => ['images', 'የሰራተኛው ፎቶ', 5],
-        'employee_file201' => ['documents', 'የ201 ፋይል', 150],
-        'guarantor_letter' => ['documents', 'የተያዥ ደብዳቤ', 150],
+        'employee_image' => ['images', 'የሰራተኛው ፎቶ'],
+        'employee_file201' => ['documents', 'የ201 ፋይል'],
+        'guarantor_letter' => ['documents', 'የተያዥ ደብዳቤ'],
     ];
 
     public function showForm() {
@@ -100,7 +101,7 @@ class EmployeeRegistrationController extends BaseController {
         'params'        => $params,   // ← add this
         'source'        => $source,   // ← add this for convenience,
         'guarantor'     => $guarantor, // ← add guarantor data
-        'uploadLimits'  => $this->employeeUploadLimits(),
+        'uploadLimits'  => UploadLimits::employeeForm(),
     ];
 
         $this->render('employee-edit', $data);
@@ -334,40 +335,13 @@ public function handleEdit($params = []) {
     exit();
 }
 
-    private function employeeUploadLimits(): array {
-        $fileLimit = $this->iniSizeInBytes('upload_max_filesize') ?: PHP_INT_MAX;
-        $limits = ['post' => $this->iniSizeInBytes('post_max_size')];
-        foreach (self::EMPLOYEE_FILES as $field => [, , $maxMB]) {
-            $limits[$field] = min($maxMB * 1024 * 1024, $fileLimit);
-        }
-        return $limits;
-    }
-
     private function checkEmployeeUploads(string $redirectUrl): void {
-        // PHP discards both $_POST and $_FILES when the request exceeds post_max_size.
-        $limits = $this->employeeUploadLimits();
-        if ($limits['post'] > 0 && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > $limits['post']) {
-            $maxMB = $limits['post'] / 1024 / 1024;
-            $_SESSION['error'] = "የቅጹና የፋይሎቹ አጠቃላይ መጠን ከ{$maxMB} MB በልጧል። እባክዎ የፋይሎቹን መጠን ይቀንሱና እንደገና ይሞክሩ።";
-            header("Location: " . $redirectUrl);
-            exit();
-        }
-
+        $error = UploadLimits::postError();
         foreach (self::EMPLOYEE_FILES as $field => [, $label]) {
-            $file = $_FILES[$field] ?? [];
-            $error = $file['error'] ?? UPLOAD_ERR_NO_FILE;
-            if ($error === UPLOAD_ERR_NO_FILE) {
-                continue;
-            }
-            if (in_array($error, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)
-                || ($file['size'] ?? 0) > $limits[$field]) {
-                $maxMB = $limits[$field] / 1024 / 1024;
-                $_SESSION['error'] = "{$label} ከ{$maxMB} MB መብለጥ የለበትም።";
-            } elseif ($error !== UPLOAD_ERR_OK) {
-                $_SESSION['error'] = "{$label} መጫን አልተቻለም። እባክዎ እንደገና ይሞክሩ።";
-            } else {
-                continue;
-            }
+            $error ??= UploadLimits::fileError($_FILES[$field] ?? [], UploadLimits::employeeBytes($field), $label);
+        }
+        if ($error !== null) {
+            $_SESSION['error'] = $error;
             header("Location: " . $redirectUrl);
             exit();
         }
@@ -382,7 +356,7 @@ public function handleEdit($params = []) {
                 continue;
             }
 
-            $fileName = $this->uploadFile($field, $folder);
+            $fileName = $this->uploadFile($field, $folder, UploadLimits::employeeBytes($field));
             if ($fileName === null) {
                 $this->cleanupFiles($uploads);
                 $_SESSION['error'] = "{$label} ማስቀመጥ አልተቻለም። የፋይሉን አይነት ያረጋግጡና እንደገና ይሞክሩ።";
@@ -392,21 +366,6 @@ public function handleEdit($params = []) {
             $uploads[$field] = $fileName;
         }
         return $uploads;
-    }
-
-    private function iniSizeInBytes(string $setting): int {
-        $value = trim(ini_get($setting));
-        if (function_exists('ini_parse_quantity')) {
-            return ini_parse_quantity($value);
-        }
-
-        // PHP 8.1 has no ini_parse_quantity().
-        return (int) $value * match (strtolower(substr($value, -1))) {
-            'g' => 1024 ** 3,
-            'm' => 1024 ** 2,
-            'k' => 1024,
-            default => 1,
-        };
     }
 
     public function handleRegistration() {
@@ -788,7 +747,7 @@ $jobs = [];
             'employees' => $employees,
         ];
 
-        $data['uploadLimits'] = $this->employeeUploadLimits();
+        $data['uploadLimits'] = UploadLimits::employeeForm();
         $this->render('employee-registration', $data);
     }
 public function showOnBoardingForm($params = []) {

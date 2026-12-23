@@ -14,7 +14,8 @@ $is_employee_edit_page = true; ?>
       </div>
 
       <div class="card-body">
-        <form action="<?= rtrim($_ENV['BASE_URL'], '/') ?>/employee-edit-save" method="POST" enctype="multipart/form-data" id="employee-edit-form">
+        <form action="<?= rtrim($_ENV['BASE_URL'], '/') ?>/employee-edit-save" method="POST" enctype="multipart/form-data" id="employee-edit-form"
+              data-post-max-bytes="<?= $uploadLimits['post'] ?>">
           <input type="hidden" name="uuid" value="<?= htmlspecialchars($employee['uuid'] ?? '') ?>">
 <input type="hidden" name="source" value="<?= htmlspecialchars($source) ?>">         <div class="row">
             <div class="col-md-4">
@@ -281,7 +282,9 @@ $empethDate = EthiopianDateHelper::toEthCalendar($empdateParts[2], $empdateParts
             <div class="form-group">
                 <label for="edit_guarantor_letter">የተያዥ ደብዳቤ</label>
                 <input type="file" class="form-control-file" id="edit_guarantor_letter" name="guarantor_letter"
+                       data-rule-filesize="<?= $uploadLimits['guarantor_letter'] ?>"
                        accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png">
+                <small class="form-text text-muted">ከፍተኛ መጠን: <?= $uploadLimits['guarantor_letter'] / 1024 / 1024 ?> MB</small>
                 <?php if (!empty($guarantor['guarantor_letter'])): ?>
                     <small class="form-text text-muted">አሁን ያለው ፋይል:
                         <a href="<?= rtrim($_ENV['BASE_URL'], '/') ?>?action=serve-file&file=<?= urlencode($guarantor['guarantor_letter']) ?>&type=guarantor"
@@ -297,7 +300,9 @@ $empethDate = EthiopianDateHelper::toEthCalendar($empdateParts[2], $empdateParts
             <div class="col-md-4">
               <div class="form-group">
                 <label for="employee_image">ፎቶ</label>
-                <input type="file" class="form-control-file" id="employee_image" name="employee_image" accept="image/*">
+                <input type="file" class="form-control-file" id="employee_image" name="employee_image" accept="image/*"
+                       data-rule-filesize="<?= $uploadLimits['employee_image'] ?>">
+                <small class="form-text text-muted">ከፍተኛ መጠን: <?= $uploadLimits['employee_image'] / 1024 / 1024 ?> MB</small>
                 <?php if (!empty($employee['employee_image'])): ?>
                   <small class="form-text text-muted">አሁን የሆነ ፎቶ: 
                     <a href="<?= rtrim($_ENV['BASE_URL'], '/') ?>?action=serve-file&file=<?= htmlspecialchars($employee['employee_image']) ?>&type=image" target="_blank">ተመልክት</a></small>
@@ -307,7 +312,9 @@ $empethDate = EthiopianDateHelper::toEthCalendar($empdateParts[2], $empdateParts
             <div class="col-md-4">
               <div class="form-group">
                 <label for="employee_file201">የት/ት ማስረጃ እና ሌሎች</label>
-                <input type="file" class="form-control-file" id="employee_file201" name="employee_file201">
+                <input type="file" class="form-control-file" id="employee_file201" name="employee_file201"
+                       data-rule-filesize="<?= $uploadLimits['employee_file201'] ?>">
+                <small class="form-text text-muted">ከፍተኛ መጠን: <?= $uploadLimits['employee_file201'] / 1024 / 1024 ?> MB</small>
                 <?php if (!empty($employee['employee_file201'])): ?>
           <small class="form-text text-muted"> አሁን የሆነ ፋይል:
           <a href="<?= rtrim($_ENV['BASE_URL'], '/') ?>?action=serve-file&file=<?= htmlspecialchars($employee['employee_file201']) ?>&type=document" target="_blank">ተመልክት</a>

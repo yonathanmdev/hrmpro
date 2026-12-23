@@ -295,6 +295,7 @@ $empethDate = EthiopianDateHelper::toEthCalendar($empdateParts[2], $empdateParts
         <input type="file" class="form-control-file" id="edit_guarantor_letter" name="guarantor_letter"
                data-rule-filesize="<?= $uploadLimits['guarantor_letter'] ?>"
                accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png">
+        <small class="form-text text-muted">ከፍተኛ መጠን: <?= $uploadLimits['guarantor_letter'] / 1024 / 1024 ?> MB</small>
 
         <?php if (!empty($guarantor['guarantor_letter'])): ?>
             <small class="form-text text-muted">አሁን ያለው ፋይል:
@@ -316,6 +317,7 @@ $empethDate = EthiopianDateHelper::toEthCalendar($empdateParts[2], $empdateParts
                 <input type="file" class="form-control-file" id="employee_image" name="employee_image"
                        data-rule-filesize="<?= $uploadLimits['employee_image'] ?>"
                        accept="image/jpeg,image/png,.jpg,.jpeg,.png">
+                <small class="form-text text-muted">ከፍተኛ መጠን: <?= $uploadLimits['employee_image'] / 1024 / 1024 ?> MB</small>
                 <?php if (!empty($employee['employee_image'])): ?>
                   <small class="form-text text-muted">አሁን የሆነ ፎቶ: 
                     <a href="<?= rtrim($_ENV['BASE_URL'], '/') ?>/serve-file?file=<?= urlencode($employee['employee_image']) ?>&type=image" target="_blank">ተመልክት</a></small>
@@ -328,6 +330,7 @@ $empethDate = EthiopianDateHelper::toEthCalendar($empdateParts[2], $empdateParts
                 <input type="file" class="form-control-file" id="employee_file201" name="employee_file201"
                        data-rule-filesize="<?= $uploadLimits['employee_file201'] ?>"
                        accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png">
+                <small class="form-text text-muted">ከፍተኛ መጠን: <?= $uploadLimits['employee_file201'] / 1024 / 1024 ?> MB</small>
                 <?php if (!empty($employee['employee_file201'])): ?>
           <small class="form-text text-muted"> አሁን የሆነ ፋይል:
           <a href="<?= rtrim($_ENV['BASE_URL'], '/') ?>/serve-file?file=<?= urlencode($employee['employee_file201']) ?>&type=document" target="_blank">ተመልክት</a>

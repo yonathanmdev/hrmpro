@@ -209,6 +209,7 @@ $is_employee_scholarship_page = true;
                   <input type="file" name="scholarship_file" class="custom-file-input" id="attachment" accept=".pdf,.jpg,.jpeg,.png">
                   <label class="custom-file-label" for="attachment">ፋይል ይምረጡ (PDF/Image)...</label>
                 </div>
+                <small class="text-muted">ከፍተኛ መጠን: <?= \App\Helpers\UploadLimits::defaultBytes() / 1024 / 1024 ?> MB</small>
               </div>
             </div>
           </div>
@@ -424,35 +425,16 @@ document.addEventListener('DOMContentLoaded', function () {
                     isValid = false;
                 }
             }
-            
-            // File is optional in historical mode - only validate if provided
-            const file = $('#attachment')[0].files[0];
-            if (file) {
-                const allowed = ['application/pdf', 'image/jpeg', 'image/png', 'image/jpg'];
-                if (!allowed.includes(file.type)) {
-                    showError('#attachment', 'እባክዎ PDF ወይም ምስል (JPG, PNG) ፋይል ብቻ ይምረጡ።');
-                    isValid = false;
-                } else if (file.size > 5 * 1024 * 1024) {
-                    showError('#attachment', 'የፋይል መጠን ከ5MB መብለጥ የለበትም።');
-                    isValid = false;
-                }
-            }
-        } else {
-            // Validate file is required for active records
-            const file = $('#attachment')[0].files[0];
-            if (!file) {
-                showError('#attachment', 'እባክዎ የትምህርት እድል ሰነድ ይምረጡ።');
-                isValid = false;
-            } else {
-                const allowed = ['application/pdf', 'image/jpeg', 'image/png', 'image/jpg'];
-                if (!allowed.includes(file.type)) {
-                    showError('#attachment', 'እባክዎ PDF ወይም ምስል (JPG, PNG) ፋይል ብቻ ይምረጡ።');
-                    isValid = false;
-                } else if (file.size > 5 * 1024 * 1024) {
-                    showError('#attachment', 'የፋይል መጠን ከ5MB መብለጥ የለበትም።');
-                    isValid = false;
-                }
-            }
+        }
+
+        const file = $('#attachment')[0].files[0];
+        const allowed = ['application/pdf', 'image/jpeg', 'image/png', 'image/jpg'];
+        if (!file && !isHistorical) {
+            showError('#attachment', 'እባክዎ የትምህርት እድል ሰነድ ይምረጡ።');
+            isValid = false;
+        } else if (file && !allowed.includes(file.type)) {
+            showError('#attachment', 'እባክዎ PDF ወይም ምስል (JPG, PNG) ፋይል ብቻ ይምረጡ።');
+            isValid = false;
         }
         
         return isValid;

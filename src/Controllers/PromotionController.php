@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Models\Position;
 use App\Models\EmployeeGuarantor;
 use App\Helpers\AuthHelper;
+use App\Helpers\UploadLimits;
 use Ramsey\Uuid\Uuid;
 use \App\Traits\FileUploadTrait;
 class PromotionController extends BaseController {
@@ -60,6 +61,7 @@ class PromotionController extends BaseController {
         'params'        => $params,   // ← add this
         'source'        => $source,   // ← add this for convenience,
         'guarantor'     => $guarantor, // ← add guarantor data
+        'uploadLimits'  => UploadLimits::employeeForm(),
     ];
 
         $this->render('employee-promotion', $data);

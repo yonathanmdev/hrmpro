@@ -2,6 +2,7 @@
 
 namespace App\Traits;
 
+use App\Helpers\UploadLimits;
 use App\Helpers\UploadOptimizer;
 
 trait FileUploadTrait
@@ -18,7 +19,7 @@ trait FileUploadTrait
         ],
     ];
 
-    protected function uploadFile(string $inputName, string $path): ?string
+    protected function uploadFile(string $inputName, string $path, ?int $maxBytes = null): ?string
     {
         $upload = $_FILES[$inputName] ?? [];
         $error = $upload['error'] ?? UPLOAD_ERR_NO_FILE;
@@ -28,6 +29,11 @@ trait FileUploadTrait
                 error_log("Upload error ({$inputName}): {$error}");
             }
 
+            return null;
+        }
+
+        // Enforce the limit on the original upload, before storage or optimization.
+        if (UploadLimits::fileError($upload, $maxBytes ?? UploadLimits::defaultBytes()) !== null) {
             return null;
         }
 
