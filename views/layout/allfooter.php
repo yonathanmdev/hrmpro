@@ -257,6 +257,26 @@ function myAsset($path) {
 </script>
 <script src="<?= myAsset('js/all-userdefined-notifications.js') ?>"></script>
     <?php endif; ?>
+<?php if (empty($is_employee_registration_page) && empty($is_employee_edit_page)): ?>
+<script nonce="<?= $GLOBALS['nonce'] ?>">
+  // Clear oversized selections before file labels and upload buttons update.
+  document.addEventListener('change', function (event) {
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement) || input.type !== 'file') return;
+
+    const maxBytes = <?= \App\Helpers\UploadLimits::defaultBytes() ?>;
+    if (!Array.from(input.files).some(file => file.size > maxBytes)) return;
+
+    input.value = '';
+    const message = `ፋይሉ ከ${maxBytes / 1024 / 1024} MB ስለሚበልጥ አልተያያዘም። እባክዎ አነስተኛ ፋይል ይምረጡ።`;
+    if (window.Swal) {
+      Swal.fire({ icon: 'warning', text: message });
+    } else {
+      window.alert(message);
+    }
+  }, true);
+</script>
+<?php endif; ?>
 <script nonce="<?php echo $GLOBALS['nonce']; ?>">
 $(function () {
   bsCustomFileInput.init();
