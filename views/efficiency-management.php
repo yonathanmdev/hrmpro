@@ -1,3 +1,4 @@
+<?php /* HrBscPlanController::indexEfficency supplies evaluation windows and efficiency file records. Use this view for form and table changes; EfficiencyFileModel stores records. */ ?>
 <style>
     .bsc-page { font-family: 'Segoe UI', sans-serif; }
 

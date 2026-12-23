@@ -1,4 +1,5 @@
 <?php
+// Printable employee age distribution supplied by ReportController and ReportModel::getAgeSummary.
 use App\Helpers\EthiopianDateHelper; 
 $is_report_view_page = true;
 $branchId = $branchId ?? ($_SESSION['user']['branch_id'] ?? null);
@@ -25,7 +26,7 @@ $orderedRanges = [
 // ለቁልቁል ጠቅላላ ድምር ማጠራቀሚያዎች
 $grand_p_m = 0; $grand_p_f = 0;
 $grand_t_m = 0; $grand_t_f = 0;
-$grand_all = 0;
+$grand_all_m = $grand_all_f = $grand_all = 0;
 
 
 // የባለሙያ መረጃ
@@ -83,17 +84,19 @@ $today      = date('Y-m-d');
           $row_perm_total = $p_male + $p_female;
           $row_temp_total = $t_male + $t_female;
           
-          $row_grand_male   = $p_male + $t_male;
-          $row_grand_female = $p_female + $t_female;
-          $row_grand_total  = $row_perm_total + $row_temp_total;
+          $row_grand_male   = $reportData[$key]['total_male'] ?? 0;
+          $row_grand_female = $reportData[$key]['total_female'] ?? 0;
+          $row_grand_total  = $reportData[$key]['total_count'] ?? 0;
 
           // የቁልቁል ድምሮች ማጠራቀሚያ
           $grand_p_m += $p_male;   $grand_p_f += $p_female;
           $grand_t_m += $t_male;   $grand_t_f += $t_female;
+          $grand_all_m += $row_grand_male;
+          $grand_all_f += $row_grand_female;
           $grand_all += $row_grand_total;
 
           // ዳታ ከሌለው መስመሩን እንዳያጨናንቅ ታልፎ ይሄዳል (ባዶ መስመር እንዳይኖር)
-          if($p_male == 0 && $p_female == 0 && $t_male == 0 && $t_female == 0) continue;
+          if ($row_grand_total === 0) continue;
 
           $bg = ($index % 2 == 0) ? 'background-color: #f9f9f9;' : '';
       ?>
@@ -126,8 +129,8 @@ $today      = date('Y-m-d');
         <td style="text-align: center; border: 1px solid #bcbebf;"><?= $grand_t_f ?></td>
         <td style="text-align: center; background-color: #d6d8db; border: 1px solid #bcbebf;"><?= $grand_t_m + $grand_t_f ?></td>
         
-        <td style="text-align: center; color: #0056b3; border: 1px solid #bcbebf;"><?= $grand_p_m + $grand_t_m ?></td>
-        <td style="text-align: center; color: #28a745; border: 1px solid #bcbebf;"><?= $grand_p_f + $grand_t_f ?></td>
+        <td style="text-align: center; color: #0056b3; border: 1px solid #bcbebf;"><?= $grand_all_m ?></td>
+        <td style="text-align: center; color: #28a745; border: 1px solid #bcbebf;"><?= $grand_all_f ?></td>
         <td style="text-align: center; color: #dc3545; background-color: #c8cbcf; border: 1px solid #bcbebf;"><?= $grand_all ?></td>
       </tr>
     </tbody>

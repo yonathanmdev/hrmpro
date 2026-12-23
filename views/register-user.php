@@ -1,4 +1,4 @@
-   <?php $is_register_user_page = true; ?>
+   <?php /* UserController::showRegisterForm supplies roles, organizations/branches and account records. register-user.js and edit-user.js support the form and actions. */ $is_register_user_page = true; ?>
 <!-- Main content -->
 <section class="content">
   <div class="container-fluid">
@@ -232,10 +232,10 @@ echo htmlspecialchars($roleMap[$role] ?? 'ባለሙያ');
         <!-- Footer -->
           <div class="modal-footer justify-content-between">
           <button type="button" class="btn btn-default btn-sm" data-dismiss="modal">
-            ዝጋ
+            <i class="fas fa-times mr-1" aria-hidden="true"></i> ዝጋ
           </button>
           <button type="submit" class="btn btn-primary btn-sm">
-            መዝግብ
+            <i class="fas fa-save mr-1" aria-hidden="true"></i> መዝግብ
           </button>
         </div>
 
@@ -264,14 +264,10 @@ document.addEventListener('click', function (e) {
 
     fetch(`${BASE_URL}/admin-reset-password`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
         body: JSON.stringify({ user_id: userId, channel: channel })
     })
-    .then(async res => {
-        const text = await res.text();
-        console.log('HTTP', res.status, text);   // <-- this is what we need
-        return JSON.parse(text);
-    })
+    .then(res => res.json())
     .then(data => {
         if (data.status === 'success') {
             alert(data.message);

@@ -1,4 +1,5 @@
 <?php
+// Employee entry, position assignment, profile/edit, onboarding approval and deletion approval/restoration. EmployeeRegistration owns persistence; FileUploadTrait handles documents.
 namespace App\Controllers;
 use DateTime;
 use App\Models\EmployeeRegistration;
@@ -18,6 +19,7 @@ class EmployeeRegistrationController extends BaseController {
         'guarantor_letter' => ['documents', 'የተያዥ ደብዳቤ'],
     ];
 
+    // HTTP route /employee-active (registered in the router).
     public function showForm() {
          AuthHelper::checkRole(['hr_director', 'hr_officer']);
         $user = $_SESSION['user'] ?? [];
@@ -47,6 +49,7 @@ class EmployeeRegistrationController extends BaseController {
     }
 
 
+    // HTTP route /employee-edit (registered in the router).
     public function showEditForm($params = []){
    
            AuthHelper::checkRole(['hr_director', 'hr_officer']);
@@ -107,6 +110,7 @@ class EmployeeRegistrationController extends BaseController {
         $this->render('employee-edit', $data);
     }
 
+// HTTP route /employee-edit-save (registered in the router).
 public function handleEdit($params = []) {
     AuthHelper::checkRole(['hr_director', 'hr_officer']);
 
@@ -138,13 +142,6 @@ public function handleEdit($params = []) {
         exit();
     }
 
-    $validationErrors = $this->validateEmployeeData($_POST);
-    if (!empty($validationErrors)) {
-        $_SESSION['error'] = implode('<br>', $validationErrors);
-        header("Location: " . $redirectUrl);
-        exit();
-    }
-
     $employeeModel   = new EmployeeRegistration($this->db);
     $currentEmployee = $employeeModel->getEmployeeByUuid($uuid);
 
@@ -154,8 +151,26 @@ public function handleEdit($params = []) {
         exit();
     }
 
+    $approvedAssignmentStart = $currentEmployee['approved_assignment_start_date'] ?? null;
+    $validationData = $_POST;
+    if ($approvedAssignmentStart) {
+        $validationData['date_of_employed'] = $currentEmployee['original_hire_date'] ?? $currentEmployee['date_of_employed'];
+    }
+    $validationErrors = $this->validateEmployeeData($validationData);
+    if (!empty($validationErrors)) {
+        $_SESSION['error'] = implode('<br>', $validationErrors);
+        header("Location: " . $redirectUrl);
+        exit();
+    }
+
     $oldJobId   = $currentEmployee['job_property_id'];
     $newJobId   = trim($_POST['job_property_id'] ?? '');
+    $expectedJobId = $_POST['original_job_property_id'] ?? $oldJobId;
+    if ($expectedJobId !== $oldJobId || ($currentEmployee['status'] === 'inactive' && $newJobId !== $oldJobId)) {
+        $_SESSION['error'] = 'የሠራተኛውን የመደብ መረጃ ከፍተው ያረጋግጡ።';
+        header("Location: " . $redirectUrl);
+        exit();
+    }
     $employeeId = trim($currentEmployee['employee_id']);
 
     $uploads = [];
@@ -214,7 +229,7 @@ public function handleEdit($params = []) {
 
         // ── Build $data ───────────────────────────────────────────────────────
         $data = [
-            'employee_id'           => trim($position['job_identifier_no']),
+            'employee_id'           => $oldJobId === $newJobId ? $employeeId : trim($position['job_identifier_no']),
             'pension_number'        => trim($_POST['pension_number'] ?? '') ?: null,
             'first_name'            => trim($_POST['first_name'] ?? ''),
             'father_name'           => trim($_POST['father_name'] ?? ''),
@@ -225,7 +240,7 @@ public function handleEdit($params = []) {
             'phone_number'          => trim($_POST['phone_number'] ?? '') ?: null,
             'yegabcha_huneta'       => trim($_POST['yegabcha_huneta'] ?? ''),
             'job_property_id'       => $newJobId,
-            'date_of_employed'      => trim($_POST['date_of_employed'] ?? '') ?: null,
+            'date_of_employed'      => $approvedAssignmentStart ?? (trim($_POST['date_of_employed'] ?? '') ?: null),
             'level_of_education'    => trim($_POST['level_of_education'] ?? ''),
             'department'            => trim($_POST['department'] ?? '') ?: null,
             'employment_situation'  => trim($_POST['employment_situation'] ?? ''),
@@ -243,7 +258,7 @@ public function handleEdit($params = []) {
         ];
 
         $removeGuarantor = !$needsGuarantor && !empty($existingGuarantor);
-        $saved = $employeeModel->updateEmployee($uuid, $data, $guarantorData, $removeGuarantor);
+        $saved = $employeeModel->updateEmployee($uuid, $data, $guarantorData, $removeGuarantor, $expectedJobId);
     } catch (\PDOException $e) {
         error_log("Employee Edit Error: " . $e->getMessage());
         $saved = false;
@@ -335,6 +350,7 @@ public function handleEdit($params = []) {
     exit();
 }
 
+    // Check the submitted document sizes and upload status before storing the files.
     private function checkEmployeeUploads(string $redirectUrl): void {
         $error = UploadLimits::postError();
         foreach (self::EMPLOYEE_FILES as $field => [, $label]) {
@@ -348,6 +364,7 @@ public function handleEdit($params = []) {
     }
 
     // Required fields have already been checked. Only an omitted file can keep its old value.
+    // Use the shared upload handling and record stored paths for registration/edit.
     private function storeEmployeeUploads(bool $needsGuarantor, string $redirectUrl): array {
         $uploads = [];
         foreach (self::EMPLOYEE_FILES as $field => [$folder, $label]) {
@@ -368,6 +385,7 @@ public function handleEdit($params = []) {
         return $uploads;
     }
 
+    // HTTP route /employee-registration-save (registered in the router).
     public function handleRegistration() {
     AuthHelper::checkRole(['hr_director', 'hr_officer']);
 
@@ -548,6 +566,7 @@ if (!preg_match('/^[0-9]{10}$/', $guarantorPhone)) {
     }
 
 
+    // Validate employee profile fields before storing employee/job information.
     private function validateEmployeeData(array $data): array {
         $errors = [];
 
@@ -674,6 +693,7 @@ if (!preg_match('/^[0-9]{10}$/', $guarantorPhone)) {
 
         return $errors;
     }
+    // HTTP route /employee-views (registered in the router).
     public function employeeDetails($params = []) {
            AuthHelper::checkRole(['hr_director', 'hr_officer']);
         $uuid = $params['uuid'] ?? $_GET['uuid'] ?? null;
@@ -712,6 +732,7 @@ $guarantorModel = new EmployeeGuarantor($this->db);
 
         $this->render('employee-views', $data);
     }
+ // HTTP route /onBoardingEmployees (registered in the router).
  public function onboardingEmployees() {
     $user = $_SESSION['user'] ?? [];
     $organizationId = $user['organization_id'] ?? null;
@@ -724,6 +745,7 @@ $guarantorModel = new EmployeeGuarantor($this->db);
     echo json_encode(['count' => $count]);
     exit(); // <-- add this to stop any extra output
 }
+ // HTTP route /employee-registration (registered in the router).
  public function listofOnboardingEmployees() {
          AuthHelper::checkRole(['hr_director', 'hr_officer']);
         $user = $_SESSION['user'] ?? [];
@@ -750,6 +772,7 @@ $jobs = [];
         $data['uploadLimits'] = UploadLimits::employeeForm();
         $this->render('employee-registration', $data);
     }
+// HTTP route /employee-onboarding-views (registered in the router).
 public function showOnBoardingForm($params = []) {
            AuthHelper::checkRole(['hr_director', 'hr_officer']);
         $uuid = $params['uuid'] ?? $_GET['uuid'] ?? null;
@@ -789,6 +812,7 @@ public function showOnBoardingForm($params = []) {
         $this->render('employee-onboarding-views', $data);
     }
     
+     // HTTP route /employee-onboadring-approve (registered in the router).
      public function handleOnboardingApproval() {
            AuthHelper::checkRole(['hr_director']);
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -839,6 +863,7 @@ public function showOnBoardingForm($params = []) {
 // ================================================================
     // STAGE 1 — Officer requests deletion
     // ================================================================
+    // HTTP route /request-employee-deletion (registered in the router).
     public function requestDeletion($params = []): void
     {
         AuthHelper::checkRole(['hr_officer', 'hr_director']);
@@ -883,30 +908,21 @@ public function showOnBoardingForm($params = []) {
         }
 
         $model           = new EmployeeRegistration($this->db);
-        $currentEmployee = $model->getEmployeeByUuid($uuid);
+        $currentEmployee = $model->findDeletionEmployee($uuid, $organizationId, $branchId);
 
-        if (!$currentEmployee) {
+        if (!$currentEmployee || !in_array((int) $currentEmployee['is_deleted'], [0, 3], true)) {
             echo json_encode([
                 'status'  => 'error',
-                'message' => 'ሰራተኛ አልተገኘም።'
-            ]);
-            return;
-        }
-
-        if ($currentEmployee['is_deleted'] !== 0) {
-            echo json_encode([
-                'status'  => 'error',
-                'message' => 'ሰራተኛው አስቀድሞ ለመሰረዝ ቀርቧል።'
+                'message' => 'ሠራተኛው ለስረዛ አልተገኘም ወይም የስረዛ ጥያቄ አለው።'
             ]);
             return;
         }
 
 
         try {
-            $success = $model->requestDeletion($uuid, [
+            $success = $model->requestDeletion($uuid, $organizationId, $branchId, [
                 'deleted_by'       => $user['id'],
                 'deletion_reason'  => $reason,
-                'deletion_source'  => $source,
             ]);
 
             if (!$success) {
@@ -951,6 +967,7 @@ public function showOnBoardingForm($params = []) {
         }
     }
 
+// HTTP route /employee-deletions-request-count (registered in the router).
 function countPendingDeletions() {
     AuthHelper::checkRole(['hr_director']);
     $user = $_SESSION['user'] ?? [];
@@ -965,6 +982,7 @@ function countPendingDeletions() {
   // ================================================================
     // Show pending deletions page (Director)
     // ================================================================
+    // HTTP route /employee-deletion-requests (registered in the router).
     public function showPendingDeletions($params = []): void
     {
         AuthHelper::checkRole(['hr_director']);
@@ -983,12 +1001,14 @@ function countPendingDeletions() {
             'pending'  => $pending,
             'approved' => $approved,
             'rejected' => $rejected,
+            'restoreCsrfToken' => $_SESSION['employee_deletion_restore_csrf'] ??= bin2hex(random_bytes(32)),
         ]);
     }
 
  // ================================================================
     // STAGE 2 — Director approves deletion
     // ================================================================
+    // HTTP route /approve-employee-deletion (registered in the router).
     public function approveDeletion($params = []): void
     {
         AuthHelper::checkRole(['hr_director']);
@@ -1009,6 +1029,8 @@ function countPendingDeletions() {
         }
 
         $user = $_SESSION['user'] ?? [];
+        $organizationId = (string) ($user['organization_id'] ?? '');
+        $branchId = (string) ($user['branch_id'] ?? '');
 
         // Verify director password
         $userModel = new User($this->db);
@@ -1021,9 +1043,9 @@ function countPendingDeletions() {
         }
 
         $model           = new EmployeeRegistration($this->db);
-        $currentEmployee = $model->getEmployeeByUuid($uuid);
+        $currentEmployee = $model->findDeletionEmployee($uuid, $organizationId, $branchId);
 
-        if (!$currentEmployee || $currentEmployee['is_deleted'] !== 1) {
+        if (!$currentEmployee || (int) $currentEmployee['is_deleted'] !== 1) {
             echo json_encode([
                 'status'  => 'error',
                 'message' => 'ሰራተኛ አልተገኘም ወይም ጥያቄው ትክክል አይደለም።'
@@ -1033,7 +1055,7 @@ function countPendingDeletions() {
 
 
         try {
-            $success = $model->approveDeletion($uuid, [
+            $success = $model->approveDeletion($uuid, $organizationId, $branchId, [
                 'approved_by' => $user['id'],
             ]);
 
@@ -1067,7 +1089,7 @@ function countPendingDeletions() {
            
             echo json_encode([
                 'status'  => 'success',
-                'message' => 'ሰራተኛው በቋሚነት ተሰርዟል።'
+                'message' => 'የሠራተኛው ስረዛ ጸድቋል።'
             ]);
 
         } catch (\Exception $e) {
@@ -1081,6 +1103,7 @@ function countPendingDeletions() {
     // ================================================================
     // STAGE 3 — Director rejects deletion
     // ================================================================
+    // HTTP route /reject-employee-deletion (registered in the router).
     public function rejectDeletion($params = []): void
     {
         AuthHelper::checkRole(['hr_director']);
@@ -1101,6 +1124,8 @@ function countPendingDeletions() {
         }
 
         $user = $_SESSION['user'] ?? [];
+        $organizationId = (string) ($user['organization_id'] ?? '');
+        $branchId = (string) ($user['branch_id'] ?? '');
 
         // Verify director password
         $userModel = new User($this->db);
@@ -1113,9 +1138,9 @@ function countPendingDeletions() {
         }
 
         $model           = new EmployeeRegistration($this->db);
-        $currentEmployee = $model->getEmployeeByUuid($uuid);
+        $currentEmployee = $model->findDeletionEmployee($uuid, $organizationId, $branchId);
 
-        if (!$currentEmployee || $currentEmployee['is_deleted'] !== 1) {
+        if (!$currentEmployee || (int) $currentEmployee['is_deleted'] !== 1) {
             echo json_encode([
                 'status'  => 'error',
                 'message' => 'ሰራተኛ አልተገኘም ወይም ጥያቄው ትክክል አይደለም።'
@@ -1125,7 +1150,7 @@ function countPendingDeletions() {
 
 
         try {
-            $success = $model->rejectDeletion($uuid, [
+            $success = $model->rejectDeletion($uuid, $organizationId, $branchId, [
                 'approved_by'      => $user['id'],
                 'rejection_reason' => $rejectionReason,
             ]);
@@ -1171,5 +1196,65 @@ function countPendingDeletions() {
         }
     }
 
+    // HTTP route /employee-restore-deletion (registered in the router).
+    public function restoreDeletion(): void
+    {
+        AuthHelper::checkRole(['hr_director']);
+        header('Content-Type: application/json; charset=UTF-8');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->deletionRestoreResponse(405, 'የተሳሳተ ጥያቄ ነው።');
+            return;
+        }
+
+        $input = json_decode(file_get_contents('php://input'), true);
+        $submittedToken = $input['csrf_token'] ?? null;
+        $token = $_SESSION['employee_deletion_restore_csrf'] ?? null;
+        $user = $_SESSION['user'] ?? [];
+        $organization = $user['organization_id'] ?? null;
+        $branch = $user['branch_id'] ?? null;
+        $actor = $user['id'] ?? null;
+        if (!$organization || !$branch || !$actor || !is_string($token) || !is_string($submittedToken)
+            || !hash_equals($token, $submittedToken)) {
+            $this->deletionRestoreResponse(403, 'ገጹን አድሰው እንደገና ይሞክሩ።');
+            return;
+        }
+
+        $uuid = $input['id'] ?? null;
+        $reason = is_string($input['reason'] ?? null) ? trim($input['reason']) : '';
+        $password = $input['confirm_password'] ?? null;
+        if (!is_string($uuid) || !Uuid::isValid($uuid) || $reason === '' || mb_strlen($reason, 'UTF-8') > 500
+            || !is_string($password) || $password === '') {
+            $this->deletionRestoreResponse(422, 'ፓስዋርዱንና እስከ 500 ፊደላት የሚደርስ የመመለሻ ምክንያት ያስገቡ።');
+            return;
+        }
+
+        try {
+            if (!(new User($this->db))->verifyPassword($actor, $password)) {
+                $this->deletionRestoreResponse(403, 'ፓስዋርዱ ትክክል አይደለም።');
+                return;
+            }
+            $previous = (new EmployeeRegistration($this->db))->restoreApprovedDeletion($uuid, $organization, $branch);
+            if (!$previous) {
+                $this->deletionRestoreResponse(409, 'ለመመለስ የሚቻል የጸደቀ ስረዛ አልተገኘም።');
+                return;
+            }
+        } catch (\PDOException $error) {
+            error_log('Could not restore employee deletion: ' . $error->getMessage());
+            $this->deletionRestoreResponse(500, 'የተሰረዘውን መዝገብ መመለስ አልተቻለም።');
+            return;
+        }
+
+        \App\Helpers\AuditHelper::log('deletion_restored', 'employee', $uuid, $previous, ['is_deleted' => 0], [
+            'restoration_reason' => $reason,
+        ]);
+        $this->deletionRestoreResponse(200, 'የሠራተኛው መዝገብ ተመልሷል።');
+    }
+
+    // Send the result of restoring an approved employee deletion.
+    private function deletionRestoreResponse(int $code, string $message): void
+    {
+        http_response_code($code);
+        echo json_encode(['status' => $code === 200 ? 'success' : 'error', 'message' => $message], JSON_UNESCAPED_UNICODE);
+    }
 
 }

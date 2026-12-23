@@ -1,3 +1,4 @@
+// Job registration table edit/delete interactions, position data and UI toggles; uses DirectorController position routes.
 // ============================================================
 // POSITION TOGGLE MANAGER
 // ============================================================
@@ -155,6 +156,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         fetch(BASE_URL + '/?action=get-position&id=' + id, {
             method:  'GET',
+            hrmLoading: true,
             headers: { 'Accept': 'application/json' }
         })
         .then(res => res.json())

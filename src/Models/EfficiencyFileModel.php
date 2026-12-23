@@ -1,4 +1,5 @@
 <?php
+// Performance/efficiency submission records and uploaded files for HrBscPlanController and efficiency-management.php.
 
 namespace App\Models;
 
@@ -130,6 +131,7 @@ class EfficiencyFileModel
     /**
      * Insert a new efficiency file record
      */
+    // Store an efficiency evaluation document and related score for its BSC file.
     public function uploadEfficiency(
         string $id,
         string $employeeId,
@@ -188,6 +190,7 @@ class EfficiencyFileModel
             'uploaded_by'     => $uploadedBy,
         ]);
     }
+  // Correct the existing efficiency submission details.
   public function updateEfficiency(
     string $id,
     float $mark,
@@ -218,6 +221,7 @@ class EfficiencyFileModel
         'id'              => $id
     ]);
 }
+// Update the recorded evaluation mark.
 public function updateEfficiencyMark(
     string $id,
     float $mark,

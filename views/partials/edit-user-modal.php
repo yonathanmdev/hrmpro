@@ -1,3 +1,4 @@
+<?php /* User account edit modal populated by edit-user/register-user JavaScript; submits to UserController::handleUpdateUser. */ ?>
 <div class="modal fade" id="editUserModal">
   <div class="modal-dialog modal-lg">
     <div class="modal-content">
@@ -53,9 +54,9 @@
         </div>
        <div class="modal-footer justify-content-between">
              <button type="button" class="btn btn-default btn-sm" data-dismiss="modal">
-            ዝጋ
+            <i class="fas fa-times mr-1" aria-hidden="true"></i> ዝጋ
           </button>
-          <button type="submit" class="btn btn-warning btn-sm">አስተካክል</button>
+          <button type="submit" class="btn btn-warning btn-sm"><i class="fas fa-edit mr-1" aria-hidden="true"></i> አስተካክል</button>
         </div>
       </form>
     </div>

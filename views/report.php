@@ -1,4 +1,5 @@
 <?php
+// ReportController::handleReport renders the report selection page. report-page.js opens the appropriate report in a new tab.
 $is_report_page = true;
 $branch_id = $_SESSION['user']['branch_id'] ?? null;
 $base_url = $_ENV['BASE_URL'] ?? '';
@@ -112,34 +113,20 @@ $base_url = $_ENV['BASE_URL'] ?? '';
             </div>
           </div>
 
+          <div class="col-md-4 col-sm-6 mb-4">
+            <a class="report-type-card card card-outline card-info h-100 text-decoration-none"
+               href="<?= htmlspecialchars(rtrim($base_url, '/') . '/employee-separation-report') ?>">
+              <div class="card-body text-center py-4">
+                <i class="fas fa-chart-bar fa-2x text-info mb-3" aria-hidden="true"></i>
+                <h6 class="font-weight-bold mb-1 text-dark">የመልቀቂያና የመደብ ሽግግር ሪፖርት</h6>
+                <small class="text-muted">የሠራተኞች ቁጥር፣ ግራፍና የስም ዝርዝር</small>
+              </div>
+            </a>
+          </div>
+
         </div>
       </div>
     </div>
 
   </div>
 </section>
-
-<script>
-document.addEventListener("DOMContentLoaded", function() {
-    const reportCards = document.querySelectorAll('.report-type-card');
-    
-    reportCards.forEach(card => {
-        card.addEventListener('click', function() {
-            const reportType = this.getAttribute('data-report');
-            const branchId   = this.getAttribute('data-branch');
-            
-            if (!reportType || !branchId) {
-                alert('ስህተት፦ የቅርንጫፍ መለያ ወይም የሪፖርት አይነት አልተገኘም!');
-                return;
-            }
-            
-            const baseUrl = "<?= rtrim($base_url, '/') ?>";
-            
-            // 🚀 ዩአርኤሉን ልክ በራውተርህ Pattern መሠረት ይገነባል፦ /report/{uuid}/{record_id}
-            const reportUrl = `${baseUrl}/report/${reportType}/${branchId}`;
-            
-            window.open(reportUrl, '_blank');
-        });
-    });
-});
-</script>

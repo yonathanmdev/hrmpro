@@ -1,4 +1,5 @@
 <?php
+// OrgController::showDeletedLists supplies deleted branches. deleted-branches.js submits restore requests; Branch owns the database operation.
 use App\Helpers\EthiopianDateHelper; 
 $is_branch_deleted_page = true;
  ?>

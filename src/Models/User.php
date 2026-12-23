@@ -1,4 +1,5 @@
 <?php
+// User account persistence, branch hierarchy, verification/password updates, deletion and restoration. Used by AuthController and UserController.
 namespace App\Models;
 use PDO;
 
@@ -107,6 +108,26 @@ public function findById($id){
     $stmt->execute([$id]);
     return $stmt->fetch();
 }
+// Resolve the user within the administrator's allowed account scope.
+public function findPasswordResetTarget(string $id, array $admin): array|false
+{
+    $sql = "SELECT u.id, u.first_name, u.father_name, u.phone, u.email FROM users u
+        WHERE u.id = ? AND u.status = 'active' AND u.is_deleted = 0";
+    $params = [$id];
+    if ($admin['role'] === 'org_admin') {
+        $organization = $admin['organization_id'] ?? '';
+        $branch = $admin['branch_id'] ?? '';
+        if ($organization === '' || $branch === '') {
+            return false;
+        }
+        $sql .= " AND u.organization_id = ? AND (u.branch_id = ? OR (u.role = 'org_admin' AND EXISTS (
+            SELECT 1 FROM branches b WHERE b.id = u.branch_id AND b.organization_id = u.organization_id AND b.parent_id = ?)))";
+        $params = [$id, $organization, $branch, $branch];
+    }
+    $stmt = $this->db->prepare($sql);
+    $stmt->execute($params);
+    return $stmt->fetch(PDO::FETCH_ASSOC);
+}
 public function updateUser($id, $data)
 {
     // $id መኖሩን እና ባዶ አለመሆኑን ማረጋገጥ
@@ -138,6 +159,7 @@ public function updateUser($id, $data)
 }
 
 // User Model ውስጥ
+// Check a supplied password against the stored password hash.
 public function verifyPassword(string $userId, string $password): bool 
 {
     $stmt = $this->db->prepare("SELECT password FROM users WHERE id = ?");
@@ -152,11 +174,13 @@ public function verifyPassword(string $userId, string $password): bool
     return password_verify($password, $user['password']);
 }
 
-public function updatePassword(string $userId, string $hashedPassword, string $txtPassword): bool {
-    $sql = "UPDATE users SET password = ?, txt_password = ? WHERE id = ?";
+public function updatePassword(string $userId, string $hashedPassword): bool {
+    $sql = "UPDATE users SET password = ?, txt_password = NULL WHERE id = ? AND status = 'active' AND is_deleted = 0";
     $stmt = $this->db->prepare($sql);
-    return $stmt->execute([$hashedPassword, $txtPassword, $userId]);
+    $stmt->execute([$hashedPassword, $userId]);
+    return $stmt->rowCount() === 1;
 }
+// Mark an account deleted and retain deletion tracking information.
 public function softDelete(string $id, string $userId, string $reason, $source): array
 {
     try {
@@ -290,6 +314,7 @@ public function findAllDeleted(?string $branchId): array
     $stmt->execute($params);
     return $stmt->fetchAll(\PDO::FETCH_ASSOC);
 }
+// Re-enable the deleted user when the restore conditions are satisfied.
 public function restore(string $id, string $userId): array
 {
     try {
@@ -322,6 +347,7 @@ public function restore(string $id, string $userId): array
 // ============================================================
 // PURGE (hard delete)
 // ============================================================
+// Process an eligible account's permanent removal with its archive record.
 public function purge(string $id, string $archiveId, string $entityType = 'user'): array
 {
     try {

@@ -1,4 +1,5 @@
 <?php
+// ScholarshipController::getDocument supplies employee attachment data. ArchiveController and delete-attached-files.js handle attachment upload/removal.
 use App\Helpers\EthiopianDateHelper; 
 $is_employee_archive_page = true;
 

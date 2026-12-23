@@ -1,3 +1,4 @@
+<?php /* Shared closing layout and JavaScript includes used by BaseController::render. Add shared scripts here; page-specific scripts can remain in their own views. */ ?>
     <!-- /.content -->
   </div>
   <!-- /.content-wrapper -->
@@ -180,11 +181,13 @@ function myAsset($path) {
     <script src="plugins/jquery-validation/additional-methods.min.js"></script>
     <script src="<?= myAsset('js/ethiopian-calendar.js') ?>"></script> 
     <?php endif; ?>
+<?php if (!empty($is_employee_leave_take_page) || !empty($is_employee_separation_page)): ?>
+    <script src="<?= myAsset('js/ethiopian-calendar.js') ?>"></script>
+<?php endif; ?>
 <?php if (isset($is_employee_scholarship_edit_page) && $is_employee_scholarship_edit_page === true): ?>
     <script src="plugins/jquery-validation/jquery.validate.min.js"></script>
     <script src="plugins/jquery-validation/additional-methods.min.js"></script>
     <script src="<?= myAsset('js/ethiopian-calendar.js') ?>"></script>
-    <script src="<?= myAsset('js/employee-scholarship.js') ?>"></script>
     
     <?php endif; ?>
 
@@ -242,13 +245,13 @@ function myAsset($path) {
 
 
     <?php if ($_SESSION['user']['role']==='hr_director'): ?>
-    <script nonce="<?php echo $GLOBALS['nonce']; ?>">const BASE_URL = "<?= '/HRM' ?>"; // or use $_ENV['BASE_URL'] if you have .env</script>
    <script nonce="<?php echo $GLOBALS['nonce']; ?>">
     const NOTIFICATION_URLS = {
-        onboarding: BASE_URL + '/onBoardingEmployees',
-        scholarship: BASE_URL + '/on-leave-scholarship-count',
-        debtsuspension: BASE_URL + '/debt-suspension-count',
-        employee_deleteion_request: BASE_URL + '/employee-deletions-request-count'
+        onboarding: window.BASE_URL + '/onBoardingEmployees',
+        scholarship: window.BASE_URL + '/on-leave-scholarship-count',
+        debtsuspension: window.BASE_URL + '/debt-suspension-count',
+        employee_deleteion_request: window.BASE_URL + '/employee-deletions-request-count',
+        employee_separation_request: window.BASE_URL + '/employee-separation-count'
     };
     
 </script>
@@ -279,39 +282,6 @@ $(function () {
   bsCustomFileInput.init();
 });
 </script>
-<script nonce="<?php echo $GLOBALS['nonce']; ?>">
-  $(function () {
-    function resetSubmitButtons($form) {
-      $form.data('submitting', false);
-      $form.removeData('submitButton');
-      $form.find('button[type="submit"], input[type="submit"]').prop('disabled', false);
-    }
-
-    $(document).on('click', 'form button[type="submit"], form input[type="submit"]', function() {
-      var $button = $(this);
-      var $form = $button.closest('form');
-      if ($form.data('submitting')) {
-        return;
-      }
-      $form.data('submitButton', $button);
-    });
-
-    $(document).on('submit', 'form', function(event) {
-      var $form = $(this);
-      if ($form.data('submitting')) {
-        event.preventDefault();
-        return false;
-      }
-
-      $form.data('submitting', true);
-      $form.find('button[type="submit"], input[type="submit"]').prop('disabled', true);
-    });
-
-    $(document).on('invalid-form.validate invalid', 'form', function() {
-      resetSubmitButtons($(this));
-    });
-  });
-</script>
 </body>
 </html>
 
@@ -322,7 +292,15 @@ $(function () {
     $("#example1").DataTable({
       "responsive": true, "lengthChange": false, "autoWidth": false,
       "deferRender": true,
-      "buttons": ["copy", "csv", "excel", "pdf", "print", "colvis"],
+      // Use the same action symbols as the rest of the HRM interface.
+      "buttons": [
+        { extend: "copy", text: '<i class="fas fa-copy mr-1" aria-hidden="true"></i> Copy' },
+        { extend: "csv", text: '<i class="fas fa-file-csv mr-1" aria-hidden="true"></i> CSV' },
+        { extend: "excel", text: '<i class="fas fa-file-excel mr-1" aria-hidden="true"></i> Excel' },
+        { extend: "pdf", text: '<i class="fas fa-file-pdf mr-1" aria-hidden="true"></i> PDF' },
+        { extend: "print", text: '<i class="fas fa-print mr-1" aria-hidden="true"></i> Print' },
+        { extend: "colvis", text: '<i class="fas fa-columns mr-1" aria-hidden="true"></i> Column visibility' }
+      ],
       "language": {
             "emptyTable": dynamicMsg, // Dynamic Amharic message,
             "zeroRecords": "ምንም የሚዛመድ መረጃ አልተገኘም",

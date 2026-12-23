@@ -1,4 +1,5 @@
 <?php
+// BSC plan file records, confirmations and season/branch queries used by HrBscPlanController.
 
 namespace App\Models;
 
@@ -14,6 +15,7 @@ class BscPlanFile
     }
 
 
+   // Read employees and their submitted plan status for a branch and evaluation period.
    public function getEmployeesWithPlanStatus(
     string $branchId,
     string $seasonId
@@ -98,6 +100,7 @@ class BscPlanFile
      * Insert a manually confirmed BSC plan record
      * file_name, file_path, file_size are null
      */
+    // Record confirmation of the selected plan entry.
     public function markAsConfirmed(string $id,
         string $employeeId,
         string $branchId,
@@ -184,6 +187,7 @@ class BscPlanFile
         ]);
     }
 
+// Insert the employee's BSC plan file record for this evaluation period.
 public function uploadPlan(
     string $id,
     string $employeeId,

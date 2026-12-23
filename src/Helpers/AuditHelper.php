@@ -1,4 +1,5 @@
 <?php
+// Shared auditing service initialized by BaseController; converts module actions into AuditLog entries and retrieves log details.
 namespace App\Helpers;
 
 use App\Models\AuditLog;

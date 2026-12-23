@@ -1,4 +1,4 @@
-<?php $is_branch_page = true; ?>
+<?php /* OrgController::showRegisterForm supplies branch list and parent options. branches-logic.js manages edit/delete and the branch modal. */ $is_branch_page = true; ?>
 <!-- Main content -->
 <section class="content">
   <div class="container-fluid">
@@ -150,10 +150,10 @@
         <!-- Footer -->
         <div class="modal-footer justify-content-between">
           <button type="button" class="btn btn-default btn-sm" data-dismiss="modal">
-            ዝጋ
+            <i class="fas fa-times mr-1" aria-hidden="true"></i> ዝጋ
           </button>
           <button type="submit" class="btn btn-primary btn-sm">
-            መዝግብ
+            <i class="fas fa-save mr-1" aria-hidden="true"></i> መዝግብ
           </button>
         </div>
 

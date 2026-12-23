@@ -1,8 +1,16 @@
 <?php
+// Employment history, employment-type and study-overlap checks, date validation and soft deletion. ExperiencesController calls this model.
 namespace App\Models;
-use App\Helpers\E;
+use App\Helpers\EthiopianDateHelper;
+use DateTimeImmutable;
+use DateTimeZone;
+use DomainException;
 use PDO;
 class ExperienceModel {
+    private const ASSIGNMENT_RECORD = "(x.assignment_experience = 1 OR EXISTS (
+        SELECT 1 FROM employee_separations s WHERE s.experience_id = x.id AND s.employee_uuid = x.employee_uuid
+        AND s.movement = 'internal' AND s.status = 'completed'))";
+
     private $db;
 
     /**
@@ -21,9 +29,9 @@ class ExperienceModel {
      */
 public function getEmployeeExperiences($id) {
     // 1. ኮማዎቹ ተስተካክለዋል (double commas and trailing commas removed)
-    $sql = "SELECT id, employee_uuid, company_name, job_title, employment_type, start_date, end_date 
-            FROM employee_experiences 
-            WHERE employee_uuid = ? AND is_deleted = 0 ORDER BY start_date DESC";
+    $sql = 'SELECT x.id, x.employee_uuid, x.company_name, x.job_title, x.employment_type, x.start_date, x.end_date,
+                ' . self::ASSIGNMENT_RECORD . ' AS is_assignment FROM employee_experiences x
+            WHERE x.employee_uuid = ? AND x.is_deleted = 0 ORDER BY x.start_date DESC';
             
     $stmt = $this->db->prepare($sql);
     $stmt->execute([$id]);
@@ -93,6 +101,7 @@ private function overlapsWithScholarship(
     return false;
 }
 
+// Check the entered work period against employment-type-specific overlap rules, including study leave.
 public function checkEmploymentTypeOverlap(
     string $employee_uuid,
     string $start_date,
@@ -202,16 +211,20 @@ public function checkEmploymentTypeOverlap(
     // ── Case 2c: Non-Delegate → blocked by scholarship overlap ────────────────
     return $this->overlapsWithScholarship($employee_uuid, $start_date, $comparison_end);
 }
-public function saveExperienceData($experienceData) {
+// Validate dates and overlaps and save the experience for the scoped employee.
+public function saveExperienceData(array $experienceData, string $organization, string $branch): bool
+{
+    $this->validateDates($experienceData);
+    $this->db->beginTransaction();
     try {
-        $this->db->beginTransaction();
-        // 1. Insert into employee_experiences using the manual ID provided
-        $sql1 = "INSERT INTO employee_experiences(id, employee_uuid, company_name, job_title, employment_type, start_date, end_date, registered_by)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
-        $stmt1 = $this->db->prepare($sql1);
-        $stmt1->execute([
-            $experienceData['id'],            // Manual Experience ID
-            $experienceData['employee_uuid'],    // Numeric Employee ID
+        $employee = $this->lockEmployee($experienceData['employee_uuid'], $organization, $branch);
+        $this->validateExperienceRange($experienceData, $employee);
+        $stmt = $this->db->prepare('INSERT INTO employee_experiences
+            (id, employee_uuid, company_name, job_title, employment_type, start_date, end_date, registered_by)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+        $stmt->execute([
+            $experienceData['id'],
+            $experienceData['employee_uuid'],
             $experienceData['company_name'],
             $experienceData['job_title'],
             $experienceData['employment_type'],
@@ -219,14 +232,11 @@ public function saveExperienceData($experienceData) {
             $experienceData['end_date'],
             $experienceData['registered_by']
         ]);
-
-        
-        $this->db->commit();
-        return true;
-        
-    } catch (\Exception $e) {
-        $this->db->rollBack();
-        throw new \Exception("Model Error: " . $e->getMessage()); 
+        return $this->db->commit();
+    } finally {
+        if ($this->db->inTransaction()) {
+            $this->db->rollBack();
+        }
     }
 }
 public function getExperienceById(string $id) {
@@ -240,13 +250,24 @@ public function getExperienceById(string $id) {
     return $stmt->fetch(\PDO::FETCH_ASSOC);
 }
 
-public function updateExperienceData($experienceData) {
+// Lock and correct an existing manual experience with the same validation rules.
+public function updateExperienceData(array $experienceData, string $organization, string $branch): bool
+{
+    $this->db->beginTransaction();
     try {
-        $this->db->beginTransaction();
-        // 1. Insert into employee_experiences using the manual ID provided
-        $sql1 = "UPDATE employee_experiences SET  company_name = ?, job_title = ?, employment_type = ?, start_date = ?, end_date = ?, updated_by = ? WHERE id = ?";
-        $stmt1 = $this->db->prepare($sql1);
-        $stmt1->execute([$experienceData['company_name'],
+        $employee = $this->lockEmployee($experienceData['employee_uuid'], $organization, $branch);
+        $original = $this->lockManualExperience($experienceData['id'], $experienceData['employee_uuid']);
+        if ($original['company_name'] !== $experienceData['company_name']
+            || $original['employment_type'] !== $experienceData['employment_type']
+            || $original['start_date'] !== $experienceData['start_date']
+            || $original['end_date'] !== $experienceData['end_date']) {
+            $this->validateDates($experienceData);
+            $this->validateExperienceRange($experienceData, $employee, $original['id']);
+        }
+        $stmt = $this->db->prepare('UPDATE employee_experiences SET company_name = ?, job_title = ?, employment_type = ?,
+            start_date = ?, end_date = ?, updated_by = ? WHERE id = ?');
+        $stmt->execute([
+            $experienceData['company_name'],
             $experienceData['job_title'],
             $experienceData['employment_type'],
             $experienceData['start_date'],
@@ -254,27 +275,97 @@ public function updateExperienceData($experienceData) {
             $experienceData['registered_by'],
             $experienceData['id']
         ]);
-
-        
-        $this->db->commit();
-        return true;
-        
-    } catch (\Exception $e) {
-        $this->db->rollBack();
-        throw new \Exception("Model Error: " . $e->getMessage()); 
+        return $this->db->commit();
+    } finally {
+        if ($this->db->inTransaction()) {
+            $this->db->rollBack();
+        }
     }
 }
-public function softDelete(string $id, string $userId, string $deletionReason, string $deletionSource): array
-{
-    try {
-        $this->db->beginTransaction();
 
-        // 1. Fetch only if not already deleted
-        $oldRecord = $this->getExperienceById($id); 
-        if (!$oldRecord || (isset($oldRecord['is_deleted']) && $oldRecord['is_deleted'] == 1)) {
-            $this->db->rollBack();
-            return ['status' => 'error', 'message' => 'መረጃው አልተገኘም ወይም ቀድሞ ተሰርዟል።'];
-        }
+private function validateDates(array $experience): void
+{
+    $start = EthiopianDateHelper::parseGregorianDate($experience['start_date']);
+    $end = EthiopianDateHelper::parseGregorianDate($experience['end_date']);
+    if (!$start || !$end) {
+        throw new DomainException('invalid_experience_dates');
+    }
+    $today = new DateTimeImmutable('today', new DateTimeZone(EthiopianDateHelper::TIME_ZONE));
+    if ($start > $today) {
+        throw new DomainException('start_date_in_future');
+    }
+    if ($end > $today) {
+        throw new DomainException('end_date_in_future');
+    }
+    if ($end <= $start) {
+        throw new DomainException('end_date_before_or_equal_start_date');
+    }
+}
+
+private function lockEmployee(string $uuid, string $organization, string $branch): array
+{
+    $stmt = $this->db->prepare('SELECT date_of_employed, organization_id, branch_id FROM employees_table
+        WHERE uuid = ? AND organization_id = ? AND branch_id = ? AND is_deleted <> 2 FOR UPDATE');
+    $stmt->execute([$uuid, $organization, $branch]);
+    $employee = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$employee) {
+        throw new DomainException('experience_employee_unavailable');
+    }
+    return $employee;
+}
+
+// Obtain the editable experience record while protecting automatically generated assignment history.
+private function lockManualExperience(string $id, string $employee): array
+{
+    $stmt = $this->db->prepare('SELECT x.*, ' . self::ASSIGNMENT_RECORD . ' AS is_assignment
+        FROM employee_experiences x WHERE x.id = ? AND x.employee_uuid = ? AND x.is_deleted = 0 FOR UPDATE');
+    $stmt->execute([$id, $employee]);
+    $experience = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$experience) {
+        throw new DomainException('experience_unavailable');
+    }
+    if ((int) $experience['is_assignment'] === 1) {
+        throw new DomainException('assignment_experience_read_only');
+    }
+    unset($experience['is_assignment']);
+    return $experience;
+}
+
+// Check the proposed period against the employee's current and recorded assignments.
+private function validateExperienceRange(array $experience, array $employee, ?string $exclude = null): void
+{
+    [$uuid, $company, $start, $end, $type] = [
+        $experience['employee_uuid'], $experience['company_name'], $experience['start_date'],
+        $experience['end_date'], $experience['employment_type'],
+    ];
+    $stmt = $this->db->prepare("SELECT 1 FROM employee_separations s
+        JOIN organizations o ON o.id = s.organization_id JOIN branches b ON b.id = ?
+        WHERE s.employee_uuid = ? AND s.organization_id = ? AND s.movement = 'internal' AND s.status = 'completed'
+            AND ? IN (s.organization_name, s.branch_name, o.name, b.name)
+            AND ((s.assignment_start_date <= ? AND s.effective_date > ?) OR ? <= ?)
+        LIMIT 1");
+    $stmt->execute([$employee['branch_id'], $uuid, $employee['organization_id'], $company,
+        $end, $start, $employee['date_of_employed'], $end]);
+    if ($stmt->fetchColumn()) {
+        throw new DomainException('experience_assignment_overlap');
+    }
+    if ($this->checkEmploymentTypeOverlap($uuid, $start, $end, $type, $exclude)) {
+        throw new DomainException('employment_type_overlap');
+    }
+}
+
+// Mark an allowed manual experience as deleted while retaining history.
+public function softDelete(
+    string $id, string $userId, string $deletionReason, string $deletionSource, string $organization, string $branch
+): array {
+    $existing = $this->getExperienceById($id);
+    if (!$existing) {
+        throw new DomainException('experience_unavailable');
+    }
+    $this->db->beginTransaction();
+    try {
+        $this->lockEmployee($existing['employee_uuid'], $organization, $branch);
+        $oldRecord = $this->lockManualExperience($id, $existing['employee_uuid']);
 
         // 2. Perform the soft delete
         $stmt = $this->db->prepare("
@@ -305,12 +396,10 @@ public function softDelete(string $id, string $userId, string $deletionReason, s
             'oldRecord'    => $oldRecord, 
         ];
 
-    } catch (\Exception $e) {
+    } finally {
         if ($this->db->inTransaction()) {
             $this->db->rollBack();
         }
-        error_log('ExperienceModel::softDelete - ' . $e->getMessage());
-        return ['status' => 'error', 'message' => 'ስህተት ተፈጥሯል፤ እባክዎ በድጋሚ ይሞክሩ።'];
     }
 }
 }

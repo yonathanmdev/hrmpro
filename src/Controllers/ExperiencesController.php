@@ -1,13 +1,17 @@
 <?php
+// Experience registration, search, editing, deletion and printable service letter. ExperienceModel checks employment ranges; employee-exprience.js and search-company-job-title.js support the forms.
 namespace App\Controllers;
 use App\Helpers\AuthHelper;
 use App\Helpers\EthiopianDateHelper; 
 use App\Models\ExperienceModel;
 use App\Models\User;
 use App\Models\EmployeeRegistration;
+use App\Models\EmployeeArchiveHistory;
+use App\Models\EmployeeSeparation;
 use App\Models\ScholarshipModel;
 use Ramsey\Uuid\Uuid;   
 class ExperiencesController extends BaseController {
+      // HTTP route /employee-experience (registered in the router).
       public function showExperience($params = []){
          AuthHelper::checkRole(['hr_director', 'hr_officer']);
         $employee_uuid = $params['uuid'] ?? $_GET['uuid'] ?? null;
@@ -29,70 +33,84 @@ class ExperiencesController extends BaseController {
             'employee' => $employee
         ]);
     }  
+// HTTP route /employee-experience-letter (registered in the router).
 public function showExperienceLetter($params = []){
     AuthHelper::checkRole(['hr_director', 'hr_officer']);
-    $employee_uuid = $params['uuid'] ?? $_GET['uuid'] ?? null;
-    $branch_id = $_SESSION['user']['branch_id'] ?? null;
-
-    if (!$branch_id) {
-        $_SESSION['error'] = "የቅርንጫፍ መረጃ አልተገኘም!";
-        header("Location: " . $_ENV['BASE_URL'] . "/employee-experience?uuid=" . urlencode($employee_uuid));
-        exit();
+    $employeeUuid = $params['uuid'] ?? $_GET['uuid'] ?? null;
+    $branchId = $_SESSION['user']['branch_id'] ?? null;
+    $organizationId = $_SESSION['user']['organization_id'] ?? null;
+    $employeeModel = new EmployeeRegistration($this->db);
+    $employee = $branchId && $organizationId && is_string($employeeUuid) && $employeeUuid !== ''
+        ? $employeeModel->getEmployeeByUuid($employeeUuid)
+        : false;
+    if (!$employee && $branchId && $organizationId && is_string($employeeUuid) && Uuid::isValid($employeeUuid)) {
+        $employee = (new EmployeeArchiveHistory($this->db))->findByEmployee($organizationId, $branchId, $employeeUuid);
     }
 
-    $experienceModel   = new ExperienceModel($this->db);
-    $experiences       = $experienceModel->getEmployeeExperiences($employee_uuid);
+    if (!$employee || $employee['branch_id'] !== $branchId || $employee['organization_id'] !== $organizationId) {
+        $_SESSION['error'] = 'የሠራተኛው መረጃ አልተገኘም።';
+        header('Location: ' . rtrim($_ENV['BASE_URL'], '/') . '/employee-active');
+        return;
+    }
 
-    $employeeModel     = new EmployeeRegistration($this->db);
-    $employee          = $employeeModel->getEmployeeByUuid($employee_uuid);
+    $positionPeriod = (new EmployeeSeparation($this->db))->findCurrentPositionPeriod(
+        $organizationId,
+        $branchId,
+        $employeeUuid,
+        $employee['job_property_id']
+    );
+    $experiences = (new ExperienceModel($this->db))->getEmployeeExperiences($employeeUuid);
+    $studyLeaves = (new ScholarshipModel($this->db))->getStudyLeavesByEmployeeId($employeeUuid);
 
-    // Study leaves for experience deduction
-    $scholarshipModel  = new ScholarshipModel($this->db);
-    $studyLeaves       = $scholarshipModel->getStudyLeavesByEmployeeId((string) ($employee_uuid));
-
+    if (isset($employee['separation_id'])) {
+        header('Cache-Control: private, no-store');
+    }
     $this->renderPrintable('employee-experience-letter', [
-        'title'       => 'የስራ ልምድ ደብዳቤ',
-        'experiences' => $experiences,
-        'employee'    => $employee,
-        'studyLeaves' => $studyLeaves,
-        'isPrint'     => true
+        'title'          => 'የስራ ልምድ ደብዳቤ',
+        'experiences'    => $experiences,
+        'employee'       => $employee,
+        'positionPeriod' => $positionPeriod,
+        'studyLeaves'    => $studyLeaves,
+        'isPrint'        => true,
     ]);
 }
-    public function employeeSearch() {
-    // 1. ማንኛውንም ቀድሞ የወጣ Output (Warning/Notice) ለማጽዳት
-    if (ob_get_length()) ob_clean();
+    // HTTP route /employee-search-api (registered in the router).
+    public function employeeSearch(): void
+    {
+        if (ob_get_length()) {
+            ob_clean();
+        }
+        AuthHelper::checkRole(['hr_director', 'hr_officer']);
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: private, no-store');
 
-    // 2. Role Check - ማሳሰቢያ፡ checkRole ስህተት ሲያገኝ JSON እንዲመልስ ማድረግ አለብህ
-    // ካልሆነ ግን ተጠቃሚው ገብቶ ካልሆነ የሚመጣው HTML ለ JS ስህተት ይፈጥራል
-    AuthHelper::checkRole(['hr_director', 'hr_officer']);
-    
-    $term = $_GET['query'] ?? '';
-    $source = $_GET['source'] ?? '';
-    $branchId = $_SESSION['user']['branch_id'] ?? null;
+        $term = $_GET['query'] ?? '';
+        $source = $_GET['source'] ?? null;
+        $branchId = $_SESSION['user']['branch_id'] ?? '';
+        $organizationId = $_SESSION['user']['organization_id'] ?? '';
+        if (!is_string($term) || !mb_check_encoding($term, 'UTF-8') || mb_strlen(trim($term), 'UTF-8') < 2
+            || !$branchId || !$organizationId) {
+            echo '[]';
+            return;
+        }
 
-    // 3. Headerን ቀድሞ መላክ (ለደህንነት)
-    header('Content-Type: application/json');
-
-    if (!$branchId || empty($term)) {
-        echo json_encode([]);
-        exit;
+        try {
+            $employeeModel = new EmployeeRegistration($this->db);
+            $results = $employeeModel->autoSearch(
+                mb_substr(trim($term), 0, 120, 'UTF-8'),
+                $branchId,
+                is_string($source) ? $source : null,
+                $organizationId
+            );
+            echo json_encode($results, JSON_INVALID_UTF8_SUBSTITUTE);
+        } catch (\PDOException $e) {
+            error_log('Employee search failed: ' . $e->getMessage());
+            http_response_code(500);
+            echo '{"error":"Search failed"}';
+        }
     }
 
-    try {
-        
-        $employeeModel = new EmployeeRegistration($this->db);
-        $results = $employeeModel->autoSearch($term, $branchId,  $source);
-
-        // 4. ውጤቱን መላክ
-        echo json_encode($results);
-    } catch (\Exception $e) {
-        // ስህተት ካለ ባዶ array መላክ (HTML Error ገጽ እንዳይመጣ)
-        echo json_encode(['error' => 'Search failed']);
-    }
-    
-    exit; // ከዚህ በኋላ ምንም አይነት ዳታ እንዳይወጣ ያረጋግጣል
-}
-
+// HTTP route /employee-company-search (registered in the router).
 public function liveSearch() {
     // 1. ማንኛውንም ቀድሞ የወጣ Output (Warning/Notice) ለማጽዳት
     if (ob_get_length()) ob_clean();
@@ -125,6 +143,7 @@ public function liveSearch() {
     
     exit; // ከዚህ በኋላ ምንም አይነት ዳታ እንዳይወጣ ያረጋግጣል
 }
+// HTTP route /employee-job-search (registered in the router).
 public function jobSearch() {
     // 1. ማንኛውንም ቀድሞ የወጣ Output (Warning/Notice) ለማጽዳት
     if (ob_get_length()) ob_clean();
@@ -158,6 +177,7 @@ public function jobSearch() {
     exit; // ከዚህ በኋላ ምንም አይነት ዳታ እንዳይወጣ ያረጋግጣል
 }
 
+// HTTP route /employee-experience-store (registered in the router).
 public function storeExperience()
 {
     AuthHelper::checkRole(['hr_director', 'hr_officer']);
@@ -206,75 +226,6 @@ public function storeExperience()
         exit();
     }
 
-    // ── 3. Date Validation ────────────────────────────────────────
-    $today     = strtotime(date('Y-m-d'));
-    $startTime = strtotime($start_date);
-    $endTime   = strtotime($end_date);
-
-    // Start date cannot be in the future
-    if ($startTime > $today) {
-        \App\Helpers\AuditHelper::log(
-            action:     'experience_store_validation_failed',
-            entityType: 'experience',
-            entityId:   null,
-            oldValues:  null,
-            newValues:  null,
-            metadata:   [
-                'reason'        => 'start_date_in_future',
-                'start_date'    => $start_date,
-                'performed_by'  => $registered_by,
-                'employee_uuid' => $employee_uuid,
-            ]
-        );
-
-        $_SESSION['error'] = 'ስህተት፡ የጀመሩበት ቀን ከዛሬ በላይ መሆን የለበትም።';
-        header("Location: " . $_SERVER['HTTP_REFERER']);
-        exit();
-    }
-
-    // End date cannot be in the future
-    if ($endTime > $today) {
-        \App\Helpers\AuditHelper::log(
-            action:     'experience_store_validation_failed',
-            entityType: 'experience',
-            entityId:   null,
-            oldValues:  null,
-            newValues:  null,
-            metadata:   [
-                'reason'        => 'end_date_in_future',
-                'end_date'      => $end_date,
-                'performed_by'  => $registered_by,
-                'employee_uuid' => $employee_uuid,
-            ]
-        );
-
-        $_SESSION['error'] = 'ስህተት፡ ስራ የጨረሱበት ቀን ከዛሬ በላይ መሆን የለበትም።';
-        header("Location: " . $_SERVER['HTTP_REFERER']);
-        exit();
-    }
-
-    // End date must be after start date
-    if ($endTime <= $startTime) {
-        \App\Helpers\AuditHelper::log(
-            action:     'experience_store_validation_failed',
-            entityType: 'experience',
-            entityId:   null,
-            oldValues:  null,
-            newValues:  null,
-            metadata:   [
-                'reason'        => 'end_date_before_or_equal_start_date',
-                'start_date'    => $start_date,
-                'end_date'      => $end_date,
-                'performed_by'  => $registered_by,
-                'employee_uuid' => $employee_uuid,
-            ]
-        );
-
-        $_SESSION['error'] = 'ስህተት፡ ስራ የጨረሱበት ቀን ከጀመሩበት ቀን ማነስ የለበትም።';
-        header("Location: " . $_SERVER['HTTP_REFERER']);
-        exit();
-    }
-
     // ── 4. Prepare Payload ────────────────────────────────────────
     $experienceId   = Uuid::uuid4()->toString();
     $experienceData = [
@@ -293,37 +244,11 @@ public function storeExperience()
     try {
         $model = new ExperienceModel($this->db);
 
-        // Check employment type overlap
-        $isTypeOverlapping = $model->checkEmploymentTypeOverlap(
-            $employee_uuid,
-            $start_date,
-            $end_date,
-            $employment_type
+        $result = $model->saveExperienceData(
+            $experienceData,
+            $_SESSION['user']['organization_id'] ?? '',
+            $_SESSION['user']['branch_id'] ?? ''
         );
-
-        if ($isTypeOverlapping) {
-            \App\Helpers\AuditHelper::log(
-                action:     'experience_store_validation_failed',
-                entityType: 'experience',
-                entityId:   null,
-                oldValues:  null,
-                newValues:  $experienceData,
-                metadata:   [
-                    'reason'          => 'employment_type_overlap',
-                    'employment_type' => $employment_type,
-                    'start_date'      => $start_date,
-                    'end_date'        => $end_date,
-                    'performed_by'    => $registered_by,
-                    'employee_uuid'   => $employee_uuid,
-                ]
-            );
-
-            $_SESSION['error'] = 'በተመረጠው የጊዜ ገደብ ውስጥ ሌላ ልምድ  ቀድሞ ተመዝግቧል።';
-            header("Location: " . $_SERVER['HTTP_REFERER']);
-            exit();
-        }
-
-        $result = $model->saveExperienceData($experienceData);
 
         if (!$result) {
             throw new \Exception("ዳታቤዝ ላይ መመዝገብ አልተቻለም።");
@@ -346,6 +271,8 @@ public function storeExperience()
         header("Location: " . rtrim($_ENV['BASE_URL'], '/') . "/employee-experience?uuid=" . urlencode($employee_uuid));
         exit();
 
+    } catch (\DomainException $e) {
+        $this->rejectExperienceWrite($e, 'store', $experienceData);
     } catch (\Exception $e) {
 
         // ── 7. Audit log — failure ────────────────────────────────
@@ -369,6 +296,7 @@ public function storeExperience()
     }
 }
 
+// HTTP route /employee-experience-show (registered in the router).
 public function getExperienceById()
 {
     AuthHelper::checkRole(['hr_director', 'hr_officer']);
@@ -411,6 +339,7 @@ public function getExperienceById()
     ]);
 }
 
+// HTTP route /employee-experience-update (registered in the router).
 public function updateExperience()
 {
     AuthHelper::checkRole(['hr_director', 'hr_officer']);
@@ -462,78 +391,6 @@ public function updateExperience()
         exit();
     }
 
-    // ── 3. Date Validation ────────────────────────────────────────
-    $today     = strtotime(date('Y-m-d'));
-    $startTime = strtotime($start_date);
-    $endTime   = strtotime($end_date);
-
-    // Start date cannot be in the future
-    if ($startTime > $today) {
-        \App\Helpers\AuditHelper::log(
-            action:     'experience_update_validation_failed',
-            entityType: 'experience',
-            entityId:   null,
-            oldValues:  null,
-            newValues:  null,
-            metadata:   [
-                'reason'        => 'start_date_in_future',
-                'start_date'    => $start_date,
-                'performed_by'  => $registered_by,
-                'employee_uuid' => $employee_uuid,
-                'experience_id' => $experienceId,
-            ]
-        );
-
-        $_SESSION['error'] = 'ስህተት፡ የጀመሩበት ቀን ከዛሬ በላይ መሆን የለበትም።';
-        header("Location: " . $_SERVER['HTTP_REFERER']);
-        exit();
-    }
-
-    // End date cannot be in the future
-    if ($endTime > $today) {
-        \App\Helpers\AuditHelper::log(
-            action:     'experience_update_validation_failed',
-            entityType: 'experience',
-            entityId:   null,
-            oldValues:  null,
-            newValues:  null,
-            metadata:   [
-                'reason'        => 'end_date_in_future',
-                'end_date'      => $end_date,
-                'performed_by'  => $registered_by,
-                'employee_uuid' => $employee_uuid,
-                'experience_id' => $experienceId,
-            ]
-        );
-
-        $_SESSION['error'] = 'ስህተት፡ ስራ የጨረሱበት ቀን ከዛሬ በላይ መሆን የለበትም።';
-        header("Location: " . $_SERVER['HTTP_REFERER']);
-        exit();
-    }
-
-    // End date must be after start date
-    if ($endTime <= $startTime) {
-        \App\Helpers\AuditHelper::log(
-            action:     'experience_update_validation_failed',
-            entityType: 'experience',
-            entityId:   null,
-            oldValues:  null,
-            newValues:  null,
-            metadata:   [
-                'reason'        => 'end_date_before_or_equal_start_date',
-                'start_date'    => $start_date,
-                'end_date'      => $end_date,
-                'performed_by'  => $registered_by,
-                'employee_uuid' => $employee_uuid,
-                'experience_id' => $experienceId,
-            ]
-        );
-
-        $_SESSION['error'] = 'ስህተት፡ ስራ የጨረሱበት ቀን ከጀመሩበት ቀን ማነስ የለበትም።';
-        header("Location: " . $_SERVER['HTTP_REFERER']);
-        exit();
-    }
-
     // ── 4. Prepare Payload ────────────────────────────────────────
     $experienceData = [
         'id'             => $experienceId,
@@ -551,39 +408,11 @@ public function updateExperience()
     try {
         $model = new ExperienceModel($this->db);
 
-        // Check employment type overlap
-        $isTypeOverlapping = $model->checkEmploymentTypeOverlap(
-        $employee_uuid,
-            $start_date,
-            $end_date,
-            $employment_type,
-            $experienceId
+        $result = $model->updateExperienceData(
+            $experienceData,
+            $_SESSION['user']['organization_id'] ?? '',
+            $_SESSION['user']['branch_id'] ?? ''
         );
-
-        if ($isTypeOverlapping) {
-            \App\Helpers\AuditHelper::log(
-                action:     'experience_update_validation_failed',
-                entityType: 'experience',
-                entityId:   null,
-                oldValues:  null,
-                newValues:  $experienceData,
-                metadata:   [
-                    'reason'          => 'employment_type_overlap',
-                    'employment_type' => $employment_type,
-                    'start_date'      => $start_date,
-                    'end_date'        => $end_date,
-                    'performed_by'    => $registered_by,
-                    'employee_uuid'   => $employee_uuid,
-                    'experience_id'   => $experienceId,
-                ]
-            );
-
-            $_SESSION['error'] = 'በተመረጠው የጊዜ ገደብ ውስጥ ሌላ ልምድ ቀድሞ ተመዝግቧል።';
-            header("Location: " . $_SERVER['HTTP_REFERER']);
-            exit();
-        }
-
-        $result = $model->updateExperienceData($experienceData);
 
         if (!$result) {
             throw new \Exception("ዳታቤዝ ላይ መመዝገብ አልተቻለም።");
@@ -606,6 +435,8 @@ public function updateExperience()
         header("Location: " . rtrim($_ENV['BASE_URL'], '/') . "/employee-experience?uuid=" . urlencode($employee_uuid));
         exit();
 
+    } catch (\DomainException $e) {
+        $this->rejectExperienceWrite($e, 'update', $experienceData);
     } catch (\Exception $e) {
 
         // ── 7. Audit log — failure ────────────────────────────────
@@ -628,6 +459,7 @@ public function updateExperience()
         exit();
     }
 }
+// HTTP route /employee-experience-delete (registered in the router).
 public function delete($params = []): void
 {
     AuthHelper::checkRole(['hr_officer', 'hr_director', 'system_admin']);
@@ -676,7 +508,7 @@ public function delete($params = []): void
              $model = new ExperienceModel($this->db);
             $action = 'experience_deleted';
             
-        $result = $model->softDelete($id, $adminId, $reason, $source);
+        $result = $model->softDelete($id, $adminId, $reason, $source, $organizationId, $branchId);
 
         if ($result['status'] === 'success') {
   
@@ -700,9 +532,45 @@ public function delete($params = []): void
 
         echo json_encode($result);
 
+    } catch (\DomainException $e) {
+        echo json_encode(['status' => 'error', 'message' => $this->experienceWriteError($e->getMessage())]);
     } catch (\Exception $e) {
         error_log("Delete Error ({$type}): " . $e->getMessage());
         echo json_encode(['status' => 'error', 'message' => 'ስህተት ተፈጥሯል፤ እባክዎ በድጋሚ ይሞክሩ።']);
     }
+}
+
+private function rejectExperienceWrite(\DomainException $error, string $operation, array $experience): never
+{
+    $reason = $error->getMessage();
+    \App\Helpers\AuditHelper::log(
+        action: 'experience_' . $operation . '_validation_failed',
+        entityType: 'experience',
+        entityId: $operation === 'update' ? $experience['id'] : null,
+        newValues: $experience,
+        metadata: ['reason' => $reason, 'employee_uuid' => $experience['employee_uuid']]
+    );
+
+    $_SESSION['error'] = $this->experienceWriteError($reason);
+    $path = $reason === 'experience_employee_unavailable' ? '/employee-active' :
+        '/employee-experience?uuid=' . rawurlencode($experience['employee_uuid']);
+    header('Location: ' . rtrim($_ENV['BASE_URL'], '/') . $path);
+    exit;
+}
+
+// Convert employment history validation failures into user-readable messages.
+private function experienceWriteError(string $reason): string
+{
+    return match ($reason) {
+        'invalid_experience_dates' => 'ትክክለኛ የመጀመሪያና የመጨረሻ ቀን ይምረጡ።',
+        'start_date_in_future' => 'የሥራ መጀመሪያ ቀን ከዛሬ በኋላ ሊሆን አይችልም።',
+        'end_date_in_future' => 'የሥራ መጨረሻ ቀን ከዛሬ በኋላ ሊሆን አይችልም።',
+        'end_date_before_or_equal_start_date' => 'የሥራ መጨረሻ ቀን ከመጀመሪያ ቀን በኋላ መሆን አለበት።',
+        'employment_type_overlap' => 'በተመረጠው ጊዜ ተመሳሳይ የቅጥር ዓይነት ቀድሞ ተመዝግቧል።',
+        'experience_assignment_overlap' => 'የሥራ ልምድ ቀናቱ በዚህ መሥሪያ ቤት ከተመዘገበው የመደብ ጊዜ ጋር ይደራረባሉ።',
+        'assignment_experience_read_only' => 'ይህ የሥራ ልምድ ከጸደቀ የመደብ ለውጥ ጋር የተያያዘ ነው። የመደብ ለውጡን ዝርዝር ይመልከቱ።',
+        'experience_employee_unavailable' => 'የሠራተኛው መዝገብ በዚህ ቅርንጫፍ አልተገኘም።',
+        default => 'የሥራ ልምድ መዝገቡ አልተገኘም።',
+    };
 }
 }

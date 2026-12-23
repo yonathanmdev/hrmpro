@@ -1,10 +1,12 @@
 <?php
+// Login, session checks, email-token password reset and SMS OTP reset. User and PasswordResetModel persist authentication details; views/auth contains the screens.
 namespace App\Controllers;
 
 use App\Models\User;
 use App\Models\Branch;
 use App\Models\PasswordResetModel;
 use App\Helpers\SmsHelper;
+use Ramsey\Uuid\Uuid;
 // 1. BaseControllerን እንዲወርስ (Extends) እናደርጋለን
 class AuthController extends BaseController {
 private const MAX_OTP_ATTEMPTS = 5;
@@ -14,6 +16,7 @@ private function json(array $data): void {
     echo json_encode($data);
     exit();
 }
+    // HTTP route /login (registered in the router).
     public function showLoginForm() {
         // BaseController ውስጥ ያለውን render በመጠቀም ቪው መጥራት
         $this->render('auth/login', [
@@ -21,6 +24,7 @@ private function json(array $data): void {
         ]);
     }
 
+    // HTTP route /login_process (registered in the router).
     public function handleLogin() {
         // ሴሽን አስቀድሞ በ index.php ተጀምሯል (session_start())
         
@@ -119,20 +123,25 @@ private function json(array $data): void {
     }
 }
 // GET /reset-password?token=...&id=...
+    // HTTP route /reset-password (registered in the router).
     public function showResetForm() {
         $token = $_GET['token'] ?? '';
         $id    = $_GET['id'] ?? '';
 
-        if (empty($token) || empty($id)) {
-            die("Invalid or missing reset link.");
+        header('Cache-Control: no-store');
+        header('Referrer-Policy: no-referrer');
+        if (!$this->validResetParameters($token, $id)) {
+            $this->invalidResetLink();
+            return;
         }
 
-        $resetModel =new \App\Models\PasswordResetModel($this->db);
+        $resetModel = new PasswordResetModel($this->db);
         $tokenHash = hash('sha256', $token);
         $record = $resetModel->findValidByHash($tokenHash);
 
         if (!$record || $record['id'] !== $id) {
-            die("This reset link is invalid or has expired.");
+            $this->invalidResetLink();
+            return;
         }
 
         $this->renderPrintable('auth/reset-password', [
@@ -143,20 +152,30 @@ private function json(array $data): void {
     }
 
     // POST /reset-password-process
+// HTTP route /reset-password-process (registered in the router).
 public function handleReset() {
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+        http_response_code(405);
+        header('Allow: POST');
+        return;
+    }
     $token    = $_POST['token'] ?? '';
     $id       = $_POST['id'] ?? '';
     $password = $_POST['password'] ?? '';
     $confirm  = $_POST['password_confirm'] ?? '';
 
-    if (empty($token) || empty($id)) {
-        die("Invalid reset request.");
+    if (!$this->validResetParameters($token, $id) || !is_string($password) || !is_string($confirm)) {
+        $this->invalidResetLink();
+        return;
     }
 
     $passwordErrors = [];
 
     if (strlen($password) < 8) {
         $passwordErrors[] = 'ቢያንስ 8 ፊደላት';
+    }
+    if (strlen($password) > 72 || str_contains($password, "\0")) {
+        $passwordErrors[] = 'እስከ 72 ባይት የሚደርስ የይለፍ ቃል';
     }
     if (!preg_match('/[a-z]/', $password)) {
         $passwordErrors[] = 'ትንሽ ፊደል (a-z)';
@@ -183,25 +202,43 @@ public function handleReset() {
         exit();
     }
 
-    $resetModel = new \App\Models\PasswordResetModel($this->db);
+    $resetModel = new PasswordResetModel($this->db);
     $tokenHash = hash('sha256', $token);
     $record = $resetModel->findValidByHash($tokenHash);
 
-    if (!$record || $record['id'] !== $id) {
-        die("This reset link is invalid or has expired.");
+    if (!$record || $record['id'] !== $id || empty($record['user_id'])) {
+        $this->invalidResetLink();
+        return;
     }
-   $txtPassword = $password;
-    $hashedPassword = password_hash($password, PASSWORD_DEFAULT);
-
-    $userModel = new \App\Models\User($this->db);
-    $userModel->updatePassword($record['user_id'], $hashedPassword, $txtPassword);
-    $resetModel->markUsed($record['id']);
+    try {
+        $hashedPassword = password_hash($password, PASSWORD_DEFAULT);
+        $this->db->beginTransaction();
+        if (!$resetModel->lockActiveUser($record['user_id']) || !$resetModel->claimToken($id, $tokenHash)) {
+            $this->db->rollBack();
+            $this->invalidResetLink();
+            return;
+        }
+        if (!(new User($this->db))->updatePassword($record['user_id'], $hashedPassword)) {
+            throw new \RuntimeException('Password update affected no rows');
+        }
+        $resetModel->invalidateOtherRequests($record['user_id'], $id);
+        $this->db->commit();
+    } catch (\Throwable $error) {
+        if ($this->db->inTransaction()) {
+            $this->db->rollBack();
+        }
+        error_log('Password reset could not commit: ' . $error->getMessage());
+        $_SESSION['error'] = 'የይለፍ ቃሉን ማስቀመጥ አልተቻለም። እንደገና ይሞክሩ።';
+        header('Location: ' . rtrim($_ENV['BASE_URL'], '/') . "/reset-password?token={$token}&id={$id}", true, 303);
+        exit();
+    }
 
     $_SESSION['success'] = 'የይለፍ ቃልዎ በትክክል ተቀይሯል። ወደ ሲስተሙ ለመግባት አዲስ ያስገቡትን የይለፍ ቃል ይጠቀሙ።';
     header("Location: " . rtrim($_ENV['BASE_URL'], '/') . "/login");
     exit();
 }
 // GET /reset-by-sms
+// HTTP route /reset-by-sms (registered in the router).
 public function showResetBySms() {
     $this->renderPrintable('auth/reset-by-sms', [
         'title' => 'የይለፍ ቃል መቀየሪያ ኮድ',
@@ -209,10 +246,17 @@ public function showResetBySms() {
 }
 
 // POST /verify-reset-otp  (JSON)
+// HTTP route /verify-reset-otp (registered in the router).
 public function verifyResetOtp() {
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+        http_response_code(405);
+        header('Allow: POST');
+        $this->json(['status' => 'error', 'message' => 'የተሳሳተ ጥያቄ ነው።']);
+    }
+    header('Cache-Control: no-store');
     $in    = json_decode(file_get_contents('php://input'), true) ?? [];
-    $phone = SmsHelper::normalize($in['phone'] ?? '');
-    $otp   = trim($in['otp'] ?? '');
+    $phone = is_string($in['phone'] ?? null) ? SmsHelper::normalize($in['phone']) : null;
+    $otp   = is_string($in['otp'] ?? null) ? trim($in['otp']) : '';
     $ip    = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
 
     $fail  = 'ኮዱ ትክክል አይደለም ወይም ጊዜው አልፏል።';
@@ -243,12 +287,25 @@ public function verifyResetOtp() {
     }
 
     $raw = bin2hex(random_bytes(32));
-    $model->rotateToken($row['id'], hash('sha256', $raw));
+    if (!$model->rotateToken($row['id'], $given, hash('sha256', $raw), self::MAX_OTP_ATTEMPTS)) {
+        $model->recordFailure($ip);
+        $this->json(['status' => 'error', 'message' => $fail]);
+    }
 
     $this->json([
         'status'   => 'success',
         'redirect' => rtrim($_ENV['BASE_URL'], '/') . "/reset-password?token={$raw}&id={$row['id']}",
     ]);
+}
+
+private function validResetParameters(mixed $token, mixed $id): bool {
+    return is_string($token) && preg_match('/\A[a-f0-9]{64}\z/', $token) === 1
+        && is_string($id) && Uuid::isValid($id);
+}
+
+private function invalidResetLink(): void {
+    http_response_code(400);
+    echo 'ማስፈንጠሪያው ትክክል አይደለም፣ ተጠቅሞበታል ወይም ጊዜው አልፏል።';
 }
 
     /**

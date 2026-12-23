@@ -1,4 +1,5 @@
 <?php
+// Employee document upload and removal endpoints from Yoniroutes.php. ArchiveModel persists the document metadata; FileUploadTrait handles stored files.
 namespace App\Controllers;
 use App\Helpers\AuthHelper;
 use App\Models\ArchiveModel;
@@ -10,6 +11,7 @@ use \App\Traits\FileUploadTrait;
 class ArchiveController extends BaseController {
     use FileUploadTrait;
 
+    // HTTP route /upload-certificate (registered in the router).
     public function attachFile() {
         AuthHelper::checkRole(['hr_director', 'hr_officer']);
 
@@ -20,9 +22,11 @@ class ArchiveController extends BaseController {
 
         // ─── 1.共通 inputs ──────────────────────────────────────────
         $mode          = $_POST['_mode'] ?? 'upload';
-        $employee_uuid = $_POST['employee_uuid'] ?? null;
+        $employee_uuid = is_string($_POST['employee_uuid'] ?? null) ? $_POST['employee_uuid'] : '';
         $document_id   = $_POST['document_id'] ?? null;
         $registered_by = $_SESSION['user']['id'] ?? null;
+        $organizationId = $_SESSION['user']['organization_id'] ?? '';
+        $branchId = $_SESSION['user']['branch_id'] ?? '';
         $redirect_back = rtrim($_ENV['BASE_URL'], '/') . "/employee-archive/" . $employee_uuid;
 
         // ─── 2. Certificate type ─────────────────────────────────────
@@ -51,13 +55,19 @@ class ArchiveController extends BaseController {
 
         try {
             $model = new ArchiveModel($this->db);
+            if (!$organizationId || !$branchId || !$model->canAttach($employee_uuid, $organizationId, $branchId)) {
+                $_SESSION['error'] = 'በዚህ ቅርንጫፍ የሚገኝ የሠራተኛ መዝገብ ይምረጡ።';
+                header('Location: ' . rtrim($_ENV['BASE_URL'], '/') . '/employee-active');
+                exit();
+            }
 
             // ════════════════════════════════════════════════════════
             // EDIT MODE
             // ════════════════════════════════════════════════════════
             if ($mode === 'edit') {
 
-                if (empty($document_id)) {
+                if (!is_string($document_id) || !Uuid::isValid($document_id)
+                    || !$model->canEditDocument($document_id, $employee_uuid)) {
                     $_SESSION['error'] = 'የሰነዱ መለያ አልተገኘም።';
                     header("Location: " . $redirect_back);
                     exit();
@@ -69,7 +79,7 @@ class ArchiveController extends BaseController {
                                && $_FILES['certificate_file']['error'] !== UPLOAD_ERR_NO_FILE;
 
                 if ($fileChosen) {
-                    $newFileName = $this->uploadFile('certificate_file', 'documents');
+                    $newFileName = $uploadedFileName = $this->uploadFile('certificate_file', 'documents');
 
                     if (!$newFileName) {
                         $fileError = $_FILES['certificate_file']['error'] ?? UPLOAD_ERR_NO_FILE;
@@ -81,19 +91,18 @@ class ArchiveController extends BaseController {
 
                 $editData = [
                     'id'           => $document_id,
+                    'employee_id' => $employee_uuid,
+                    'organization_id' => $organizationId,
+                    'branch_id' => $branchId,
                     'cert_type'    => $cert_type,
                     'file_url'     => $newFileName,   // null = keep old file in model
                     'updated_by'   => $registered_by,
-                    'employee_id'  => $employee_uuid, // for discipline update
                 ];
 
                 $result = $model->update($editData);
 
                 if ($result) {
-    $model->updateDisciplineIfNeeded(
-        $editData['employee_id'],  // this key exists
-        $editData['cert_type']
-    );
+                    $uploadedFileName = null;
                     // ─── UPDATE AUDIT LOG ─────────────────────────────────
                     \App\Helpers\AuditHelper::log('archive_document_updated', 'archive', $document_id, null, [
                         'document_id'   => $document_id,
@@ -102,14 +111,6 @@ class ArchiveController extends BaseController {
                         'file_url'      => $newFileName ?? 'የድሮው ፋይል አልተቀየረም',
                         'updated_by'    => $registered_by,
                     ]);
-
-                    // Delete old file from server only if a new one was uploaded
-                    if ($newFileName && !empty($editData['old_file_url'])) {
-                        $oldPath = dirname(__DIR__, 2) . '/storage/uploads/documents/' . $editData['old_file_url'];
-                        if (file_exists($oldPath)) {
-                            unlink($oldPath);
-                        }
-                    }
 
                     $_SESSION['success'] = 'መረጃው በትክክል ተስተካክሏል!';
                     header("Location: " . $redirect_back);
@@ -130,7 +131,7 @@ class ArchiveController extends BaseController {
                 exit();
             }
 
-            $certificateFileName = $this->uploadFile('certificate_file', 'documents');
+            $certificateFileName = $uploadedFileName = $this->uploadFile('certificate_file', 'documents');
 
             if (!$certificateFileName) {
                 $fileError = $_FILES['certificate_file']['error'] ?? UPLOAD_ERR_NO_FILE;
@@ -144,6 +145,8 @@ class ArchiveController extends BaseController {
             $archiveData = [
                 'id'               => $generatedId,
                 'employee_id'      => $employee_uuid,
+                'organization_id'  => $organizationId,
+                'branch_id'        => $branchId,
                 'owner_type'       => 'employee',
                 'owner_id'         => $employee_uuid,
                 'cert_type'        => $cert_type,
@@ -153,11 +156,8 @@ class ArchiveController extends BaseController {
 
             $result = $model->create($archiveData);
 
-           if ($result) {
-    $model->updateDisciplineIfNeeded(
-        $archiveData['employee_id'],  // this key exists
-        $archiveData['cert_type']
-    );
+            if ($result) {
+                $uploadedFileName = null;
                 // ─── CREATE AUDIT LOG ─────────────────────────────────
                 \App\Helpers\AuditHelper::log('archive_document_created', 'archive', $generatedId, null, [
                     'document_id'      => $generatedId,
@@ -178,25 +178,18 @@ class ArchiveController extends BaseController {
 
         } catch (\Exception $e) {
             // Cleanup uploaded file if DB failed
-            if (!empty($certificateFileName)) {
-                $fullPath = dirname(__DIR__, 2) . '/storage/uploads/documents/' . $certificateFileName;
+            if (!empty($uploadedFileName)) {
+                $fullPath = dirname(__DIR__, 2) . '/storage/uploads/documents/' . $uploadedFileName;
                 if (file_exists($fullPath)) {
                     unlink($fullPath);
                 }
             }
-            if (!empty($newFileName)) {
-                $fullPath = dirname(__DIR__, 2) . '/storage/uploads/documents/' . $newFileName;
-                if (file_exists($fullPath)) {
-                    unlink($fullPath);
-                }
-            }
-
             $_SESSION['error'] = 'ስህተት ተፈጥሯል፡ ' . $e->getMessage();
             header("Location: " . $redirect_back);
             exit();
         }
     }
-
+// HTTP route /archive-remove (registered in the router).
 public function delete(): void
 {
     AuthHelper::checkRole(['hr_director', 'hr_officer']);
@@ -207,11 +200,10 @@ public function delete(): void
     $employeeId = trim((string) ($data['employeeId'] ?? ''));
     $reason = trim($data['reason']      ?? '');
     $password = $data['confirm_password'] ?? '';
-    $source = 'INDIVIDUAL';
     $adminId = (string) ($_SESSION['user']['id'] ?? '');
 
      // Validate input
-        if (!$id || !$reason || !$password || !$source) {
+        if (!Uuid::isValid($id) || !Uuid::isValid($employeeId) || !$reason || !$password) {
             echo json_encode([
                 'status'  => 'error',
                 'message' => 'ሁሉም መስኮች አስፈላጊ ናቸው።'
@@ -243,7 +235,7 @@ public function delete(): void
 
     try {
         $model  = new ArchiveModel($this->db);
-        $result = $model->deleteRecord($id, $employeeId, $adminId, $reason, $source);
+        $result = $model->deleteRecord($id, $employeeId, $organizationId, $branchId, $adminId);
 
         if ($result['status'] === 'success') {
             \App\Helpers\AuditHelper::log(

@@ -1,3 +1,4 @@
+// Employee registration position selection and staff/job identifier behavior; keep related form IDs aligned with the registration/edit views.
 
   document.addEventListener("DOMContentLoaded", function () {
   document.addEventListener('change', function (e) {

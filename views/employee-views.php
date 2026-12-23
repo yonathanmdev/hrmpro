@@ -1,5 +1,8 @@
-<?php 
+<?php /* EmployeeRegistrationController::employeeDetails or DashboardController supplies profile data. EmployeeSalary provides the current salary breakdown through employee-salary-summary.php. */
 use App\Helpers\EthiopianDateHelper; 
+$profileEscape = static fn ($value): string => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+$profileBase = rtrim($_ENV['BASE_URL'], '/');
+$profileFileUrls ??= [];
 ?>
 
 <section class="content">
@@ -10,10 +13,15 @@ use App\Helpers\EthiopianDateHelper;
       <div class="card-header bg-white py-3">
         <div class="d-flex justify-content-between align-items-center">
           <h3 class="card-title font-weight-bold text-uppercase">
-            <i class="fas fa-id-card mr-2 text-primary"></i> የተመዘገበ ሰራተኛ መረጃ
+            <i class="fas fa-id-card mr-2 text-primary"></i> <?= $profileEscape($profileTitle ?? 'የተመዘገበ ሰራተኛ መረጃ') ?>
           </h3>
           <div class="card-tools">
-            <a href="<?= rtrim($_ENV['BASE_URL'], '/') ?>/employee-active" class="btn btn-sm btn-outline-secondary">
+            <?php if (!empty($employee['uuid'])): ?>
+                <a class="btn btn-sm btn-outline-primary mr-1" href="<?= $profileEscape($profileBase . '/employee-dossier?' . http_build_query(['employee' => $employee['uuid']])) ?>">
+                    <i class="fas fa-folder-open mr-1" aria-hidden="true"></i>ሙሉ ማህደር
+                </a>
+            <?php endif; ?>
+            <a href="<?= $profileEscape($profileBackUrl ?? $profileBase . '/employee-active') ?>" class="btn btn-sm btn-outline-secondary" aria-label="ተመለስ">
              <i class="fas fa-times fa-lg"></i>
             </a>
           </div>
@@ -25,7 +33,7 @@ use App\Helpers\EthiopianDateHelper;
           <div class="row align-items-center border-bottom pb-4 mb-4">
             <div class="col-md-2 text-center">
               <?php if (!empty($employee['employee_image'])): ?>
-                  <img src="<?= rtrim($_ENV['BASE_URL'], '/') ?>/serve-file?file=<?= htmlspecialchars($employee['employee_image']) ?>&type=image" 
+                  <img src="<?= $profileEscape($profileFileUrls['image'] ?? $profileBase . '/serve-file?file=' . rawurlencode($employee['employee_image']) . '&type=image') ?>" alt="የሠራተኛ ፎቶ"
                        class="img-fluid rounded shadow-sm border" style="max-height: 180px; width: auto;">
               <?php else: ?>
                   <div class="bg-light d-flex align-items-center justify-content-center rounded border" style="height: 160px;">
@@ -58,6 +66,12 @@ use App\Helpers\EthiopianDateHelper;
             </div>
           </div>
 
+          <?php if (isset($employee['salary_base']) || isset($employee['salary'])): ?>
+            <div class="bg-light border rounded px-3 py-2 mb-4">
+              <?php require __DIR__ . '/partials/employee-salary-summary.php'; ?>
+            </div>
+          <?php endif; ?>
+
           <!-- Secondary Information Grid -->
           <div class="row">
             <div class="col-md-3 mb-3">
@@ -87,11 +101,23 @@ use App\Helpers\EthiopianDateHelper;
             <div class="col-md-3 mb-3">
               <label class="text-muted small d-block">የቅጥር ቀን</label>
               <?php
-                $empdateParts = explode('-', $employee['date_of_employed']);
+                $hireDate = $employee['original_hire_date'] ?? $employee['date_of_employed'];
+                $empdateParts = explode('-', $hireDate);
                 $empethDate = EthiopianDateHelper::toEthCalendar($empdateParts[2] ?? 1, $empdateParts[1] ?? 1, $empdateParts[0] ?? 2000);
               ?>
               <div class="border-bottom py-1 font-weight-bold"><?= EthiopianDateHelper::getMonthName($empethDate['month']) ?> <?= $empethDate['day'] ?> <?= $empethDate['year'] ?></div>
             </div>
+
+            <?php if ($employee['date_of_employed'] !== $hireDate): ?>
+              <?php
+              $assignmentParts = explode('-', $employee['date_of_employed']);
+              $assignmentDate = EthiopianDateHelper::toEthCalendar($assignmentParts[2], $assignmentParts[1], $assignmentParts[0]);
+              ?>
+              <div class="col-md-3 mb-3">
+                <label class="text-muted small d-block">የመደብ መጀመሪያ ቀን</label>
+                <div class="border-bottom py-1 font-weight-bold"><?= EthiopianDateHelper::getMonthName($assignmentDate['month']) ?> <?= $assignmentDate['day'] ?> <?= $assignmentDate['year'] ?></div>
+              </div>
+            <?php endif; ?>
 
             <div class="col-md-3 mb-3">
               <label class="text-muted small d-block">የቅጥር ሁኔታ</label>
@@ -140,8 +166,8 @@ use App\Helpers\EthiopianDateHelper;
             <div class="col-md-6 text-md-right">
               <label class="text-muted small d-block">ተያያዘ ፋይል</label>
               <?php if (!empty($employee['employee_file201'])): ?>
-                <a href="<?= rtrim($_ENV['BASE_URL'], '/') ?>/serve-file?file=<?= htmlspecialchars($employee['employee_file201']) ?>&type=document" 
-                   target="_blank" class="btn btn-sm btn-danger shadow-sm mt-1">
+                <a href="<?= $profileEscape($profileFileUrls['profile'] ?? $profileBase . '/serve-file?file=' . rawurlencode($employee['employee_file201']) . '&type=document') ?>"
+                   target="_blank" rel="noopener" class="btn btn-sm btn-danger shadow-sm mt-1">
                   <i class="fas fa-file-pdf"></i> ሰነዱን ተመልከት
                 </a>
               <?php else: ?>
@@ -171,8 +197,8 @@ use App\Helpers\EthiopianDateHelper;
             <div class="col-md-4 mb-3 text-md-right">
               <label class="text-muted small d-block">የተያዥ ደብዳቤ</label>
               <?php if (!empty($guarantor['guarantor_letter'])): ?>
-                <a href="<?= rtrim($_ENV['BASE_URL'], '/') ?>/serve-file?file=<?= urlencode($guarantor['guarantor_letter']) ?>&type=guarantor"
-                   target="_blank" class="btn btn-sm btn-danger shadow-sm mt-1">
+                <a href="<?= $profileEscape($profileFileUrls['guarantor'] ?? $profileBase . '/serve-file?file=' . rawurlencode($guarantor['guarantor_letter']) . '&type=document') ?>"
+                   target="_blank" rel="noopener" class="btn btn-sm btn-danger shadow-sm mt-1">
                   <i class="fas fa-file-pdf"></i> ተመልከት
                 </a>
               <?php else: ?>

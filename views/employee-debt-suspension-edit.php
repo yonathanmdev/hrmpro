@@ -1,4 +1,4 @@
-<?php 
+<?php /* DebtSuspensionController::showDebtSuspensionEdit provides a previous record to correct. POST employee-debt-suspension-update saves changes. */
 use App\Helpers\EthiopianDateHelper; 
 $is_employee_debt_suspension_edit_page = true; 
 
@@ -140,7 +140,7 @@ if (!empty($debtSuspension['start_date'])) {
           <div class="row mt-4">
             <div class="col-md-12 d-flex justify-content-end">
                 <a href="<?= rtrim($_ENV['BASE_URL'], '/') ?>/employee-debt-suspension" class="btn btn-default mr-2 px-4">
-                    ዝጋ
+                    <i class="fas fa-times mr-1" aria-hidden="true"></i> ዝጋ
                 </a>
                 <button type="submit" class="btn btn-warning px-4">
                     <i class="fas fa-save"></i> መረጃውን አስተካክል

@@ -1,38 +1,25 @@
-document.addEventListener('DOMContentLoaded', function () {
+// Open the correct employee report from report.php cards. ReportController reads the report type and selects the model/view.
+document.addEventListener('DOMContentLoaded', () => {
+  const selector = '.report-type-card[data-report][data-branch]';
+  document.addEventListener('click', event => {
+    const card = event.target.closest(selector);
+    if (!card) return;
 
-  // ገጹ ላይ የሚደረጉ የክሊክ ኩነቶችን መከታተል
-  document.addEventListener('click', function (e) {
-    
-    const card = e.target.closest('.report-type-card');
-    
-    if (card) {
-      const cards = document.querySelectorAll('.report-type-card');
-
-      // Highlight selected
-      cards.forEach(function (c) {
-        c.style.boxShadow = '';
-        c.style.transform = '';
-      });
-      card.style.boxShadow = '0 0 0 3px rgba(0,123,255,0.5)';
-      card.style.transform = 'scale(1.02)';
-
-      const reportType = card.getAttribute('data-report');
-      const branchId   = card.getAttribute('data-branch');
-
-      if (!reportType || !branchId) {
-        alert('Branch ID ወይም Report Type አልተገኘም።');
-        return;
-      }
-
-      // ─── 🆕 ንጹህ URL (Clean URL) ግንባታ ───
-const cleanBaseUrl = BASE_URL.replace(/\/+$/, '');
-
-// አደራደር፡ /report/{type}/{branch_id}
-const reportUrl = cleanBaseUrl + '/report/' + reportType + '/' + branchId;
-
-// በአዲስ ታብ ላይ ገጹን መክፈት
-window.open(reportUrl, '_blank');
+    const { report: reportType, branch: branchId } = card.dataset;
+    if (!reportType || !branchId) {
+      alert('Branch ID ወይም Report Type አልተገኘም።');
+      return;
     }
-  });
 
+    document.querySelectorAll(selector).forEach(otherCard => {
+      otherCard.style.boxShadow = '';
+      otherCard.style.transform = '';
+    });
+    card.style.boxShadow = '0 0 0 3px rgba(0,123,255,0.5)';
+    card.style.transform = 'scale(1.02)';
+
+    const baseUrl = window.BASE_URL.replace(/\/+$/, '');
+    const reportUrl = `${baseUrl}/report/${encodeURIComponent(reportType)}/${encodeURIComponent(branchId)}`;
+    window.open(reportUrl, '_blank');
+  });
 });

@@ -1,4 +1,5 @@
 <?php
+// Report menu and printable staff reports. ReportModel builds branch-scoped summaries; report.php and report_*.php define the display.
 namespace App\Controllers;
 
 use App\Models\ReportModel;
@@ -26,6 +27,7 @@ class ReportController extends BaseController {
         'performance' => 'የሰራተኞች የBSC አፈጻጸም ምዘና ማጠቃለያ ሪፖርት',
     ];
 
+    // HTTP route /report (registered in the router).
     public function handleReport(array $params = []) {
         if (empty($params['uuid'])) {
             $this->showReportCards();
@@ -34,6 +36,7 @@ class ReportController extends BaseController {
         }
     }
 
+    // Render the report selection screen when no report type was requested.
     private function showReportCards() {
         AuthHelper::checkRole(['hr_director', 'hr_officer']);
         $branch_id = $_SESSION['user']['branch_id'] ?? null;
@@ -48,21 +51,17 @@ class ReportController extends BaseController {
         ]);
     }  
 
+    // Choose a printable report template and supply the matching ReportModel results.
     private function generateReportView(array $params) {
         AuthHelper::checkRole(['hr_director', 'hr_officer']);
 
-        // 🔄 የመጣውን የሪፖርት አይነት በጥንቃቄ መቀበል
-        $reportType = $params['uuid']      ?? ''; 
-        $branchId   = $params['record_id'] ?? ''; 
-
-        // 💡 ዋናው ማስተካከያ፦ ገና መረጃው እንደመጣ ወዲያውኑ ወደ ትክክለኛው 'discipline' እንቀይረዋለን!
-        if ($reportType == 'discipline') {
-            $reportType = 'discipline';
-        }
-
-        // 🛡️ የደህንነት ማረጋገጫ ማሻሻያ
-        if (empty($branchId)) {
-            die('ስህተት፦ የቅርንጫፍ መለያ (Branch ID) ባዶ ነው።');
+        $reportType = $params['uuid'] ?? '';
+        $organizationId = $_SESSION['user']['organization_id'] ?? '';
+        $branchId = $_SESSION['user']['branch_id'] ?? '';
+        if ($organizationId === '' || $branchId === '' || ($params['record_id'] ?? '') !== $branchId) {
+            http_response_code(403);
+            echo 'የቅርንጫፉን ሪፖርት ለማየት ፈቃድ የለዎትም።';
+            return;
         }
 
         $filters = [
@@ -71,12 +70,11 @@ class ReportController extends BaseController {
             'department' => $_GET['department'] ?? null,
         ];
 
-        $model = new ReportModel($this->db);
+        $model = new ReportModel($this->db, $organizationId, $branchId);
         
-        // አሁን $reportType ሁልጊዜም 'discipline' መሆኑ የተረጋገጠ ነው
-        $data  = $model->getReport($reportType, $branchId, $filters);
+        $data = $model->getReport($reportType, $filters);
         
-        $genderSummary = $model->getGenderCounts($branchId, $filters);
+        $genderSummary = $model->getGenderCounts($filters);
         $departments = method_exists($model, 'getDepartments') ? $model->getDepartments($branchId) : [];
 
         // 🔄 የቪው መምሪያ ሎጂክ

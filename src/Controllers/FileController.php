@@ -1,8 +1,10 @@
 <?php
+// Authenticated stored-file delivery endpoint. Use this controller when changing access and response behavior for uploaded documents.
 namespace App\Controllers;
 use App\Helpers\AuthHelper;
 // 1. BaseControllerን እንዲወርስ (Extends) እናደርጋለን
 class FileController {
+ // HTTP route /serve-file (registered in the router).
  public function serveFile() {
     // comment out auth temporarily to test
     // AuthHelper::checkRole(['hr_director', 'hr_officer']);

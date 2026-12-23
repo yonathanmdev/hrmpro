@@ -1,8 +1,9 @@
+<?php /* Shared employee search dialog. employee_search.js queries employee-search-api and redirects to the module selected by data-source. */ ?>
 <div class="modal fade" id="employeeSearchModal" tabindex="-1" role="dialog" aria-hidden="true">
   <div class="modal-dialog" role="document">
     <div class="modal-content">
       <div class="modal-header">
-        <h6 class="modal-title font-weight-bold">የሰራተኛ ስም ያስገቡ</h6>
+        <h6 class="modal-title font-weight-bold">የሠራተኛ ፍለጋ</h6>
         <button type="button" class="close" data-dismiss="modal" aria-label="Close">
           <span aria-hidden="true">&times;</span>
         </button>
@@ -18,7 +19,9 @@
             <div class="input-group-prepend">
               <span class="input-group-text"><i class="fas fa-search"></i></span>
             </div>
-            <input type="text" id="emp_search_input" class="form-control form-control-sm" placeholder="የሰራተኛ ስም ያስገቡ..." autocomplete="off">
+            <input type="search" id="emp_search_input" class="form-control form-control-sm"
+                   placeholder="የሠራተኛ ስም ወይም መለያ ቁጥር" aria-label="የሠራተኛ ስም ወይም መለያ ቁጥር"
+                   maxlength="120" autocomplete="off">
           </div>
           
           <!-- Suggestion List -->

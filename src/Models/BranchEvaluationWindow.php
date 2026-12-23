@@ -1,4 +1,5 @@
 <?php
+// Branch-level evaluation windows per season. EvaluationSettingsController edits them; HrBscPlanController uses open windows to permit submissions.
 
 namespace App\Models;
 
@@ -81,6 +82,7 @@ class BranchEvaluationWindow
     /**
      * Create or update branch settings
      */
+    // Persist the branch's opening and closing dates for a specific evaluation season.
     public function saveOrUpdate(array $data): bool
     {
         $checkSql = "
@@ -195,6 +197,7 @@ class BranchEvaluationWindow
         return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
     }
 
+// Determine whether the selected evaluation period allows submission.
 public function isEvaluationOpen(
     string $branchId,
     string $seasonId
@@ -257,6 +260,7 @@ public function isEvaluationOpen(
     );
 }
 
+// List seasons currently open to the selected branch.
 public function getOpenSeasonsForBranch(
     string $branchId
 ): array

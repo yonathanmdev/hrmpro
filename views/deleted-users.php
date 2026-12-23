@@ -1,4 +1,5 @@
 <?php
+// UserController::showDeletedLists supplies deleted user accounts. deleted-users.js submits restoration actions.
 use App\Helpers\EthiopianDateHelper; 
 $is_user_deleted_page = true;
  ?>

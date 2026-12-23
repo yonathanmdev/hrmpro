@@ -1,4 +1,5 @@
 <?php
+// DirectorController::showDeletedPositions supplies deleted jobs. deleted-positions.js submits restore/purge actions; Position handles the changes.
 use App\Helpers\EthiopianDateHelper;
 $is_position_deleted_page = true;
 ?>
@@ -28,7 +29,7 @@ $is_position_deleted_page = true;
                   <th>የስራ መደቡ መጠሪያ</th>
                   <th>መለያ ቁጥር</th>
                   <th>ደረጃ / እርከን</th>
-                  <th>ደመወዝ</th>
+                  <th>የመደቡ መነሻ ደመወዝ</th>
                   <th>የሰረዘው</th>
                   <th>የተሰረዘበት ቀን</th>
                   <th>የስረዛ አይነት</th>

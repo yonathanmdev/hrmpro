@@ -1,4 +1,5 @@
 <?php
+// Printable employee discipline summary supplied by ReportController and ReportModel::getDisciplineSummary.
 use App\Helpers\EthiopianDateHelper; 
 $is_report_view_page = true;
 $branchId = $branchId ?? ($_SESSION['user']['branch_id'] ?? null);
@@ -86,9 +87,9 @@ $today      = date('Y-m-d');
           $row_perm_total = $p_male + $p_female;
           $row_temp_total = $t_male + $t_female;
           
-          $row_grand_male   = $p_male + $t_male;
-          $row_grand_female = $p_female + $t_female;
-          $row_grand_total  = $row_perm_total + $row_temp_total;
+          $row_grand_male   = $reportData[$key]['total_male'] ?? 0;
+          $row_grand_female = $reportData[$key]['total_female'] ?? 0;
+          $row_grand_total  = $reportData[$key]['total_count'] ?? 0;
 
           // የቁልቁል ጠቅላላ ድምር ማከማቸት
           $grand_p_m   += $p_male;   

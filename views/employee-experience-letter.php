@@ -1,4 +1,5 @@
 <?php
+// Printable service letter from ExperiencesController::showExperienceLetter. employee-experience-letter.js lays out pages, page numbers and print density controls.
 use App\Helpers\EthiopianDateHelper;
 $is_exprience_registration_page = true;
 
@@ -13,75 +14,7 @@ foreach (($experiences ?? []) as $exp) {
         $regularExperiences[] = $exp;
     }
 }
-function calcDuration(string $start, ?string $end): array {
-    $s    = new DateTime($start);
-    $e    = $end ? new DateTime($end) : new DateTime();
-    $diff = $s->diff($e);
-    return [
-        'years'      => $diff->y,
-        'months'     => $diff->m,
-        'days'       => $diff->d,
-        'total_days' => (int) $s->diff($e)->days,
-    ];
-}
-
-function formatDurationBadges(array $d): string {
-    $html = '';
-    $seen = 0;
-    if ($d['years']  > 0) { $html .= '<span class="dur-badge">' . $d['years']  . ' ዓመት</span>'; $seen++; }
-    if ($d['months'] > 0) { $p = $seen > 0 ? ' ከ' : ''; $html .= '<span class="dur-badge">' . $p . $d['months'] . ' ወር</span>'; $seen++; }
-    if ($d['days']   > 0) { $p = $seen > 0 ? ' ከ' : ''; $html .= '<span class="dur-badge">' . $p . $d['days']   . ' ቀን</span>'; }
-    if (!$html) $html = '<span class="dur-badge muted">—</span>';
-    return $html;
-}
-
-function calcLeaveOverlapDays(
-    string $expStart,
-    ?string $expEnd,
-    string $leaveStart,
-    string $leaveEnd
-): int {
-    $expEndDate     = $expEnd ? new DateTime($expEnd) : new DateTime();
-    $expStartDate   = new DateTime($expStart);
-    $leaveStartDate = new DateTime($leaveStart);
-    $leaveEndDate   = new DateTime($leaveEnd);
-
-    $overlapStart = $expStartDate > $leaveStartDate ? $expStartDate : $leaveStartDate;
-    $overlapEnd   = $expEndDate   < $leaveEndDate   ? $expEndDate   : $leaveEndDate;
-
-    if ($overlapStart >= $overlapEnd) return 0;
-    return (int) $overlapStart->diff($overlapEnd)->days;
-}
-
-function calcNetExperience(int $totalDays, string $expStart, ?string $expEnd, array $studyLeaves): array {
-    $deducted = 0;
-    $matched  = [];
-    foreach ($studyLeaves as $leave) {
-        if (empty($leave['start_date']) || empty($leave['end_date'])) continue;
-        $overlap = calcLeaveOverlapDays($expStart, $expEnd, $leave['start_date'], $leave['end_date']);
-        if ($overlap > 0) {
-            $deducted += $overlap;
-            $matched[] = array_merge($leave, ['overlap_days' => $overlap]);
-        }
-    }
-    return [
-        'net_days'      => max(0, $totalDays - $deducted),
-        'deducted_days' => $deducted,
-        'leaves'        => $matched,
-    ];
-}
-
-function daysToYMD(int $days): array {
-    $start = new DateTime('@0');
-    $end   = new DateTime('@' . ($days * 86400));
-    $diff  = $start->diff($end);
-    return [
-        'years'      => $diff->y,
-        'months'     => $diff->m,
-        'days'       => $diff->d,
-        'total_days' => $days,
-    ];
-}
+require_once __DIR__ . '/partials/experience-letter-calculations.php';
 
 // ── Study leave & active leave resolution ────────────────────────────────────
 $studyLeaves    = $studyLeaves ?? [];
@@ -131,19 +64,23 @@ $todayParts = explode('-', $todayStr);
 $todayEth   = EthiopianDateHelper::toEthCalendar($todayParts[2], $todayParts[1], $todayParts[0]);
 
 // ── Hire date in Ethiopian calendar ──────────────────────────────────────────
-$hireStart = $employee['date_of_employed'] ?? null;
+$hireStart = $employee['original_hire_date'] ?? $employee['date_of_employed'] ?? null;
 $hireEth   = null;
 if ($hireStart) {
     $hp      = explode('-', $hireStart);
     $hireEth = EthiopianDateHelper::toEthCalendar($hp[2], $hp[1], $hp[0]);
+}
+$positionStart = $positionPeriod['start_date'] ?? $employee['date_of_employed'] ?? $hireStart;
+$positionEnd = $positionPeriod['end_date'] ?? null;
 
-    // The current job ends at the start of active study leave for service calculations.
+if ($positionStart && (!$positionEnd || $positionEnd >= $positionStart)) {
     $regularExperiences[] = [
+        'is_position'     => true,
         'company_name'    => $_SESSION['user']['branch_name'] ?? '',
         'job_title'       => $employee['job_name'] ?? '',
         'employment_type' => $employee['employment_situation'] ?? '',
-        'start_date'      => $hireStart,
-        'end_date'        => $activeLeave['start_date'] ?? null,
+        'start_date'      => $positionStart,
+        'end_date'        => $positionEnd ?? $activeLeave['start_date'] ?? null,
     ];
 }
 
@@ -156,18 +93,38 @@ $employmentTypeLabels = [
     'Contract'  => 'ኮንትራት',
 ];
 $generatedBy = trim(($_SESSION['user']['first_name'] ?? '') . ' ' . ($_SESSION['user']['father_name'] ?? ''));
+
+$archivedPositionExperienceIds = $positionPeriod['experience_ids'] ?? [];
+$experienceOffice = static fn (array $experience): string => mb_strtolower(trim($experience['company_name'] ?? ''), 'UTF-8');
+$assignmentEnds = [];
+$assignmentsByOfficeAndType = [];
+$assignmentExperiences = array_filter($experiences ?? [], static fn (array $experience): bool =>
+    !empty($experience['end_date']) && in_array($experience['id'] ?? null, $archivedPositionExperienceIds, true));
+usort($assignmentExperiences, $byStartDate);
+foreach ($assignmentExperiences as $experience) {
+    $end = (new DateTimeImmutable($experience['end_date']))->modify('+1 day')->format('Y-m-d');
+    $assignmentEnds[$experience['id']] = $end;
+    $assignmentsByOfficeAndType[$experienceOffice($experience)][$experience['employment_type']][] = [$experience['start_date'], $end];
+}
+$baseUrl = rtrim($_ENV['BASE_URL'] ?? '', '/');
+$logo = $_SESSION['user']['logo_url'] ?? '';
 ?>
 <!DOCTYPE html>
 <html lang="am" dir="ltr"><head>
+    <link rel="stylesheet" media="screen" href="<?= htmlspecialchars(rtrim($_ENV['BASE_URL'] ?? '', '/') . '/public/plugins/fontawesome-free/css/all.min.css', ENT_QUOTES, 'UTF-8') ?>">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= htmlspecialchars($_SESSION['user']['branch_name']);?> — የሥራ ልምድ</title>
+    <script src="<?= htmlspecialchars($baseUrl . '/public/js/employee-experience-letter.js') ?>" defer></script>
 
     <style>
         /* ═══════════════════════════════════════
            FONTS
         ═══════════════════════════════════════ */
-        @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+Ethiopic:wght@400;500;600;700&family=Noto+Sans+Ethiopic:wght@300;400;500;600&display=swap');
+        @font-face {
+            font-family: 'Abyssinica Letter';
+            src: url('<?= htmlspecialchars($baseUrl . '/public/fonts/abyssinica-sil/AbyssinicaSIL-Regular.ttf') ?>') format('truetype');
+        }
 
         /* ═══════════════════════════════════════
            CSS VARIABLES
@@ -184,8 +141,10 @@ $generatedBy = trim(($_SESSION['user']['first_name'] ?? '') . ' ' . ($_SESSION['
             --line:         #d1d5db;
             --line-light:   #f3f4f6;
             --page-bg:      #ffffff;
+            --letter-serif: 'Noto Serif Ethiopic', 'Abyssinica Letter', serif;
             --header-h:     160px;
             --footer-h:     48px;
+            --letter-spacing: 1;
         }
 
         /* ═══════════════════════════════════════
@@ -194,7 +153,7 @@ $generatedBy = trim(($_SESSION['user']['first_name'] ?? '') . ' ' . ($_SESSION['
         *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
         html, body {
-            font-family: 'Noto Sans Ethiopic', 'Noto Serif Ethiopic', serif;
+            font-family: 'Noto Sans Ethiopic', var(--letter-serif);
             font-size: 10pt;
             color: var(--ink);
             background: #e5e7eb;
@@ -206,9 +165,10 @@ $generatedBy = trim(($_SESSION['user']['first_name'] ?? '') . ' ' . ($_SESSION['
            SCREEN PREVIEW WRAPPER
         ═══════════════════════════════════════ */
         .preview-shell {
-            max-width: 900px;
+            width: 210mm;
+            max-width: 100%;
             margin: 24px auto;
-            padding: 0;
+            overflow-x: auto;
         }
 
         /* ═══════════════════════════════════════
@@ -281,7 +241,7 @@ $generatedBy = trim(($_SESSION['user']['first_name'] ?? '') . ' ' . ($_SESSION['
             border-right: 1px solid var(--line);
         }
         .org-name {
-            font-family: 'Noto Serif Ethiopic', serif;
+            font-family: var(--letter-serif);
             font-size: 14pt;
             font-weight: 700;
             color: var(--brand);
@@ -307,11 +267,11 @@ $generatedBy = trim(($_SESSION['user']['first_name'] ?? '') . ' ' . ($_SESSION['
            REPORT TITLE BAND
         ═══════════════════════════════════════ */
         .report-title-band {
-            padding: 18px 32px 14px;
+            padding: calc(18px * var(--letter-spacing)) 32px calc(14px * var(--letter-spacing));
             border-bottom: 1px solid var(--line);
         }
         .report-title-band h1 {
-            font-family: 'Noto Serif Ethiopic', serif;
+            font-family: var(--letter-serif);
             font-size: 14pt;
             font-weight: 700;
             color: var(--brand);
@@ -319,7 +279,7 @@ $generatedBy = trim(($_SESSION['user']['first_name'] ?? '') . ' ' . ($_SESSION['
         .report-meta {
             display: flex;
             gap: 24px;
-            margin-top: 10px;
+            margin-top: calc(10px * var(--letter-spacing));
             flex-wrap: wrap;
         }
         .report-meta-item {
@@ -344,7 +304,7 @@ $generatedBy = trim(($_SESSION['user']['first_name'] ?? '') . ' ' . ($_SESSION['
            EMPLOYEE SUMMARY CARD
         ═══════════════════════════════════════ */
         .employee-card {
-            margin: 18px 32px;
+            margin: calc(18px * var(--letter-spacing)) 32px;
             display: grid;
             grid-template-columns: auto 1fr;
             gap: 0;
@@ -359,7 +319,7 @@ $generatedBy = trim(($_SESSION['user']['first_name'] ?? '') . ' ' . ($_SESSION['
             print-color-adjust: exact;
         }
         .employee-card-body {
-            padding: 14px 18px;
+            padding: calc(14px * var(--letter-spacing)) 18px;
             display: flex;
             gap: 24px;
             flex-wrap: wrap;
@@ -393,7 +353,7 @@ $generatedBy = trim(($_SESSION['user']['first_name'] ?? '') . ' ' . ($_SESSION['
             gap: 3px;
         }
         .employee-name {
-            font-family: 'Noto Serif Ethiopic', serif;
+            font-family: var(--letter-serif);
             font-size: 12pt;
             font-weight: 700;
             color: var(--brand);
@@ -447,7 +407,7 @@ $generatedBy = trim(($_SESSION['user']['first_name'] ?? '') . ' ' . ($_SESSION['
             display: flex;
             align-items: baseline;
             gap: 6px;
-            padding: 7px 12px;
+            padding: calc(7px * var(--letter-spacing)) 12px;
             border-bottom: 1px solid var(--line);
             font-size: 9pt;
             color: var(--ink);
@@ -483,7 +443,7 @@ $generatedBy = trim(($_SESSION['user']['first_name'] ?? '') . ' ' . ($_SESSION['
             display: flex;
             align-items: center;
             gap: 10px;
-            margin: 20px 32px 0;
+            margin: calc(20px * var(--letter-spacing)) 32px 0;
         }
         .section-heading .bar {
             width: 4px;
@@ -495,7 +455,7 @@ $generatedBy = trim(($_SESSION['user']['first_name'] ?? '') . ' ' . ($_SESSION['
             print-color-adjust: exact;
         }
         .section-heading h2 {
-            font-family: 'Noto Serif Ethiopic', serif;
+            font-family: var(--letter-serif);
             font-size: 11pt;
             font-weight: 700;
             color: var(--brand);
@@ -605,7 +565,7 @@ $generatedBy = trim(($_SESSION['user']['first_name'] ?? '') . ' ' . ($_SESSION['
             margin-bottom: 4px;
         }
         .exp-title {
-            font-family: 'Noto Serif Ethiopic', serif;
+            font-family: var(--letter-serif);
             font-size: 10.5pt;
             font-weight: 700;
             color: var(--brand);
@@ -674,7 +634,7 @@ $generatedBy = trim(($_SESSION['user']['first_name'] ?? '') . ' ' . ($_SESSION['
         }
         .stat-cell:last-child { border-right: 0; }
         .stat-value {
-            font-family: 'Noto Serif Ethiopic', serif;
+            font-family: var(--letter-serif);
             font-size: 15pt;
             font-weight: 700;
             color: var(--brand);
@@ -723,7 +683,7 @@ $generatedBy = trim(($_SESSION['user']['first_name'] ?? '') . ' ' . ($_SESSION['
             align-items: center;
         }
 
-        /* Page number placeholder (populated by JS for screen; @page for print) */
+        /* Page number shared by the preview and printout. */
         .page-num {
             font-size: 7.5pt;
             color: var(--ink-muted);
@@ -733,12 +693,63 @@ $generatedBy = trim(($_SESSION['user']['first_name'] ?? '') . ' ' . ($_SESSION['
            PRINT BUTTON (screen only)
         ═══════════════════════════════════════ */
         .print-controls {
-            max-width: 900px;
-            margin: 0 auto 16px;
+            width: 210mm;
+            max-width: 100%;
+            margin: 0 auto;
+            position: sticky;
+            top: 0;
+            z-index: 2;
             display: flex;
-            justify-content: flex-end;
-            gap: 10px;
-            padding: 0 4px;
+            flex-wrap: wrap;
+            align-items: end;
+            justify-content: space-between;
+            gap: 8px 16px;
+            padding: 10px 12px;
+            background: #e5e7eb;
+        }
+        .letter-layout,
+        .letter-layout-actions {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: end;
+            gap: 8px;
+        }
+        .letter-layout {
+            gap: 8px 16px;
+        }
+        .letter-layout-field {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            min-width: 115px;
+            font-size: 9pt;
+        }
+        .letter-layout-field output {
+            font-variant-numeric: tabular-nums;
+            min-width: 4ch;
+            text-align: right;
+        }
+        .letter-layout-field input {
+            grid-column: 1 / -1;
+            width: 100%;
+            accent-color: var(--brand);
+        }
+        .layout-button {
+            padding: 7px 10px;
+            border: 1px solid var(--brand);
+            border-radius: 6px;
+            background: #fff;
+            color: var(--brand);
+            font: inherit;
+            font-size: 9pt;
+            cursor: pointer;
+        }
+        .layout-button:disabled {
+            opacity: .6;
+            cursor: wait;
+        }
+        .letter-layout-message {
+            width: 100%;
+            font-size: 9pt;
         }
         .btn-print {
             display: inline-flex;
@@ -757,64 +768,9 @@ $generatedBy = trim(($_SESSION['user']['first_name'] ?? '') . ' ' . ($_SESSION['
             transition: background .2s;
         }
         .btn-print:hover { background: var(--brand-mid); }
+        .btn-print:disabled { opacity: .6; cursor: wait; }
         .btn-print svg { width: 16px; height: 16px; }
 
-        /* ═══════════════════════════════════════
-           @MEDIA PRINT
-        ═══════════════════════════════════════ */
-        @media print {
-            html, body {
-                background: white;
-                font-size: 9.5pt;
-            }
-
-            .preview-shell { margin: 0; max-width: 100%; }
-            .page-wrap {
-                box-shadow: none;
-                border-radius: 0;
-                margin-bottom: 0;
-            }
-            .print-controls { display: none; }
-
-            /* Header and footer repeat on every page */
-            .print-header {
-                position: running(header);
-            }
-            .print-footer {
-                position: running(footer);
-            }
-
-            @page {
-                size: A4 portrait;
-                margin: 0;
-
-                @top-center { content: element(header); }
-                @bottom-center { content: element(footer); }
-            }
-
-            /* Fallback for browsers that don't support running elements */
-            .print-header, .print-footer { position: static; }
-
-            .exp-item {
-                page-break-inside: avoid;
-                break-inside: avoid;
-            }
-
-            .employee-card {
-                page-break-inside: avoid;
-                break-inside: avoid;
-            }
-
-            /* Reapply gradient/color for print */
-            .letterhead-accent,
-            .employee-card-accent,
-            .exp-type-badge,
-            .exp-dot {
-                -webkit-print-color-adjust: exact !important;
-                print-color-adjust: exact !important;
-                color-adjust: exact !important;
-            }
-        }
 /* ═══════════════════════════════════════
    DOCUMENT HEADER (table style)
 ═══════════════════════════════════════ */
@@ -852,14 +808,14 @@ $generatedBy = trim(($_SESSION['user']['first_name'] ?? '') . ' ' . ($_SESSION['
 .dh-page        { width: 16%; text-align: center; }
 
 .dh-logo img {
-    max-width: 100%;
-    max-height: 110px;
+    width: 100%;
+    height: 19mm;
     object-fit: contain;
 }
 
 .dh-institution { text-align: center; }
 .dh-name-am {
-    font-family: 'Noto Serif Ethiopic', serif;
+    font-family: var(--letter-serif);
     font-size: 13pt;
     font-weight: 700;
     margin-top: 6px;
@@ -882,23 +838,16 @@ $generatedBy = trim(($_SESSION['user']['first_name'] ?? '') . ' ' . ($_SESSION['
 
 .dh-title { text-align: center; }
 .dh-title-text {
-    font-family: 'Noto Serif Ethiopic', serif;
+    font-family: var(--letter-serif);
     font-size: 11pt;
     font-weight: 700;
     margin-top: 10px;
 }
 
-@media print {
-    .doc-header, .doc-header td {
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
-    }
-}
-
      /* ══ META ══ */
 .meta-row {
     display: flex; flex-direction: column; align-items: flex-end;
-    font-size: 9pt; color: #444; margin-bottom: 10px; text-align: right;
+    font-size: 9pt; color: #444; margin-bottom: calc(10px * var(--letter-spacing)); text-align: right;
 }
 .meta-row .ref { font-style: italic; }
 
@@ -922,7 +871,7 @@ $generatedBy = trim(($_SESSION['user']['first_name'] ?? '') . ' ' . ($_SESSION['
            EXPERIENCE TABLE
         ═══════════════════════════════════════ */
         .experience-table-wrap {
-            margin: 14px 32px 0;
+            margin: calc(14px * var(--letter-spacing)) 32px 0;
             border: 1px solid var(--line);
             border-radius: 6px;
             overflow: hidden;
@@ -943,7 +892,7 @@ $generatedBy = trim(($_SESSION['user']['first_name'] ?? '') . ' ' . ($_SESSION['
         }
 
         .experience-table th {
-            padding: 11px 10px;
+            padding: calc(11px * var(--letter-spacing)) 10px;
             text-align: center;
             font-weight: 700;
             border-right: 1px solid rgba(255,255,255,.15);
@@ -955,7 +904,7 @@ $generatedBy = trim(($_SESSION['user']['first_name'] ?? '') . ' ' . ($_SESSION['
         }
 
         .experience-table td {
-            padding: 10px 8px;
+            padding: calc(10px * var(--letter-spacing)) 8px;
             border-top: 1px solid var(--line);
             vertical-align: middle;
         }
@@ -1014,64 +963,6 @@ $generatedBy = trim(($_SESSION['user']['first_name'] ?? '') . ' ' . ($_SESSION['
             font-style: italic;
         }
 
-        /* print */
-        @media print {
-
-            .experience-table-wrap {
-                break-inside: auto;
-                page-break-inside: auto;
-            }
-
-            .experience-table tr {
-                break-inside: avoid;
-                page-break-inside: avoid;
-            }
-
-            .experience-table thead {
-                display: table-header-group;
-            }
-
-            .experience-table tfoot {
-                display: table-footer-group;
-            }
-
-            body {
-                margin: 0;
-                padding: 0;
-            }
-
-            .page-wrap {
-                page-break-after: always;
-                overflow: visible !important;
-            }
-
-            .print-header,
-            .print-footer {
-                width: 100%;
-            }
-
-            .print-footer {
-                margin-top: 20px;
-                break-before: avoid;
-                break-inside: avoid;
-            }
-
-            table,
-            tr,
-            td,
-            th {
-                page-break-inside: avoid !important;
-            }
-
-            .signature-block,
-            .employee-card,
-            .total-exp-box,
-            .experience-table-wrap {
-                page-break-inside: avoid !important;
-                break-inside: avoid !important;
-            }
-        }
-
         .badge-now {
             display: inline-block;
             padding: 2px 7px;
@@ -1093,8 +984,8 @@ $generatedBy = trim(($_SESSION['user']['first_name'] ?? '') . ' ' . ($_SESSION['
         }
 
         .total-exp-box {
-            margin-top: 14px;
-            padding: 14px 16px;
+            margin-top: calc(14px * var(--letter-spacing));
+            padding: calc(14px * var(--letter-spacing)) 16px;
             border: 1px solid var(--line);
             border-left: 4px solid var(--brand);
             border-radius: 6px;
@@ -1111,11 +1002,11 @@ $generatedBy = trim(($_SESSION['user']['first_name'] ?? '') . ' ' . ($_SESSION['
 
         .main-letter-title {
             text-align: center;
-            font-family: 'Noto Serif Ethiopic', serif;
+            font-family: var(--letter-serif);
             font-size: 14pt;
             font-weight: 700;
             color: var(--brand);
-            margin: 16px 0 10px;
+            margin: calc(16px * var(--letter-spacing)) 0 calc(10px * var(--letter-spacing));
             line-height: 1.7;
         }
 
@@ -1124,7 +1015,7 @@ $generatedBy = trim(($_SESSION['user']['first_name'] ?? '') . ' ' . ($_SESSION['
         ═══════════════════════════════════════ */
         .closing-greeting {
             text-align: right;
-            margin: 20px 32px 6px;
+            margin: calc(20px * var(--letter-spacing)) 32px calc(6px * var(--letter-spacing));
             font-size: 10pt;
             font-weight: 600;
             color: var(--ink);
@@ -1135,12 +1026,114 @@ $generatedBy = trim(($_SESSION['user']['first_name'] ?? '') . ' ' . ($_SESSION['
             padding-bottom: 18mm;
             page-break-inside: avoid;
         }
+
+        .letter-sheet {
+            width: 210mm;
+            /* Leave a fraction of a millimetre for printer rounding. */
+            height: 296.8mm;
+            display: grid;
+            grid-template-rows: auto minmax(0, 1fr) auto;
+            gap: 3mm;
+            padding: 8mm 0 6mm;
+        }
+        .letter-sheet .print-header {
+            padding-top: 0;
+        }
+        .letter-sheet .print-footer {
+            margin-top: 0;
+        }
+        .letter-body,
+        .letter-page-content,
+        .letter-section,
+        .letter-closing {
+            display: flow-root;
+            overflow-wrap: anywhere;
+        }
+        .letter-sheet .letter-body {
+            min-height: 0;
+            min-width: 0;
+            overflow: hidden;
+        }
+        .letter-page-content {
+            zoom: var(--letter-content-scale, 1);
+        }
+        .letter-measurement {
+            position: absolute;
+            top: 0;
+            left: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+        .letter-section .experience-table {
+            table-layout: fixed;
+        }
+        .study-table td:first-child {
+            width: 40px;
+        }
+        .letter-closing .total-exp-box {
+            margin-inline: 32px;
+        }
+        .dh-page .dh-value,
+        .page-footer-right {
+            white-space: nowrap;
+        }
+
+        @page {
+            size: A4 portrait;
+            margin: 0;
+        }
+
+        @media print {
+            html, body {
+                background: white;
+            }
+            .print-controls {
+                display: none;
+            }
+            .preview-shell {
+                max-width: none;
+                margin: 0;
+                overflow: visible;
+            }
+            .page-wrap {
+                box-shadow: none;
+                border-radius: 0;
+                margin: 0;
+            }
+            .letter-sheet {
+                break-inside: avoid;
+            }
+            .letter-sheet + .letter-sheet {
+                break-before: page;
+            }
+            .experience-table tr,
+            .print-footer,
+            .letter-closing {
+                break-inside: avoid;
+            }
+        }
     </style>
 </head>
 <body>
 
 <!-- ══ PRINT CONTROLS (screen only) ══ -->
 <div class="print-controls">
+    <div class="letter-layout" role="group" aria-label="የገጽ አቀማመጥ">
+        <div class="letter-layout-field">
+            <label for="letter-content-size">የይዘት መጠን</label>
+            <output for="letter-content-size" id="letter-content-size-value">100%</output>
+            <input id="letter-content-size" type="range" min="75" max="115" value="100" disabled>
+        </div>
+        <div class="letter-layout-field">
+            <label for="letter-spacing">ክፍተት</label>
+            <output for="letter-spacing" id="letter-spacing-value">100%</output>
+            <input id="letter-spacing" type="range" min="65" max="120" value="100" disabled>
+        </div>
+        <div class="letter-layout-actions">
+            <button class="layout-button" type="button" id="letter-fit-page" disabled><i class="fas fa-compress-arrows-alt mr-1" aria-hidden="true"></i> በአንድ ገጽ አስማማ</button>
+            <button class="layout-button" type="button" id="letter-reset-layout" disabled><i class="fas fa-undo mr-1" aria-hidden="true"></i> መደበኛ አቀማመጥ</button>
+        </div>
+    </div>
     <button class="btn-print" id="print-btn">
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
@@ -1148,9 +1141,10 @@ $generatedBy = trim(($_SESSION['user']['first_name'] ?? '') . ' ' . ($_SESSION['
         </svg>
         አትም
     </button>
+    <p class="letter-layout-message" id="letter-layout-message" role="status" hidden></p>
 </div>
 
-<div class="preview-shell">
+<div class="preview-shell" id="letter-preview">
 <div class="page-wrap">
 <!-- ══ PRINT HEADER ══ -->
 <div class="print-header">
@@ -1158,8 +1152,10 @@ $generatedBy = trim(($_SESSION['user']['first_name'] ?? '') . ' ' . ($_SESSION['
         <tr>
             <!-- Logo (spans both rows) -->
             <td class="dh-logo" rowspan="2">
-                <img src="<?= rtrim($_ENV['BASE_URL'] ?? '', '/') ?>/serve-file?file=<?= htmlspecialchars($_SESSION['user']['logo_url']) ?>&type=image"
-                     alt="Logo">
+                <?php if ($logo !== ''): ?>
+                    <img src="<?= htmlspecialchars($baseUrl . '/serve-file?' . http_build_query(['file' => $logo, 'type' => 'image'])) ?>"
+                         alt="Logo">
+                <?php endif; ?>
             </td>
 
             <!-- Institution name -->
@@ -1193,12 +1189,14 @@ $generatedBy = trim(($_SESSION['user']['first_name'] ?? '') . ' ' . ($_SESSION['
             <!-- Page No. -->
             <td class="dh-page">
                 <div class="dh-label">Page No.</div>
-                <div class="dh-value">Page 1 of 1</div>
+                <div class="dh-value" data-letter-page-number></div>
             </td>
         </tr>
     </table>
 </div><!-- /.print-header -->
-  
+
+<div class="letter-body">
+<div class="letter-page-content">
 
     <!-- ═══════════════════════════════════════
          REPORT TITLE BAND
@@ -1210,7 +1208,7 @@ $generatedBy = trim(($_SESSION['user']['first_name'] ?? '') . ' ' . ($_SESSION['
 <div class="meta-row">
     <span class="ref">
         ቁጥር:
-        <span class="ref-number-field" contenteditable="true" data-placeholder="_____/_____/___"><?= htmlspecialchars($employee['ref_number'] ?? '') ?></span>
+        <span class="ref-number-field" contenteditable="plaintext-only" data-placeholder="_____/_____/___"><?= htmlspecialchars($employee['ref_number'] ?? '') ?></span>
     </span>
     <span>
         ቀን:
@@ -1241,7 +1239,7 @@ $generatedBy = trim(($_SESSION['user']['first_name'] ?? '') . ' ' . ($_SESSION['
             <div class="report-meta-item">
                 <span class="meta-value">
                    የ<?= htmlspecialchars($_SESSION['user']['branch_name'] ?? '') ?>
-                   የስራ ባልደረባ የሆኑት አቶ/ወ/ሮ/ወ/ሪት
+                   የስራ ባልደረባ <?= $positionEnd ? 'የነበሩት' : 'የሆኑት' ?> አቶ/ወ/ሮ/ወ/ሪት
                    <?= htmlspecialchars(trim(($employee['first_name'] ?? '') . ' ' . ($employee['father_name'] ?? '') . ' ' . ($employee['g_father_name'] ?? ''))) ?>
                    የተባሉት ሠራተኛ የስራ ልምድ ማስረጃ ይሠጠኝ በማለት በቀን
                    <?= EthiopianDateHelper::getMonthName($todayEth['month']) ?> <?= $todayEth['day'] ?> <?= $todayEth['year'] ?> ዓ.ም
@@ -1291,7 +1289,7 @@ $generatedBy = trim(($_SESSION['user']['first_name'] ?? '') . ' ' . ($_SESSION['
                 <li><span>የጡረታ መ/ቁጥር፡</span> <?= htmlspecialchars($employee['pension_number']) ?></li>
                 <?php endif; ?>
                 <?php if (isset($employee['salary'])): ?>
-                <li><span>የደመወዝ መጠን፡</span> <?= number_format((float)($employee['salary']), 2) ?></li>
+                <li><span>ጠቅላላ የወር ደመወዝ፡</span> <?= number_format((float) ($employee['salary']), 2) ?></li>
                 <?php endif; ?>
                 <?php if (!empty($employee['displin_situation'])): ?>
                 <li><span>የዲሲፕሊን ክስ፡</span> <?= htmlspecialchars(($employee['displin_situation']), 2) ?></li>
@@ -1306,6 +1304,7 @@ $generatedBy = trim(($_SESSION['user']['first_name'] ?? '') . ' ' . ($_SESSION['
     <!-- ═══════════════════════════════════════
          EXPERIENCE TABLE
     ═══════════════════════════════════════ -->
+    <section class="letter-section">
     <div class="section-heading">
         <div class="bar"></div>
         <h2>የሥራ ልምድ ዝርዝር</h2>
@@ -1333,9 +1332,20 @@ $generatedBy = trim(($_SESSION['user']['first_name'] ?? '') . ' ' . ($_SESSION['
             foreach ($regularExperiences as $i => $exp):
                 $expStart = $exp['start_date'];
                 $expEnd = $exp['end_date'] ?? null;
-                $rawDuration = calcDuration($expStart, $expEnd);
-                $net = calcNetExperience($rawDuration['total_days'], $expStart, $expEnd, $studyLeaves);
-                $grandTotalDays += $net['net_days'];
+                $isPosition = $exp['is_position'] ?? false;
+                $assignmentEnd = $assignmentEnds[$exp['id'] ?? ''] ?? null;
+                // Recorded assignments end inclusively. A study leave starts on the first excluded day.
+                $durationEnd = $isPosition && $positionEnd
+                    ? (new DateTimeImmutable($positionEnd))->modify('+1 day')->format('Y-m-d')
+                    : ($assignmentEnd ?? $expEnd ?? $todayStr);
+                $rawDuration = calcDuration($expStart, $durationEnd);
+                $net = calcNetExperience($rawDuration['total_days'], $expStart, $durationEnd, $studyLeaves);
+
+                // Show individual durations, but count overlapping archived assignments only once.
+                $covered = $assignmentsByOfficeAndType[$experienceOffice($exp)][$exp['employment_type'] ?? ''] ?? [];
+                $grandTotalDays += !$isPosition && !$assignmentEnd && $covered
+                    ? calcNetExperienceOutsideAssignments($expStart, $durationEnd, $covered, $studyLeaves)
+                    : $net['net_days'];
 
                 $sp = explode('-', $expStart);
                 $startEth = EthiopianDateHelper::toEthCalendar($sp[2], $sp[1], $sp[0]);
@@ -1375,9 +1385,11 @@ $generatedBy = trim(($_SESSION['user']['first_name'] ?? '') . ' ' . ($_SESSION['
         </table>
 
     </div>
+    </section>
 <?php if (!empty($delegateExperiences)): ?>
 
-<div class="section-heading" style="margin-top:18px;">
+<section class="letter-section">
+<div class="section-heading">
     <div class="bar"></div>
     <h2>በውክልና የሰሩበት ጊዜ</h2>
 </div>
@@ -1430,11 +1442,13 @@ $generatedBy = trim(($_SESSION['user']['first_name'] ?? '') . ' ' . ($_SESSION['
         </tbody>
     </table>
 </div>
+</section>
 
 <?php endif; ?>
     <?php if (!empty($studyLeaveRows)): ?>
 
-    <div class="section-heading" style="margin-top:18px;">
+    <section class="letter-section">
+    <div class="section-heading">
         <div class="bar"></div>
         <h2>በት/ት ላይ የቆዩበት ጊዜ</h2>
     </div>
@@ -1479,9 +1493,11 @@ $generatedBy = trim(($_SESSION['user']['first_name'] ?? '') . ' ' . ($_SESSION['
         </table>
 
     </div>
+    </section>
 
     <?php endif; ?>
 
+    <div class="letter-closing">
     <?php if ($grandTotalDays > 0): ?>
 
     <?php $netYMD = daysToYMD($grandTotalDays); ?>
@@ -1489,7 +1505,8 @@ $generatedBy = trim(($_SESSION['user']['first_name'] ?? '') . ' ' . ($_SESSION['
     <div class="total-exp-box">
         <span class="label">በአጠቃላይ
 
-        <?= formatDurationBadges($netYMD) ?> ያገለገሉ መሆናቸውን እየገለጽን አሁንም በማገልገል ላይ ያሉ መሆናቸውን እንገልጻለን።
+        <?= formatDurationBadges($netYMD) ?>
+        <?= $positionEnd ? 'ያገለገሉ መሆናቸውን እንገልጻለን።' : 'ያገለገሉ እና አሁንም በማገልገል ላይ ያሉ መሆናቸውን እንገልጻለን።' ?>
         </span>
     </div>
 
@@ -1499,6 +1516,9 @@ $generatedBy = trim(($_SESSION['user']['first_name'] ?? '') . ' ' . ($_SESSION['
     <div class="signature-block">
         <p class="closing-greeting">ከሰላምታ ጋር፣</p>
     </div><!-- /.signature-block -->
+    </div><!-- /.letter-closing -->
+</div><!-- /.letter-page-content -->
+</div><!-- /.letter-body -->
 
     <!-- ══ PRINT FOOTER ══ -->
     <div class="print-footer">
@@ -1514,23 +1534,12 @@ $generatedBy = trim(($_SESSION['user']['first_name'] ?? '') . ' ' . ($_SESSION['
                     &nbsp;|&nbsp; ፖ.ሳ.ቁ <?= htmlspecialchars($_SESSION['user']['postal_code']) ?>
                 <?php endif; ?>
             </span>
-            <span class="page-footer-right page-num">ገጽ 1</span>
+            <span class="page-footer-right page-num" data-letter-footer-number></span>
         </div>
     </div><!-- /.print-footer -->
 
 </div><!-- /.page-wrap -->
 </div><!-- /.preview-shell -->
 
-<script nonce="<?php echo $GLOBALS['nonce']; ?>">
-    document.addEventListener('DOMContentLoaded', () => {
-        // Print button
-        const btn = document.getElementById('print-btn');
-        if (btn) btn.addEventListener('click', () => window.print());
-
-        // Page number in footer (screen preview only — CSS counters handle print)
-        const pageNums = document.querySelectorAll('.page-num');
-        pageNums.forEach(el => { el.textContent = 'ገጽ 1'; });
-    });
-</script>
 </body>
 </html>

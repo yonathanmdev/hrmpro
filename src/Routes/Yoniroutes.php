@@ -1,4 +1,5 @@
 <?php
+// Routes for users, backups, organization structure, positions, employee registration, experiences, evaluation, scholarship, warranty, debt, files and audit. The controller methods provide role checks and business actions.
 // src/Routes/Yoniroutes.php
 
 return [
@@ -8,6 +9,11 @@ return [
     'edit-user'                     => ['UserController', 'getUserById', true],
     'edit-user-process'             => ['UserController', 'handleUpdateUser', true],
     'admin-reset-password'          => ['UserController', 'adminSendResetLink', true],
+    'database-backups'         => ['DatabaseBackupController', 'index', true],
+    'database-backup-create'  => ['DatabaseBackupController', 'create', true],
+    'database-backup-download'=> ['DatabaseBackupController', 'download', true],
+    'database-backup-key'     => ['DatabaseBackupController', 'revealKey', true],
+    'database-backup-restore' => ['DatabaseBackupController', 'restore', true],
     'delete-user-process'           => ['UserController', 'delete', true],
     'deleted-users'                 => ['UserController', 'showDeletedLists', true],
     'restore-user'           => ['UserController', 'restore', true],
@@ -97,6 +103,7 @@ return [
     'employee-deletion-requests'          => ['EmployeeRegistrationController', 'showPendingDeletions', true],
     'approve-employee-deletion'            => ['EmployeeRegistrationController', 'approveDeletion', true],
     'reject-employee-deletion'             => ['EmployeeRegistrationController', 'rejectDeletion', true],
+    'employee-restore-deletion'            => ['EmployeeRegistrationController', 'restoreDeletion', true],
     
     //Experience
     'employee-search-api' => ['ExperiencesController', 'employeeSearch', true],
@@ -131,7 +138,9 @@ return [
     
     //promotion
 
-    'employee-promotion'         => ['PromotionController', 'showPromotionForm', true],
+    'employee-promotion'         => ['EmployeeSeparationController', 'showPromotionForm', true],
+    'employee-promotion-submit'  => ['EmployeeSeparationController', 'submitPromotion', true],
+    'employee-promotion-requests' => ['EmployeeSeparationController', 'showPromotionRequests', true],
     //warranty
     'employee-warranty'         => ['WarrantyController', 'showWarrantyForm', true],
     'employee-warranty-search'  => ['WarrantyController', 'liveSearch', true],
@@ -140,6 +149,7 @@ return [
     'employee-warranty-file-attachment-process' => ['WarrantyController', 'handleFileAttachment', true],
     'employee-has-warranty' => ['WarrantyController', 'showActiveWarranties', true],
     'employee-warranty-views' => ['WarrantyController', 'getWarrantyDetails', true],
+    'employee-warranty-letter' => ['WarrantyController', 'showWarrantyLetter', true],
     'employee-warranty-release-process' => ['WarrantyController', 'handleWarrantyRelease', true],
     //debt suspension
     'employee-debt-suspension' => ['DebtSuspensionController', 'showDebtSuspensionForm', true],

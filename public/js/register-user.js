@@ -1,3 +1,4 @@
+// Account registration form interactions and edit modal behavior; posts to UserController account endpoints.
 document.addEventListener("DOMContentLoaded", function () {
 
     const roleSelector      = document.getElementById("roleSelector");

@@ -1,4 +1,5 @@
 <?php
+// ExperiencesController::showExperience supplies employment history and the entry form. search-company-job-title.js and employee-exprience.js handle search, edit and deletion.
 use App\Helpers\EthiopianDateHelper; 
 $is_exprience_registration_page = true; ?>
 <section class="content">
@@ -125,6 +126,7 @@ $is_exprience_registration_page = true; ?>
             <?php if (!empty($experiences)):
               $grandTotalDays = 0;
               foreach ($experiences as $exp):
+                $isAssignment = !empty($exp['is_assignment']);
                 $startParts = explode('-', $exp['start_date']);
                 $startEth   = EthiopianDateHelper::toEthCalendar($startParts[2], $startParts[1], $startParts[0]);
                 $endEth     = null;
@@ -132,7 +134,10 @@ $is_exprience_registration_page = true; ?>
                   $endParts = explode('-', $exp['end_date']);
                   $endEth   = EthiopianDateHelper::toEthCalendar($endParts[2], $endParts[1], $endParts[0]);
                 }
-                $duration        = calcDuration($exp['start_date'], $exp['end_date'] ?? null);
+                $durationEnd = $isAssignment && $endEth
+                    ? (new DateTimeImmutable($exp['end_date']))->modify('+1 day')->format('Y-m-d')
+                    : ($exp['end_date'] ?? null);
+                $duration = calcDuration($exp['start_date'], $durationEnd);
                 $grandTotalDays += $duration['total_days'];
             ?>
             <tr id="row-<?= htmlspecialchars($exp['id']) ?>">
@@ -165,6 +170,9 @@ $employmentTypeLabels = [
                 <?php if ($duration['years'] === 0 && $duration['months'] === 0 && $duration['days'] === 0): ?><span class="text-muted small">—</span><?php endif; ?>
               </td>
               <td class="text-center">
+                <?php if ($isAssignment): ?>
+                <span class="text-muted small">በመደብ ለውጥ የተመዘገበ</span>
+                <?php else: ?>
                 <button type="button"
                   class="btn btn-sm btn-outline-secondary edit-exp-btn"
                   title="አስተካክል"
@@ -180,6 +188,7 @@ $employmentTypeLabels = [
                   data-name="<?= htmlspecialchars(trim(($employee['first_name'] ?? '') . ' ' . ($employee['father_name'] ?? ''))) ?>">
                   <i class="fas fa-trash-alt me-1"></i>
                 </button>
+                <?php endif; ?>
               </td>
             </tr>
             <?php endforeach; endif; ?>
@@ -244,7 +253,7 @@ $employmentTypeLabels = [
           </div>
         </div>
         <div class="modal-footer justify-content-between">
-          <button type="button" class="btn btn-default btn-sm" data-dismiss="modal">ዝጋ</button>
+          <button type="button" class="btn btn-default btn-sm" data-dismiss="modal"><i class="fas fa-times mr-1" aria-hidden="true"></i> ዝጋ</button>
           <button type="submit" class="btn btn-primary btn-sm" id="submitBtn">
             <i class="fas fa-save mr-1"></i> መረጃውን መዝግብ
           </button>

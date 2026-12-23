@@ -1,4 +1,5 @@
 <?php
+// DebtSuspensionController::showDebtSuspensionForm renders debt entry. employee-debt-suspension.js searches and submits employee actions.
 use App\Helpers\EthiopianDateHelper; 
   ?>
 <section class="content">

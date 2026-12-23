@@ -1,4 +1,5 @@
 <?php
+// Job property registration, grade/base salary, vacancy, edits and deletion/restoration. DirectorController uses it for administration and EmployeeRegistration uses the job property.
 namespace App\Models;
 use PDO;
 
@@ -92,6 +93,7 @@ class Position {
         }
     }
 
+ // Return available job properties for the branch, optionally keeping the employee's current job selectable.
  public function getActiveJobsByBranch($branch_id, ?string $currentJobId = null): array
 {
     $sql = "
@@ -226,6 +228,7 @@ class Position {
      * @param string $adminId Admin user ID
      * @return array Result with status and message
      */
+   // Mark a job property deleted under the model's occupancy and deletion rules.
    public function softDelete(string $id, string $adminId, string $reason, string $deletionSource): array
 {
     try {
@@ -364,6 +367,7 @@ public function findAllDeleted(?string $branchId): array
     $stmt->execute($params);
     return $stmt->fetchAll(\PDO::FETCH_ASSOC);
 }
+// Restore a deleted job property to the available position list.
 public function restore(string $id, string $userId): array
 {
     try {

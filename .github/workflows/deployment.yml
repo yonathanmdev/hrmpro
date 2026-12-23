@@ -1,25 +1,133 @@
+# A push to main deploys the PHP application to cPanel using configured repository secrets.
 name: Deploy PHP App to cPanel
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: hrm-ltbdev-production
+  cancel-in-progress: false
 
 jobs:
-  ftp-deploy:
+  deploy:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-
+    timeout-minutes: 25
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Deploy via FTP
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.4
+      - uses: actions/checkout@v4
         with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          server-dir: /
-          exclude: |
-            /public/dist/**
-            /public/plugins/**
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Prepare PHP release
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir release
+          git archive HEAD src views js public composer.json composer.lock | tar -x -C release
+          cd release
+          rm -rf public/{storage,uploads,backups,dist,plugins}
+          if find . \( -type l -o -name '.env*' -o -iname '*.sql' -o -name '*.log' -o -name error_log -o -iname '*.pem' -o -iname '*.key' \) -print -quit | grep -q .; then exit 1; fi
+          find src views public -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
+          composer install --no-dev --prefer-dist --no-progress --no-interaction --no-plugins --no-scripts --optimize-autoloader
+          test -s vendor/autoload.php
+          test -s public/index.php
+          sed -i '/die(.*getMessage()/c\                http_response_code(503); exit("Database connection unavailable.");' src/Config/Database.php
+          php -l src/Config/Database.php
+          sed -i 's|^RewriteBase .*|RewriteBase /public/|' public/.htaccess
+          cat > .htaccess <<'ROOT'
+          Options -Indexes
+          RewriteEngine On
+          RewriteRule ^\.well-known/(acme-challenge|pki-validation)/[a-zA-Z0-9._-]+$ - [L]
+          RewriteRule (^|/)\. - [F,L]
+          RewriteRule ^(src|vendor|views|database|storage|tests)(/|$) - [F,L,NC]
+          RewriteCond %{HTTPS} !=on
+          RewriteRule ^ https://hrm.ltbdev.com%{REQUEST_URI} [R=302,L]
+          RewriteCond %{DOCUMENT_ROOT}/.env !-s
+          RewriteRule ^ - [R=503,L]
+          RewriteRule ^public(/|$) - [L]
+          RewriteRule ^(css|js|plugins|fonts|images|dist)/(.*)$ public/$1/$2 [L]
+          RewriteRule ^(index\.php)?$ public/index.php [L,QSA]
+          RewriteRule ^(.*)$ public/index.php?action=$1 [B,L,QSA]
+          ROOT
+          cat > rules <<'RULES'
+          Options -Indexes
+          RewriteEngine On
+          RewriteRule (^|/)\. - [F,L]
+          RewriteRule ^storage/backups(/|$) - [F,L,NC]
+          RewriteRule ^(storage|uploads)/.*\.(php[0-9]*|phtml|phar)(/|$) - [F,L,NC]
+          RULES
+          cat rules public/.htaccess > public/.htaccess.new
+          mv public/.htaccess.new public/.htaccess
+          rm rules
+          sudo apt-get update -qq
+          sudo apt-get install -y lftp
+
+      - name: Sync over verified explicit FTPS
+        env:
+          LFTP_PASSWORD: ${{ secrets.HRM_FTPS_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$LFTP_PASSWORD"
+          cat > connect.lftp <<'FTP'
+          set cmd:fail-exit yes
+          set net:max-retries 2
+          set net:timeout 20
+          set ftp:ssl-force yes
+          set ftp:ssl-protect-data yes
+          set ftp:ssl-protect-list yes
+          set ssl:verify-certificate yes
+          set ssl:check-hostname yes
+          open --env-password -u hrmdeploy@hrm.ltbdev.com ftp://acapulco.hostns.io
+          cd /
+          FTP
+          { cat connect.lftp; echo 'cls -1a'; echo bye; } | lftp > listing
+          base=14241a6bbbbf93fcdc7598a804e5a5f94e8d2eae
+          if grep -Eq '^([.]/)?[.]hrm-revision$' listing; then
+            { cat connect.lftp; echo 'get .hrm-revision -o previous'; echo bye; } | lftp
+            base=$(cat previous)
+          fi
+          [[ "$base" =~ ^[0-9a-f]{40}$ ]]
+          if git merge-base --is-ancestor "$GITHUB_SHA" "$base" && [[ "$base" != "$GITHUB_SHA" ]]; then exit 0; fi
+          git merge-base --is-ancestor "$base" "$GITHUB_SHA"
+          git diff --name-only --no-renames --diff-filter=AMT -z "$base" HEAD -- src views js public composer.json composer.lock > delta
+          mkdir patch
+          cp release/.htaccess patch/
+          while IFS= read -r -d '' path; do
+            case "$path" in
+              public/storage/*|public/uploads/*|public/backups/*|public/dist/*|public/plugins/*) continue ;;
+              composer.json|composer.lock) test -d patch/vendor || cp -a release/vendor patch/ ;;
+            esac
+            test -f "release/$path"
+            mkdir -p "patch/$(dirname "$path")"
+            cp "release/$path" "patch/$path"
+          done < delta
+          printf '%s\n' "$GITHUB_SHA" > revision
+          cat >> connect.lftp <<'FTP'
+          put patch/.htaccess -o .htaccess
+          mirror --reverse --parallel=3 --no-perms --no-symlinks patch/ /
+          get .htaccess -o check-rules
+          bye
+          FTP
+          lftp -f connect.lftp
+          cmp patch/.htaccess check-rules
+          lftp <<'FTP'
+          set cmd:fail-exit yes
+          set net:max-retries 2
+          set net:timeout 20
+          set ftp:ssl-force yes
+          set ftp:ssl-protect-data yes
+          set ftp:ssl-protect-list yes
+          set ssl:verify-certificate yes
+          set ssl:check-hostname yes
+          open --env-password -u hrmdeploy@hrm.ltbdev.com ftp://acapulco.hostns.io
+          cd /
+          put revision -o .hrm-revision
+          get .hrm-revision -o deployed
+          bye
+          FTP
+          cmp revision deployed

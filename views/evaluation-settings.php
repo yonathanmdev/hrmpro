@@ -1,4 +1,5 @@
 <?php
+// EvaluationSettingsController::index supplies evaluation seasons and branch windows. Save/update actions are registered in Yoniroutes.php.
 /**
  * View: evaluation-settings.php
  * BSC & Efficiency Evaluation Settings
@@ -321,7 +322,7 @@ $baseUrl = rtrim($_ENV['BASE_URL'], '/');
     <div class="es-page-header">
         <div>
             <div class="es-page-title">
-                <i class="bi bi-sliders2"></i>
+                <i class="fas fa-sliders-h"></i>
                 BSC &amp; Efficiency Evaluation Settings
             </div>
             <div class="es-page-subtitle">
@@ -337,7 +338,7 @@ $baseUrl = rtrim($_ENV['BASE_URL'], '/');
         <div class="es-card">
             <div class="es-card-header">
                 <div class="es-card-header-title">
-                    <i class="bi bi-calendar-plus"></i>Create season
+                    <i class="fas fa-calendar-plus"></i>Create season
                 </div>
             </div>
 
@@ -411,7 +412,7 @@ $baseUrl = rtrim($_ENV['BASE_URL'], '/');
 
                 <div class="es-card-footer" style="justify-content:flex-end;">
                     <button type="submit" class="es-btn es-btn-primary">
-                        <i class="bi bi-check-circle"></i>Save season
+                        <i class="fas fa-check-circle"></i>Save season
                     </button>
                 </div>
             </form>
@@ -421,7 +422,7 @@ $baseUrl = rtrim($_ENV['BASE_URL'], '/');
         <div class="es-card">
             <div class="es-card-header">
                 <div class="es-card-header-title">
-                    <i class="bi bi-calendar3"></i>Existing seasons
+                    <i class="fas fa-calendar-alt"></i>Existing seasons
                 </div>
                 <?php if (!empty($seasons)): ?>
                     <span class="es-count-badge"><?= count($seasons) ?> season<?= count($seasons) !== 1 ? 's' : '' ?></span>
@@ -481,13 +482,13 @@ $baseUrl = rtrim($_ENV['BASE_URL'], '/');
                                             type="button"
                                             class="es-btn es-btn-sm es-season-edit-btn"
                                             title="Edit this season inline">
-                                            <i class="bi bi-pencil"></i>Edit
+                                            <i class="fas fa-edit"></i>Edit
                                         </button>
                                         <a
                                             href="<?= $baseUrl ?>/evaluation-settings/<?= urlencode($season['id']) ?>"
                                             class="es-btn es-btn-sm <?= ($selectedSeason === $season['id']) ? 'es-btn-accent' : '' ?>"
                                             title="Configure branch windows for this season">
-                                            <i class="bi bi-sliders"></i>Configure
+                                            <i class="fas fa-sliders-h"></i>Configure
                                         </a>
                                     </div>
                                 </td>
@@ -519,10 +520,10 @@ $baseUrl = rtrim($_ENV['BASE_URL'], '/');
 
             <div class="es-card-header">
                 <div class="es-card-header-title">
-                    <i class="bi bi-building"></i>Branch evaluation windows
+                    <i class="fas fa-building"></i>Branch evaluation windows
                     <?php if ($selectedSeasonName): ?>
                         <span class="es-season-pill">
-                            <i class="bi bi-calendar-event"></i>
+                            <i class="fas fa-calendar-day"></i>
                             <span><?= htmlspecialchars($selectedSeasonName) ?></span>
                         </span>
                     <?php endif; ?>
@@ -538,7 +539,7 @@ $baseUrl = rtrim($_ENV['BASE_URL'], '/');
                         <option value="50">50</option>
                     </select>
                     <a href="<?= $baseUrl ?>/evaluation-settings" class="es-btn es-btn-sm">
-                        <i class="bi bi-x-circle"></i>Deselect season
+                        <i class="fas fa-times-circle"></i>Deselect season
                     </a>
                 </div>
             </div>
@@ -633,19 +634,19 @@ $baseUrl = rtrim($_ENV['BASE_URL'], '/');
                                         <td style="text-align:center;">
                                             <?php if ($isLocked): ?>
                                                 <span class="es-badge es-badge-red">
-                                                    <i class="bi bi-lock-fill"></i>Locked
+                                                    <i class="fas fa-lock"></i>Locked
                                                 </span>
                                             <?php elseif ($mode === 'always_open'): ?>
                                                 <span class="es-badge es-badge-green">
-                                                    <i class="bi bi-unlock-fill"></i>Always open
+                                                    <i class="fas fa-unlock"></i>Always open
                                                 </span>
                                             <?php elseif ($mode === 'custom'): ?>
                                                 <span class="es-badge es-badge-blue">
-                                                    <i class="bi bi-calendar-range"></i>Custom
+                                                    <i class="fas fa-calendar-week"></i>Custom
                                                 </span>
                                             <?php else: ?>
                                                 <span class="es-badge es-badge-gray">
-                                                    <i class="bi bi-calendar"></i>Default
+                                                    <i class="fas fa-calendar-alt"></i>Default
                                                 </span>
                                             <?php endif; ?>
                                         </td>
@@ -661,7 +662,7 @@ $baseUrl = rtrim($_ENV['BASE_URL'], '/');
                 <div class="es-card-footer">
                     <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
                         <button type="submit" class="es-btn es-btn-primary">
-                            <i class="bi bi-floppy"></i>Save configuration
+                            <i class="fas fa-save"></i>Save configuration
                         </button>
                         <small style="color:#6c757d;">
                             Custom dates required only when mode is set to <strong>Custom</strong>.
@@ -673,11 +674,11 @@ $baseUrl = rtrim($_ENV['BASE_URL'], '/');
                         <span class="es-page-info" id="branchPageInfo"></span>
                         <div class="es-pagination">
                             <button type="button" class="es-page-btn" id="branchPrevBtn" disabled>
-                                <i class="bi bi-chevron-left"></i>
+                                <i class="fas fa-chevron-left"></i>
                             </button>
                             <button type="button" class="es-page-btn es-current" id="branchCurrentPage">1</button>
                             <button type="button" class="es-page-btn" id="branchNextBtn" disabled>
-                                <i class="bi bi-chevron-right"></i>
+                                <i class="fas fa-chevron-right"></i>
                             </button>
                         </div>
                     </div>
@@ -720,11 +721,11 @@ $baseUrl = rtrim($_ENV['BASE_URL'], '/');
         var mode = select.value;
         var html;
         if (mode === 'always_open') {
-            html = '<span class="es-badge es-badge-green"><i class="bi bi-unlock-fill"></i>Always open</span>';
+            html = '<span class="es-badge es-badge-green"><i class="fas fa-unlock"></i>Always open</span>';
         } else if (mode === 'custom') {
-            html = '<span class="es-badge es-badge-blue"><i class="bi bi-calendar-range"></i>Custom</span>';
+            html = '<span class="es-badge es-badge-blue"><i class="fas fa-calendar-week"></i>Custom</span>';
         } else {
-            html = '<span class="es-badge es-badge-gray"><i class="bi bi-calendar"></i>Default</span>';
+            html = '<span class="es-badge es-badge-gray"><i class="fas fa-calendar-alt"></i>Default</span>';
         }
         badgeCell.innerHTML = html;
     }
@@ -745,15 +746,15 @@ $baseUrl = rtrim($_ENV['BASE_URL'], '/');
 
             var html;
             if (this.checked) {
-                html = '<span class="es-badge es-badge-red"><i class="bi bi-lock-fill"></i>Locked</span>';
+                html = '<span class="es-badge es-badge-red"><i class="fas fa-lock"></i>Locked</span>';
             } else {
                 var mode = modeSelect.value;
                 if (mode === 'always_open') {
-                    html = '<span class="es-badge es-badge-green"><i class="bi bi-unlock-fill"></i>Always open</span>';
+                    html = '<span class="es-badge es-badge-green"><i class="fas fa-unlock"></i>Always open</span>';
                 } else if (mode === 'custom') {
-                    html = '<span class="es-badge es-badge-blue"><i class="bi bi-calendar-range"></i>Custom</span>';
+                    html = '<span class="es-badge es-badge-blue"><i class="fas fa-calendar-week"></i>Custom</span>';
                 } else {
-                    html = '<span class="es-badge es-badge-gray"><i class="bi bi-calendar"></i>Default</span>';
+                    html = '<span class="es-badge es-badge-gray"><i class="fas fa-calendar-alt"></i>Default</span>';
                 }
             }
             badgeCell.innerHTML = html;
@@ -890,8 +891,8 @@ $baseUrl = rtrim($_ENV['BASE_URL'], '/');
         var actCell = row.querySelector('td:last-child');
         actCell.innerHTML =
             '<div style="display:flex;align-items:center;justify-content:center;gap:5px;">' +
-            '<button type="button" class="es-btn es-btn-sm es-btn-save es-season-save-btn"><i class="bi bi-check-lg"></i>Save</button>' +
-            '<button type="button" class="es-btn es-btn-sm es-btn-cancel es-season-cancel-btn"><i class="bi bi-x-lg"></i>Cancel</button>' +
+            '<button type="button" class="es-btn es-btn-sm es-btn-save es-season-save-btn"><i class="fas fa-check"></i>Save</button>' +
+            '<button type="button" class="es-btn es-btn-sm es-btn-cancel es-season-cancel-btn"><i class="fas fa-times"></i>Cancel</button>' +
             '</div>';
 
         actCell.querySelector('.es-season-save-btn').addEventListener('click',   function () { submitEdit(row); });
@@ -914,8 +915,8 @@ $baseUrl = rtrim($_ENV['BASE_URL'], '/');
         var configHref   = row.querySelector('td:last-child') ? '' : '#'; /* fallback */
         row.querySelector('td:last-child').innerHTML =
             '<div style="display:flex;align-items:center;justify-content:center;gap:5px;">' +
-            '<button type="button" class="es-btn es-btn-sm es-season-edit-btn"><i class="bi bi-pencil"></i>Edit</button>' +
-            '<a href="' + escHtml(baseUrl) + '/evaluation-settings/' + encodeURIComponent(row.dataset.id) + '" class="es-btn es-btn-sm' + configActive + '"><i class="bi bi-sliders"></i>Configure</a>' +
+            '<button type="button" class="es-btn es-btn-sm es-season-edit-btn"><i class="fas fa-edit"></i>Edit</button>' +
+            '<a href="' + escHtml(baseUrl) + '/evaluation-settings/' + encodeURIComponent(row.dataset.id) + '" class="es-btn es-btn-sm' + configActive + '"><i class="fas fa-sliders-h"></i>Configure</a>' +
             '</div>';
 
         row.querySelector('.es-season-edit-btn').addEventListener('click', function () {

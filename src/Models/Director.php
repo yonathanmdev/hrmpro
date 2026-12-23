@@ -1,4 +1,5 @@
 <?php
+// Directorate database records and their deletion/restoration operations. Called by DirectorController to build directorate and position screens.
 namespace App\Models;
 use PDO;
 class Director {

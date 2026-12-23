@@ -1,94 +1,110 @@
-$(document).ready(function() {
-    let searchTimeout = null;
+// Shared employee picker for sidebar and module forms. employee-search-api calls ExperiencesController and EmployeeRegistration; results redirect using the selected module destination.
+$(function () {
+    const $modal = $('#employeeSearchModal');
+    const $input = $('#emp_search_input');
+    const $suggestions = $('#emp_search_suggestions');
+    const $error = $('#search_error_msg');
+    const routes = new Map([
+        ['onleave', 'employee-leave'],
+        ['annual-leave-take', 'employee-leave-take'],
+        ['employee-separation', 'employee-separation'],
+        ['promotion', 'employee-promotion'],
+        // Selecting a benefits search result opens /employee-benefits/{employee uuid}.
+        ['employee-benefits', 'employee-benefits'],
+    ]);
+    const statusLabels = new Map([
+        ['On Leave', 'በእረፍት ላይ'],
+        ['Study Leave', 'በትምህርት ላይ'],
+    ]);
+    let source = '';
+    let timer;
+    let pendingSearch;
 
-    // 1. Capture the source attribute cleanly when the modal is opened
-    $('#employeeSearchModal').on('show.bs.modal', function (event) {
-        // 'relatedTarget' is the native Bootstrap way to find the element that opened the modal
-        const triggeringLink = $(event.relatedTarget); 
-        const sourceValue = triggeringLink.data('source') || ''; 
-        
-        // Security Sanitization: Ensure the value is strictly alphanumeric 
-        // to prevent any local DOM manipulation or XSS edge cases.
-        const sanitizedSource = sourceValue.replace(/[^a-zA-Z0-9_-]/g, '');
+    // Cancel the outstanding lookup and clear the previous suggestions.
+    function clearSearch() {
+        clearTimeout(timer);
+        pendingSearch?.abort();
+        $suggestions.empty().hide();
+        $error.empty().hide();
+    }
 
-        // Securely bind the sanitized source to the modal element's current state
-        $(this).data('current-source', sanitizedSource);
-    });
-
-    $(document).on('input', '#emp_search_input', function() {
-        const q = $(this).val().trim();
-        const $list = $('#emp_search_suggestions');
-        const $error = $('#search_error_msg');
-        
-        // 2. Fetch the source safely from the modal wrapper state context
-        const sanitizedSource = $('#employeeSearchModal').data('current-source') || '';
-        
-        clearTimeout(searchTimeout);
-
-        if (q.length < 2) {
-            $list.hide().empty();
+    // Render matched employees and navigate to the caller-selected module using their UUID.
+    function showResults(employees, destination) {
+        $suggestions.empty().show();
+        if (!employees.length) {
+            $suggestions.append('<li class="list-group-item small text-danger text-center">ምንም ሠራተኛ አልተገኘም።</li>');
             return;
         }
 
-        searchTimeout = setTimeout(() => {
-            // ተመሳሳዩን የ Fetch አማራጮች (Options) እንጠቀም
-            // We append the source to the query params so the backend API knows the intent if needed
-            fetch(`${BASE_URL}/employee-search-api?query=${encodeURIComponent(q)}&source=${encodeURIComponent(sanitizedSource)}`, {
-                method: 'GET',
-                credentials: 'same-origin',
-                headers: { 'Accept': 'application/json' }
-            })
-            .then(res => {
-                if (!res.ok) throw new Error('Network response was not ok');
-                return res.json();
-            })
-            .then(employees => {
-                $list.empty().show();
-
-                if (employees.length > 0) {
-                    employees.forEach(emp => {
-                        // ስሙን በ loop ውስጥ ነው መገንባት ያለብን
-                        const full_name = `${emp.first_name} ${emp.father_name} ${emp.g_father_name}`;
-                    
-                        const $btn = $(`
-                            <button type="button" class="list-group-item list-group-item-action py-2 d-flex justify-content-between align-items-center">
-                                <span>${full_name}</span>
-                                <span class="badge badge-light border text-muted">${emp.employee_id || ''}</span>
-                            </button>
-                        `);
-
-                        $btn.on('click', function() {
-                            $(this).addClass('active');
-                            
-                            // Adjusting the redirect location dynamically if the source matches 'onleave'
-                            let destinationUrl = `${BASE_URL}/employee-experience/${emp.uuid}`;
-                            if (sanitizedSource === 'onleave') {
-                                destinationUrl = `${BASE_URL}/employee-leave/${emp.uuid}`;
-                            }
-                              if (sanitizedSource === 'promotion') {
-                                destinationUrl = `${BASE_URL}/employee-promotion/${emp.uuid}`;
-                            }
-                            
-                            window.location.href = destinationUrl;
-                        });
-
-                        $list.append($btn);
-                    });
-                } else {
-                    $list.append('<li class="list-group-item small text-danger text-center">ምንም ሰራተኛ አልተገኘም</li>');
-                }
-            })
-            .catch(err => {
-                console.error("Search Error:", err);
-                $error.text('መረጃ በመፈለግ ላይ ስህተት ተፈጥሯል።').show();
+        employees.forEach(employee => {
+            const name = [employee.first_name, employee.father_name, employee.g_father_name].filter(Boolean).join(' ');
+            const status = statusLabels.get(employee.status);
+            const $button = $(
+                '<button type="button" class="list-group-item list-group-item-action d-flex align-items-center justify-content-between py-2">'
+                + '<span class="employee-search-name mr-2"></span><span class="employee-search-meta"></span></button>'
+            );
+            $button.find('.employee-search-name').text(name);
+            const $meta = $button.find('.employee-search-meta');
+            if (status) {
+                $meta.append($('<span class="badge badge-light mr-1"></span>').text(status));
+            }
+            $meta.append($('<span class="badge badge-light border text-muted"></span>').text(employee.employee_id ?? ''));
+            $button.on('click', () => {
+                window.location.href = `${BASE_URL}/${destination}/${encodeURIComponent(employee.uuid)}`;
             });
+            $suggestions.append($('<li class="list-unstyled"></li>').append($button));
+        });
+    }
+
+    $modal.on('show.bs.modal', event => {
+        const trigger = $(event.relatedTarget).data('source');
+        source = routes.has(trigger) ? trigger : '';
+    });
+
+    $input.on('input', () => {
+        clearSearch();
+        const query = String($input.val() ?? '').trim();
+        if (query.length < 2) {
+            return;
+        }
+
+        const params = new URLSearchParams({ query, source });
+        const destination = routes.get(source) ?? 'employee-experience';
+        timer = setTimeout(async () => {
+            const controller = new AbortController();
+            pendingSearch = controller;
+            try {
+                const response = await fetch(`${BASE_URL}/employee-search-api?${params}`, {
+                    credentials: 'same-origin',
+                    headers: { Accept: 'application/json' },
+                    signal: controller.signal,
+                });
+                if (!response.ok) {
+                    throw new Error('Employee search failed');
+                }
+                const employees = await response.json();
+                if (!Array.isArray(employees)) {
+                    throw new Error('Invalid employee search response');
+                }
+                if (!controller.signal.aborted) {
+                    showResults(employees, destination);
+                }
+            } catch (error) {
+                if (!controller.signal.aborted) {
+                    $error.text('ፍለጋው አልተሳካም። እንደገና ይሞክሩ።').show();
+                    console.error(error);
+                }
+            } finally {
+                if (pendingSearch === controller) {
+                    pendingSearch = null;
+                }
+            }
         }, 300);
     });
 
-    // 3. Clear inputs, suggestions, and clean up state memory upon modal close
-    $('#employeeSearchModal').on('hidden.bs.modal', function () {
-        $('#emp_search_input').val('');
-        $('#emp_search_suggestions').hide().empty();
-        $(this).removeData('current-source'); // Destroys the state to prevent bleedover on the next link click
+    $modal.on('hide.bs.modal', () => {
+        clearSearch();
+        $input.val('');
+        source = '';
     });
 });

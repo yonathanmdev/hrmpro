@@ -1,3 +1,4 @@
+<?php /* Job property edit modal used by positions-logic.js; saves through DirectorController::handleEditPosition. */ ?>
 
 <div class="modal fade" id="editPositionModal">
   <div class="modal-dialog modal-lg">
@@ -104,7 +105,7 @@
     <div class="col-md-4">
           
           <div class="form-group mb-2">
-            <label for="edit_salary" class="mb-1"><small class="font-weight-bold">ደመወዝ</small></label>
+            <label for="edit_salary" class="mb-1"><small class="font-weight-bold">የመደቡ መነሻ ደመወዝ</small></label>
             <input type="number" id="edit_salary" name="salary" class="form-control form-control-sm" required>
           </div>
     </div>
@@ -232,9 +233,9 @@
         
         <div class="modal-footer justify-content-between">
           <button type="button" class="btn btn-default btn-sm" data-dismiss="modal">
-            ዝጋ
+            <i class="fas fa-times mr-1" aria-hidden="true"></i> ዝጋ
           </button>
-          <button type="submit" class="btn btn-warning btn-sm">አስተካክል</button>
+          <button type="submit" class="btn btn-warning btn-sm"><i class="fas fa-edit mr-1" aria-hidden="true"></i> አስተካክል</button>
         </div>
       </form>
     </div>

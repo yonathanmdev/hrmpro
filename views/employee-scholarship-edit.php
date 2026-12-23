@@ -1,4 +1,4 @@
-<?php 
+<?php /* ScholarshipController::showScholarshipEdit renders the saved application for correction; employee-scholarship-update handles the POST. */
 use App\Helpers\EthiopianDateHelper; 
 $is_employee_scholarship_edit_page = true; 
 
@@ -141,7 +141,7 @@ if (!empty($scholarship['agreement_date'])) {
                     <i class="fas fa-check-circle"></i> መረጃውን አስተካክል
                 </button>
                 <a href="<?= rtrim($_ENV['BASE_URL'], '/') ?>/employee-scholarship-onleave" class="btn btn-link text-secondary">
-                    ዝጋ
+                    <i class="fas fa-times mr-1" aria-hidden="true"></i> ዝጋ
                 </a>
             </div>
           </div>
