@@ -1,3 +1,4 @@
+// Confirm document removal and send archive-remove to ArchiveController; update the attachment list.
 document.addEventListener('DOMContentLoaded', function () {
 
     document.addEventListener('click', function (e) {

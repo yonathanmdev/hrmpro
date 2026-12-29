@@ -1,70 +1,65 @@
 <?php
+// Query branch-scoped employee reports by demographic, employment and performance criteria. ReportController calls getReport and gender summaries.
 namespace App\Models;
 
 use PDO;
 
 class ReportModel {
 
-  private $db;
+  private const EMPLOYEE_BREAKDOWN = "
+      COUNT(CASE WHEN TRIM(LOWER(e.employment_situation)) IN ('permanent', 'ቋሚ') AND TRIM(LOWER(e.sex)) IN ('male', 'm', 'ወንድ') THEN 1 END) AS permanent_male,
+      COUNT(CASE WHEN TRIM(LOWER(e.employment_situation)) IN ('permanent', 'ቋሚ') AND TRIM(LOWER(e.sex)) IN ('female', 'f', 'ሴት') THEN 1 END) AS permanent_female,
+      COUNT(CASE WHEN TRIM(LOWER(e.employment_situation)) IN ('temporary', 'contract', 'ጊዜያዊ', 'ኮንትራት') AND TRIM(LOWER(e.sex)) IN ('male', 'm', 'ወንድ') THEN 1 END) AS temporary_male,
+      COUNT(CASE WHEN TRIM(LOWER(e.employment_situation)) IN ('temporary', 'contract', 'ጊዜያዊ', 'ኮንትራት') AND TRIM(LOWER(e.sex)) IN ('female', 'f', 'ሴት') THEN 1 END) AS temporary_female,
+      COUNT(CASE WHEN TRIM(LOWER(e.sex)) IN ('male', 'm', 'ወንድ') THEN 1 END) AS total_male,
+      COUNT(CASE WHEN TRIM(LOWER(e.sex)) IN ('female', 'f', 'ሴት') THEN 1 END) AS total_female,
+      COUNT(*) AS total_count";
+  private const EMPTY_COUNTS = [
+      'permanent_male' => 0, 'permanent_female' => 0, 'temporary_male' => 0, 'temporary_female' => 0,
+      'total_male' => 0, 'total_female' => 0, 'total_count' => 0,
+  ];
 
-  public function __construct($db) {
-    $this->db = $db;
+  public function __construct(private PDO $db, private string $organization, private string $branch) {
   }
 
   // ─── 🔄 የሪፖርት አይነቶችን ወደየፈንክሽናቸው መምሪያ ───────────────────
-  public function getReport(string $type, string $branchId, array $filters = []): array {
+  // Select the appropriate staff report query based on the requested report type.
+  public function getReport(string $type, array $filters = []): array {
     return match($type) {
-      'employees'   => $this->getEmployees($branchId, $filters),
-      'education'   => $this->getEducationSummary($branchId, $filters),
-      'age'         => $this->getAgeSummary($branchId, $filters),
-      'level'       => $this->getLevelSummary($branchId, $filters),
-      'payroll'     => $this->getPayroll($branchId, $filters),
-      'discipline'  => $this->getDisciplineSummary($branchId, $filters),
-      'performance' => $this->getPerformanceSummary($branchId, $filters), 
+      'employees'   => $this->getEmployees($filters),
+      'education'   => $this->getEducationSummary($filters),
+      'age'         => $this->getAgeSummary($filters),
+      'level'       => $this->getLevelSummary($filters),
+      'payroll'     => $this->getPayroll($filters),
+      'discipline'  => $this->getDisciplineSummary($filters),
+      'performance' => $this->getPerformanceSummary($filters),
       default       => [],
     };
   }
 
   // ─── Employees Query ─────────────────────────────────────────
-  private function getEmployees(string $branchId, array $filters): array {
-    $sql = "SELECT e.employee_id AS id, CONCAT(e.first_name, ' ', e.father_name) AS full_name, e.sex, e.level_of_education, e.employment_situation, e.date_of_employed
-            FROM employees_table e WHERE e.branch_id = ? AND e.status = 'Active'";
-    $params = [$branchId];
-    if (!empty($filters['from'])) { $sql .= " AND e.date_of_employed >= ?"; $params[] = $filters['from']; }
-    if (!empty($filters['to'])) { $sql .= " AND e.date_of_employed <= ?"; $params[] = $filters['to']; }
+  private function getEmployees(array $filters): array {
+    $hireDate = EmployeeSeparation::originalHireDateSql();
+    $sql = "SELECT e.employee_id AS id, CONCAT(e.first_name, ' ', e.father_name) AS full_name, e.sex, e.level_of_education, e.employment_situation, {$hireDate} AS date_of_employed
+            FROM employees_table e WHERE " . DashboardOverview::STAFF_SCOPE;
+    $params = [];
+    $sql .= $this->hireDateFilter($filters, $params);
     $sql .= " ORDER BY e.first_name ASC";
     return $this->query($sql, $params); 
   }
 
   // ─── 📊 የትምህርት ደረጃ ማጠቃለያ ኩዌሪ ───────────────────
-  private function getEducationSummary(string $branchId, array $filters): array {
-    $sql = "SELECT TRIM(e.level_of_education) AS level_of_education,
-                SUM(CASE WHEN TRIM(LOWER(e.employment_situation)) IN ('permanent', 'ቋሚ') AND TRIM(LOWER(e.sex)) IN ('male', 'm', 'ወንድ') THEN 1 ELSE 0 END) as permanent_male,
-                SUM(CASE WHEN TRIM(LOWER(e.employment_situation)) IN ('permanent', 'ቋሚ') AND TRIM(LOWER(e.sex)) IN ('female', 'f', 'ሴት') THEN 1 ELSE 0 END) as permanent_female,
-                SUM(CASE WHEN TRIM(LOWER(e.employment_situation)) IN ('temporary', 'contract', 'ጊዜያዊ', 'ኮንትራት') AND TRIM(LOWER(e.sex)) IN ('male', 'm', 'ወንድ') THEN 1 ELSE 0 END) as temporary_male,
-                SUM(CASE WHEN TRIM(LOWER(e.employment_situation)) IN ('temporary', 'contract', 'ጊዜያዊ', 'ኮንትራት') AND TRIM(LOWER(e.sex)) IN ('female', 'f', 'ሴት') THEN 1 ELSE 0 END) as temporary_female
-            FROM employees_table e WHERE e.branch_id = ? AND e.status = 'Active'";
+  private function getEducationSummary(array $filters): array {
+    $sql = "SELECT COALESCE(TRIM(e.level_of_education), '') AS education_level, " . self::EMPLOYEE_BREAKDOWN
+          . ' FROM employees_table e WHERE ' . DashboardOverview::STAFF_SCOPE;
 
-    $params = [$branchId];
-    if (!empty($filters['from'])) { $sql .= " AND e.date_of_employed >= ?"; $params[] = $filters['from']; }
-    if (!empty($filters['to'])) { $sql .= " AND e.date_of_employed <= ?"; $params[] = $filters['to']; }
-    $sql .= " GROUP BY TRIM(e.level_of_education)";
-    
-    $results = $this->query($sql, $params);
-    $formattedData = [];
-    foreach ($results as $row) {
-        $formattedData[$row['level_of_education']] = [
-            'permanent_male'   => (int)$row['permanent_male'],
-            'permanent_female' => (int)$row['permanent_female'],
-            'temporary_male'   => (int)$row['temporary_male'],
-            'temporary_female' => (int)$row['temporary_female']
-        ];
-    }
-    return $formattedData;
+    $params = [];
+    $sql .= $this->hireDateFilter($filters, $params);
+    return $this->groupCounts($sql . ' GROUP BY education_level', $params, 'education_level');
   }
 
   // ─── 📊 የእድሜ ክልል ማጠቃለያ ኩዌሪ ───────────────────
-  private function getAgeSummary(string $branchId, array $filters): array {
+  private function getAgeSummary(array $filters): array {
     $sql = "SELECT 
                 CASE 
                     WHEN TIMESTAMPDIFF(YEAR, e.birth_date, CURDATE()) BETWEEN 18 AND 22 THEN '18_22'
@@ -76,62 +71,28 @@ class ReportModel {
                     WHEN TIMESTAMPDIFF(YEAR, e.birth_date, CURDATE()) BETWEEN 43 AND 47 THEN '43_47'
                     WHEN TIMESTAMPDIFF(YEAR, e.birth_date, CURDATE()) >= 48 THEN '48_above'
                     ELSE 'other'
-                END AS age_range,
-                SUM(CASE WHEN TRIM(LOWER(e.employment_situation)) IN ('permanent', 'ቋሚ') AND TRIM(LOWER(e.sex)) IN ('male', 'm', 'ወንድ') THEN 1 ELSE 0 END) as permanent_male,
-                SUM(CASE WHEN TRIM(LOWER(e.employment_situation)) IN ('permanent', 'ቋሚ') AND TRIM(LOWER(e.sex)) IN ('female', 'f', 'ሴት') THEN 1 ELSE 0 END) as permanent_female,
-                SUM(CASE WHEN TRIM(LOWER(e.employment_situation)) IN ('temporary', 'contract', 'ጊዜያዊ', 'ኮንትራት') AND TRIM(LOWER(e.sex)) IN ('male', 'm', 'ወንድ') THEN 1 ELSE 0 END) as temporary_male,
-                SUM(CASE WHEN TRIM(LOWER(e.employment_situation)) IN ('temporary', 'contract', 'ጊዜያዊ', 'ኮንትራት') AND TRIM(LOWER(e.sex)) IN ('female', 'f', 'ሴት') THEN 1 ELSE 0 END) as temporary_female
-            FROM employees_table e WHERE e.branch_id = ? AND e.status = 'Active'";
+                END AS age_range, " . self::EMPLOYEE_BREAKDOWN
+          . ' FROM employees_table e WHERE ' . DashboardOverview::STAFF_SCOPE;
 
-    $params = [$branchId];
-    if (!empty($filters['from'])) { $sql .= " AND e.date_of_employed >= ?"; $params[] = $filters['from']; }
-    if (!empty($filters['to'])) { $sql .= " AND e.date_of_employed <= ?"; $params[] = $filters['to']; }
-    $sql .= " GROUP BY age_range";
-
-    $results = $this->query($sql, $params);
-    $formattedData = [];
-    foreach ($results as $row) {
-        $formattedData[$row['age_range']] = [
-            'permanent_male'   => (int)$row['permanent_male'],
-            'permanent_female' => (int)$row['permanent_female'],
-            'temporary_male'   => (int)$row['temporary_male'],
-            'temporary_female' => (int)$row['temporary_female']
-        ];
-    }
-    return $formattedData;
+    $params = [];
+    $sql .= $this->hireDateFilter($filters, $params);
+    return $this->groupCounts($sql . ' GROUP BY age_range', $params, 'age_range');
   }
 
   // ─── 📊 የስራ ደረጃ ማጠቃለያ ኩዌሪ ───────────────────
-  private function getLevelSummary(string $branchId, array $filters): array {
-    $sql = "SELECT TRIM(j.dereja) AS job_level,
-                SUM(CASE WHEN TRIM(LOWER(e.employment_situation)) IN ('permanent', 'ቋሚ') AND TRIM(LOWER(e.sex)) IN ('male', 'm', 'ወንድ') THEN 1 ELSE 0 END) as permanent_male,
-                SUM(CASE WHEN TRIM(LOWER(e.employment_situation)) IN ('permanent', 'ቋሚ') AND TRIM(LOWER(e.sex)) IN ('female', 'f', 'ሴት') THEN 1 ELSE 0 END) as permanent_female,
-                SUM(CASE WHEN TRIM(LOWER(e.employment_situation)) IN ('temporary', 'contract', 'ጊዜያዊ', 'ኮንትራት') AND TRIM(LOWER(e.sex)) IN ('male', 'm', 'ወንድ') THEN 1 ELSE 0 END) as temporary_male,
-                SUM(CASE WHEN TRIM(LOWER(e.employment_situation)) IN ('temporary', 'contract', 'ጊዜያዊ', 'ኮንትራት') AND TRIM(LOWER(e.sex)) IN ('female', 'f', 'ሴት') THEN 1 ELSE 0 END) as temporary_female
-            FROM employees_table e
-            INNER JOIN job_property j ON e.job_property_id = j.id
-            WHERE e.branch_id = ? AND e.status = 'Active'";
+  private function getLevelSummary(array $filters): array {
+    $sql = "SELECT COALESCE(TRIM(j.dereja), '') AS job_level, " . self::EMPLOYEE_BREAKDOWN
+          . ' FROM employees_table e LEFT JOIN job_property j ON e.job_property_id = j.id
+              AND e.branch_id = j.branch_id AND e.organization_id = j.organization_id
+              WHERE ' . DashboardOverview::STAFF_SCOPE;
 
-    $params = [$branchId];
-    if (!empty($filters['from'])) { $sql .= " AND e.date_of_employed >= ?"; $params[] = $filters['from']; }
-    if (!empty($filters['to'])) { $sql .= " AND e.date_of_employed <= ?"; $params[] = $filters['to']; }
-    $sql .= " GROUP BY TRIM(j.dereja)";
-    
-    $results = $this->query($sql, $params);
-    $formattedData = [];
-    foreach ($results as $row) {
-        $formattedData[$row['job_level']] = [
-            'permanent_male'   => (int)$row['permanent_male'],
-            'permanent_female' => (int)$row['permanent_female'],
-            'temporary_male'   => (int)$row['temporary_male'],
-            'temporary_female' => (int)$row['temporary_female']
-        ];
-    }
-    return $formattedData;
+    $params = [];
+    $sql .= $this->hireDateFilter($filters, $params);
+    return $this->groupCounts($sql . ' GROUP BY job_level', $params, 'job_level');
   }
 
   // ─── 📊 የዲሲፕሊን ሁኔታ ማጠቃለያ ኩዌሪ ───────────────────
-  private function getDisciplineSummary(string $branchId, array $filters): array {
+  private function getDisciplineSummary(array $filters): array {
     // 🛠️ የተስተካከለ፦ የ CASE ቁልፎች ከቪው ማፒንግ ቁልፎች ጋር 100% እንዲገጣጠሙ ተደርገዋል
     $sql = "SELECT 
                 CASE 
@@ -141,132 +102,102 @@ class ReportModel {
                     WHEN TRIM(LOWER(e.displin_situation)) LIKE '%ዕገዳ%' OR TRIM(LOWER(e.displin_situation)) LIKE '%suspension%' THEN 'suspension'
                     WHEN TRIM(LOWER(e.displin_situation)) LIKE '%ስንብት%' OR TRIM(LOWER(e.displin_situation)) LIKE '%dismiss%' THEN 'dismissal'
                     ELSE 'no_discipline'
-                END AS discipline_status,
-                SUM(CASE WHEN TRIM(LOWER(e.employment_situation)) IN ('permanent', 'ቋሚ') AND TRIM(LOWER(e.sex)) IN ('male', 'm', 'ወንድ') THEN 1 ELSE 0 END) as permanent_male,
-                SUM(CASE WHEN TRIM(LOWER(e.employment_situation)) IN ('permanent', 'ቋሚ') AND TRIM(LOWER(e.sex)) IN ('female', 'f', 'ሴት') THEN 1 ELSE 0 END) as permanent_female,
-                SUM(CASE WHEN TRIM(LOWER(e.employment_situation)) IN ('temporary', 'contract', 'ጊዜያዊ', 'ኮንትራት') AND TRIM(LOWER(e.sex)) IN ('male', 'm', 'ወንድ') THEN 1 ELSE 0 END) as temporary_male,
-                SUM(CASE WHEN TRIM(LOWER(e.employment_situation)) IN ('temporary', 'contract', 'ጊዜያዊ', 'ኮንትራት') AND TRIM(LOWER(e.sex)) IN ('female', 'f', 'ሴት') THEN 1 ELSE 0 END) as temporary_female
-            FROM employees_table e 
-            WHERE e.branch_id = ? AND e.status = 'Active'";
+                END AS discipline_status, " . self::EMPLOYEE_BREAKDOWN
+          . ' FROM employees_table e WHERE ' . DashboardOverview::STAFF_SCOPE;
 
-    $params = [$branchId];
-    if (!empty($filters['from'])) { $sql .= " AND e.date_of_employed >= ?"; $params[] = $filters['from']; }
-    if (!empty($filters['to'])) { $sql .= " AND e.date_of_employed <= ?"; $params[] = $filters['to']; }
+    $params = [];
+    $sql .= $this->hireDateFilter($filters, $params);
     
-    $sql .= " GROUP BY discipline_status";
-
-    $results = $this->query($sql, $params);
-    
-    $formattedData = [
-        'no_discipline' => ['permanent_male' => 0, 'permanent_female' => 0, 'temporary_male' => 0, 'temporary_female' => 0],
-        'salary_cut_15' => ['permanent_male' => 0, 'permanent_female' => 0, 'temporary_male' => 0, 'temporary_female' => 0],
-        'warning'       => ['permanent_male' => 0, 'permanent_female' => 0, 'temporary_male' => 0, 'temporary_female' => 0],
-        'suspension'    => ['permanent_male' => 0, 'permanent_female' => 0, 'temporary_male' => 0, 'temporary_female' => 0],
-        'dismissal'     => ['permanent_male' => 0, 'permanent_female' => 0, 'temporary_male' => 0, 'temporary_female' => 0]
-    ];
-
-    foreach ($results as $row) {
-        if (isset($formattedData[$row['discipline_status']])) {
-            $formattedData[$row['discipline_status']] = [
-                'permanent_male'   => (int)$row['permanent_male'],
-                'permanent_female' => (int)$row['permanent_female'],
-                'temporary_male'   => (int)$row['temporary_male'],
-                'temporary_female' => (int)$row['temporary_female']
-            ];
-        }
-    }
-    return $formattedData;
+    $defaults = array_fill_keys(['no_discipline', 'salary_cut_15', 'warning', 'suspension', 'dismissal'], self::EMPTY_COUNTS);
+    return array_replace($defaults, $this->groupCounts($sql . ' GROUP BY discipline_status', $params, 'discipline_status'));
   }
 
-  // ─── 📊 የBSC የአፈጻጸም ማጠቃለያ ኩዌሪ (የተስተካከለ) ───────────────────
-private function getPerformanceSummary(string $branchId, array $filters): array {
-    // 📊 3ቱን ደረጃዎች ብቻ ታሳቢ ያደረገው እና GROUP BY ላይ አስተማማኝ የሆነው ኪውሪ
+// ─── 📊 የBSC የአፈጻጸም ማጠቃለያ ኩዌሪ (ሙሉ በሙሉ የተስተካከለ) ───────────────────
+private function getPerformanceSummary(array $filters): array {
     $sql = "SELECT 
                 CASE 
-                    -- 1. ከፍተኛ (High)
-                    WHEN TRIM(LOWER(e.level_of_effeciency)) LIKE '%እጅግ ከፍተኛ%' 
-                      OR TRIM(LOWER(e.level_of_effeciency)) LIKE '%outstanding%'
-                      OR TRIM(LOWER(e.level_of_effeciency)) LIKE '%ከፍተኛ%' 
-                      OR TRIM(LOWER(e.level_of_effeciency)) LIKE '%very good%' THEN 'high'
+                    -- 1. በጣም ከፍተኛ (Very High)
+                    WHEN TRIM(LOWER(e.level_of_effeciency)) LIKE '%በጣም ከፍተኛ%' 
+                         OR TRIM(LOWER(e.level_of_effeciency)) LIKE '%outstanding%' 
+                         OR TRIM(LOWER(e.level_of_effeciency)) LIKE '%እጅግ ከፍተኛ%' THEN 'very_high'
                     
-                    -- 2. መካከለኛ (Medium)
+                    -- 2. ከፍተኛ (High)
+                    WHEN TRIM(LOWER(e.level_of_effeciency)) LIKE '%ከፍተኛ%' 
+                         OR TRIM(LOWER(e.level_of_effeciency)) LIKE '%very good%' THEN 'high'
+                    
+                    -- 3. መካከለኛ (Medium)
                     WHEN TRIM(LOWER(e.level_of_effeciency)) LIKE '%መካከለኛ%' 
-                      OR TRIM(LOWER(e.level_of_effeciency)) LIKE '%good%' THEN 'medium'
+                         OR TRIM(LOWER(e.level_of_effeciency)) LIKE '%good%' THEN 'medium'
                     
-                    -- 3. ዝቅተኛ (Low)
+                    -- 4. አጥጋቢ (Safe)
+                    WHEN TRIM(LOWER(e.level_of_effeciency)) LIKE '%አጥጋቢ%' 
+                         OR TRIM(LOWER(e.level_of_effeciency)) LIKE '%satisfactory%' THEN 'safe'
+                    
+                    -- 5. ዝቅተኛ (Low)
                     WHEN TRIM(LOWER(e.level_of_effeciency)) LIKE '%ዝቅተኛ%' 
-                      OR TRIM(LOWER(e.level_of_effeciency)) LIKE '%satisfactory%'
-                      OR TRIM(LOWER(e.level_of_effeciency)) LIKE '%poor%'
-                      OR TRIM(LOWER(e.level_of_effeciency)) LIKE '%እጅግ ዝቅተኛ%' THEN 'low'
+                         OR TRIM(LOWER(e.level_of_effeciency)) LIKE '%poor%' 
+                         OR TRIM(LOWER(e.level_of_effeciency)) LIKE '%እጅግ ዝቅተኛ%' THEN 'low'
                     
                     ELSE 'low'
-                END AS perf_status,
-                SUM(CASE WHEN TRIM(LOWER(e.employment_situation)) IN ('permanent', 'ቋሚ') AND TRIM(LOWER(e.sex)) IN ('male', 'm', 'ወንድ') THEN 1 ELSE 0 END) as permanent_male,
-                SUM(CASE WHEN TRIM(LOWER(e.employment_situation)) IN ('permanent', 'ቋሚ') AND TRIM(LOWER(e.sex)) IN ('female', 'f', 'ሴት') THEN 1 ELSE 0 END) as permanent_female,
-                SUM(CASE WHEN TRIM(LOWER(e.employment_situation)) IN ('temporary', 'contract', 'ጊዜያዊ', 'ኮንትራት') AND TRIM(LOWER(e.sex)) IN ('male', 'm', 'ወንድ') THEN 1 ELSE 0 END) as temporary_male,
-                SUM(CASE WHEN TRIM(LOWER(e.employment_situation)) IN ('temporary', 'contract', 'ጊዜያዊ', 'ኮንትራት') AND TRIM(LOWER(e.sex)) IN ('female', 'f', 'ሴት') THEN 1 ELSE 0 END) as temporary_female
-            FROM employees_table e 
-            WHERE e.branch_id = ? AND e.status = 'Active'";
+                END AS perf_status, " . self::EMPLOYEE_BREAKDOWN
+          . ' FROM employees_table e WHERE ' . DashboardOverview::STAFF_SCOPE;
 
-    $params = [$branchId];
-    if (!empty($filters['from'])) { $sql .= " AND e.date_of_employed >= ?"; $params[] = $filters['from']; }
-    if (!empty($filters['to'])) { $sql .= " AND e.date_of_employed <= ?"; $params[] = $filters['to']; }
+    $params = [];
+    $sql .= $this->hireDateFilter($filters, $params);
     
-    // 🔥 እዚህ ጋር ሙሉውን የ CASE መዋቅር በ GROUP BY ውስጥ መደገም አለበት (ለደህንነት)
-    $sql .= " GROUP BY 
-                CASE 
-                    WHEN TRIM(LOWER(e.level_of_effeciency)) LIKE '%እጅግ ከፍተኛ%' OR TRIM(LOWER(e.level_of_effeciency)) LIKE '%outstanding%' OR TRIM(LOWER(e.level_of_effeciency)) LIKE '%ከፍተኛ%' OR TRIM(LOWER(e.level_of_effeciency)) LIKE '%very good%' THEN 'high'
-                    WHEN TRIM(LOWER(e.level_of_effeciency)) LIKE '%መካከለኛ%' OR TRIM(LOWER(e.level_of_effeciency)) LIKE '%good%' THEN 'medium'
-                    WHEN TRIM(LOWER(e.level_of_effeciency)) LIKE '%ዝቅተኛ%' OR TRIM(LOWER(e.level_of_effeciency)) LIKE '%satisfactory%' OR TRIM(LOWER(e.level_of_effeciency)) LIKE '%poor%' OR TRIM(LOWER(e.level_of_effeciency)) LIKE '%እጅግ ዝቅተኛ%' THEN 'low'
-                    ELSE 'low'
-                END";
-
-    $results = $this->query($sql, $params);
-    
-    // 🔄 ከቪው (`report_performance.php`) ጋር 100% የሚገጥመው አዲሱ አደረጃጀት
-    $formattedData = [
-        'high'   => ['permanent_male' => 0, 'permanent_female' => 0, 'temporary_male' => 0, 'temporary_female' => 0],
-        'medium' => ['permanent_male' => 0, 'permanent_female' => 0, 'temporary_male' => 0, 'temporary_female' => 0],
-        'low'    => ['permanent_male' => 0, 'permanent_female' => 0, 'temporary_male' => 0, 'temporary_female' => 0]
-    ];
-
-    foreach ($results as $row) {
-        $status = $row['perf_status'];
-        if (isset($formattedData[$status])) {
-            $formattedData[$status] = [
-                'permanent_male'   => (int)$row['permanent_male'],
-                'permanent_female' => (int)$row['permanent_female'],
-                'temporary_male'   => (int)$row['temporary_male'],
-                'temporary_female' => (int)$row['temporary_female']
-            ];
-        }
-    }
-    
-    return $formattedData;
+    $defaults = array_fill_keys(['very_high', 'high', 'medium', 'safe', 'low'], self::EMPTY_COUNTS);
+    return array_replace($defaults, $this->groupCounts($sql . ' GROUP BY perf_status', $params, 'perf_status'));
 }
 
   // ─── Payroll Query ───────────────────────────────────────────
-  private function getPayroll(string $branchId, array $filters): array {
-    $sql = "SELECT e.employee_id AS id, CONCAT(e.first_name, ' ', e.father_name) AS full_name, e.sex, e.date_of_employed
-            FROM employees_table e WHERE e.branch_id = ? AND e.status = 'Active' ORDER BY e.first_name ASC";
-    return $this->query($sql, [$branchId]); 
+  private function getPayroll(array $filters): array {
+    $hireDate = EmployeeSeparation::originalHireDateSql();
+    $sql = "SELECT e.employee_id AS id, CONCAT(e.first_name, ' ', e.father_name) AS full_name, e.sex, {$hireDate} AS date_of_employed
+            FROM employees_table e WHERE " . DashboardOverview::STAFF_SCOPE;
+    $params = [];
+    $sql .= $this->hireDateFilter($filters, $params);
+    return $this->query($sql . ' ORDER BY e.first_name ASC', $params);
   }
 
   // ─── 🔄 የፆታ፣ ቅጥር ሁኔታ እና የብራንች ስም መፈለጊያ ───────────────────
-  public function getGenderCounts(string $branchId, array $filters = []): array {
-    $sql = "SELECT (SELECT b.name FROM branches b WHERE b.id = e.branch_id LIMIT 1) as branch_name,
-                SUM(CASE WHEN TRIM(LOWER(e.employment_situation)) IN ('permanent', 'ቋሚ') AND TRIM(LOWER(e.sex)) IN ('male', 'm', 'ወንድ') THEN 1 ELSE 0 END) as permanent_male,
-                SUM(CASE WHEN TRIM(LOWER(e.employment_situation)) IN ('permanent', 'ቋሚ') AND TRIM(LOWER(e.sex)) IN ('female', 'f', 'ሴት') THEN 1 ELSE 0 END) as permanent_female,
-                SUM(CASE WHEN TRIM(LOWER(e.employment_situation)) IN ('temporary', 'contract', 'ጊዜያዊ', 'ኮንትራት') AND TRIM(LOWER(e.sex)) IN ('male', 'm', 'ወንድ') THEN 1 ELSE 0 END) as temporary_male,
-                SUM(CASE WHEN TRIM(LOWER(e.employment_situation)) IN ('temporary', 'contract', 'ጊዜያዊ', 'ኮንትራት') AND TRIM(LOWER(e.sex)) IN ('female', 'f', 'ሴት') THEN 1 ELSE 0 END) as temporary_female,
-                COUNT(e.employee_id) as total_count
-            FROM employees_table e WHERE e.branch_id = ? AND e.status = 'Active'";
-            
-    $stmt = $this->db->prepare($sql); $stmt->execute([$branchId]);
-    return $stmt->fetch(PDO::FETCH_ASSOC) ?: ['branch_name'=>'ያልታወቀ ቅርንጫፍ','permanent_male'=>0,'permanent_female'=>0,'temporary_male'=>0,'temporary_female'=>0,'total_count'=>0];
+  // Count employee groups by gender and employment type within the report scope.
+  public function getGenderCounts(array $filters = []): array {
+    $sql = 'SELECT (SELECT b.name FROM branches b WHERE b.id = :report_branch AND b.organization_id = :report_organization) AS branch_name, '
+          . self::EMPLOYEE_BREAKDOWN . ' FROM employees_table e WHERE ' . DashboardOverview::STAFF_SCOPE;
+    $params = ['report_branch' => $this->branch, 'report_organization' => $this->organization];
+    $sql .= $this->hireDateFilter($filters, $params);
+    return $this->query($sql, $params)[0];
+  }
+
+  // Execute a grouping query and prepare its count data for the report table.
+  private function groupCounts(string $sql, array $params, string $groupColumn): array {
+    $groups = [];
+    foreach ($this->query($sql, $params) as $row) {
+      $key = $row[$groupColumn];
+      unset($row[$groupColumn]);
+      $groups[$key] = array_map('intval', $row);
+    }
+    return $groups;
+  }
+
+  // Append the optional employment-date range conditions and parameters.
+  private function hireDateFilter(array $filters, array &$params): string {
+    $hireDate = EmployeeSeparation::originalHireDateSql();
+    $condition = '';
+    if (!empty($filters['from'])) {
+      $condition .= " AND {$hireDate} >= :hire_from";
+      $params['hire_from'] = $filters['from'];
+    }
+    if (!empty($filters['to'])) {
+      $condition .= " AND {$hireDate} <= :hire_to";
+      $params['hire_to'] = $filters['to'];
+    }
+    return $condition;
   }
 
   private function query(string $sql, array $params = []): array {
-    $stmt = $this->db->prepare($sql); $stmt->execute($params); return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    $stmt = $this->db->prepare($sql);
+    $stmt->execute(['organization' => $this->organization, 'branch' => $this->branch] + $params);
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
   }
 }

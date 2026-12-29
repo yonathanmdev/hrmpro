@@ -1,4 +1,5 @@
 <?php
+// OrgController::showDeletedLists supplies deleted organizations. deleted-organizations.js handles restoration/purge confirmation.
 use App\Helpers\EthiopianDateHelper; 
 $is_organization_deleted_page = true;
  ?>

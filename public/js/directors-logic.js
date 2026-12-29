@@ -1,3 +1,4 @@
+// Populate directorate edit modal and handle edit/delete submissions to DirectorController.
 document.addEventListener('DOMContentLoaded', function() {
     
 

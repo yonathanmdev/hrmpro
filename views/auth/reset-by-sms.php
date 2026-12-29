@@ -1,7 +1,8 @@
-<?php $nonce = $GLOBALS['nonce'] ?? ''; ?>
+<?php /* AuthController::showResetBySms renders phone/OTP verification; verify-reset-otp issues the password reset step. */ $nonce = $GLOBALS['nonce'] ?? ''; ?>
 <!DOCTYPE html>
 <html lang="am">
 <head>
+    <link rel="stylesheet" media="screen" href="<?= htmlspecialchars(rtrim($_ENV['BASE_URL'] ?? '', '/') . '/public/plugins/fontawesome-free/css/all.min.css', ENT_QUOTES, 'UTF-8') ?>">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex, nofollow">
@@ -40,7 +41,7 @@
         <label for="otp">ኮድ</label>
         <input id="otp" inputmode="numeric" maxlength="6" placeholder="------" autocomplete="one-time-code">
 
-        <button id="verify">አረጋግጥ</button>
+        <button id="verify"><i class="fas fa-check-circle mr-1" aria-hidden="true"></i> አረጋግጥ</button>
         <div id="msg" role="alert"></div>
     </section>
 
@@ -51,6 +52,7 @@
 const btn = document.getElementById('verify'), msg = document.getElementById('msg');
 
 function submitCode() {
+    if (btn.disabled) return;
     msg.textContent = '';
     btn.disabled = true;
     fetch('<?= rtrim($_ENV['BASE_URL'] ?? '', '/') ?>/verify-reset-otp', {

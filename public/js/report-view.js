@@ -1,3 +1,4 @@
+// Client-side interactions for printable employee reports.
 // ─── CSV Export ──────────────────────────────────────────────
 function exportCSV() {
   var table = document.getElementById('reportTable');

@@ -1,5 +1,20 @@
+# Serve existing assets directly; forward HRM page/action URLs to public/index.php.
 RewriteEngine On
 RewriteBase /HRM/public/
+RewriteRule ^storage/backups(?:/|$) - [F,L,NC]
+
+# PHP parses uploads before the controller runs. Allow room for the photo,
+# guarantor letter and multipart fields alongside a 150M employee document.
+<IfModule php_module>
+    <If "%{QUERY_STRING} =~ m#^action=employee-(?:registration|edit)(?:-save)?(?:/|&|$)#">
+        php_value upload_max_filesize 150M
+        php_value post_max_size 170M
+    </If>
+    <If "%{QUERY_STRING} =~ m#^action=database-backup-restore(?:&|$)#">
+        php_value upload_max_filesize 150M
+        php_value post_max_size 160M
+    </If>
+</IfModule>
 
 RewriteCond %{REQUEST_FILENAME} -f [OR]
 RewriteCond %{REQUEST_FILENAME} -d

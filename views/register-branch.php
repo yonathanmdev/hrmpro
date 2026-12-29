@@ -1,7 +1,19 @@
-<?php $is_branch_page = true; ?>
+<?php /* OrgController::showRegisterForm supplies branch list and parent options. branches-logic.js manages edit/delete and the branch modal. */ $is_branch_page = true; ?>
+<link rel="stylesheet" href="css/branch-letter-header.css">
 <!-- Main content -->
 <section class="content">
   <div class="container-fluid">
+    <?php if (!empty($currentBranch)): ?>
+      <form class="card card-body" method="post" action="<?= htmlspecialchars(rtrim($_ENV['BASE_URL'], '/') . '/update-letter-header') ?>">
+        <h5><?= htmlspecialchars($currentBranch['name']) ?></h5>
+        <?php
+          $selectedStyle = $currentBranch['letter_header_style'] ?? 'iso';
+          require __DIR__ . '/partials/letter-header-choice.php';
+          unset($selectedStyle);
+        ?>
+        <button type="submit" class="btn btn-primary btn-sm align-self-start">ራስጌውን አስቀምጥ</button>
+      </form>
+    <?php endif; ?>
 
     <!-- Card -->
     <div class="card card-default">
@@ -26,6 +38,7 @@
         <th>#</th>
         <th>የቅርንጫፍ ስም </th>
         <th>አማራጭ ስም</th>
+        <th>የደብዳቤ ራስጌ</th>
         <th>Action</th>
       </tr>
     </thead>
@@ -36,10 +49,12 @@
             <td><?= $index + 1 ?></td>
             <td><?= htmlspecialchars($row['name']) ?></td>
             <td><?= htmlspecialchars($row['alt_name']) ?></td>
+            <td><?= ($row['letter_header_style'] ?? '') === 'regional' ? 'የአማራ ክልል' : 'ISO' ?></td>
             <td>
                <button class="btn btn-primary btn-sm edit-branch" 
                       data-id="<?= $row['id'] ?>" 
                       data-name="<?= htmlspecialchars($row['name']) ?>" 
+                       data-header-style="<?= htmlspecialchars($row['letter_header_style'] ?? 'iso') ?>"
                        data-alternate-name="<?= htmlspecialchars($row['alt_name']) ?>"
                         data-phone-number="<?= htmlspecialchars($row['phone_number']) ?>"
                        data-postal-code="<?= htmlspecialchars($row['postal_code']) ?>"
@@ -145,15 +160,16 @@
               required
             >
           </div>
+          <?php require __DIR__ . '/partials/letter-header-choice.php'; ?>
         </div>
 
         <!-- Footer -->
         <div class="modal-footer justify-content-between">
           <button type="button" class="btn btn-default btn-sm" data-dismiss="modal">
-            ዝጋ
+            <i class="fas fa-times mr-1" aria-hidden="true"></i> ዝጋ
           </button>
           <button type="submit" class="btn btn-primary btn-sm">
-            መዝግብ
+            <i class="fas fa-save mr-1" aria-hidden="true"></i> መዝግብ
           </button>
         </div>
 

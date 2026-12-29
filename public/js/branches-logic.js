@@ -1,3 +1,4 @@
+// Populate branch edit modal and send edit/delete actions to OrgController branch routes from register-branch.php.
 document.addEventListener('DOMContentLoaded', function() {
     
 
@@ -7,6 +8,8 @@ document.addEventListener('DOMContentLoaded', function() {
     document.addEventListener('click', function(e) {
         const btn = e.target.closest('.edit-branch');
         if (btn) {
+            editForm.reset();
+            editForm.elements.letter_header_style.value = btn.dataset.headerStyle || 'iso';
             const id   = btn.getAttribute('data-id');
             const name = btn.getAttribute('data-name');
             const alternateName = btn.getAttribute('data-alternate-name');
@@ -19,9 +22,6 @@ document.addEventListener('DOMContentLoaded', function() {
             document.getElementById('edit_branch_alt_name').value = alternateName;
             document.getElementById('edit_branch_phone_number').value = phone_number;
             document.getElementById('edit_branch_postal_code').value = postal_code;
-            document.getElementById('edit_branch_logo_url').value = logo_url;
-
-
 
               // Show current logo preview if available
         const preview = document.getElementById('edit_current_logo_preview');
@@ -34,11 +34,7 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         }
 
-        // Store logo_url in hidden field for controller
-        const logoHidden = document.getElementById('edit_branch_logo_url');
-        if (logoHidden) logoHidden.value = logo_url;
-
-            $('#editBranchModal').modal('show');
+        $('#editBranchModal').modal('show');
         }
     });
 
@@ -60,10 +56,7 @@ if (editForm) {
         submitBtn.disabled  = true;
         submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> በማደስ ላይ...';
 
-        // Ensure BASE_URL fallback logic if it's missing a trailing slash profile
-        const targetUrl = (typeof BASE_URL !== 'undefined' ? BASE_URL : '') + '/?action=update-branch-process';
-
-        fetch(targetUrl, {
+        fetch(this.action, {
             method: 'POST',
             body: formData,
             credentials: 'same-origin',

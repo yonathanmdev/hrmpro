@@ -1,4 +1,5 @@
 <?php
+// BSC plan and efficiency evaluation upload, confirmation and editing. BscPlanFile, EfficiencyFileModel and BranchEvaluationWindow connect forms to evaluation periods.
 
 namespace App\Controllers;
 
@@ -45,6 +46,7 @@ class HrBscPlanController extends BaseController
     | Statistics show how many out of total already have a plan
     |--------------------------------------------------------------------------
     */
+    // HTTP route /bsc-plan-management (registered in the router).
     public function index(array $params = [])
     {
         AuthHelper::checkRole([
@@ -113,6 +115,7 @@ class HrBscPlanController extends BaseController
     |--------------------------------------------------------------------------
     */
    
+// HTTP route /bsc-plan-mark-confirmed (registered in the router).
 public function markConfirmed(): void
 {
     AuthHelper::checkRole([
@@ -173,6 +176,7 @@ public function markConfirmed(): void
     }
 }
 
+// HTTP route /bsc-plan-upload (registered in the router).
 public function upload(array $params = []): void
 {
     AuthHelper::checkRole([
@@ -252,6 +256,7 @@ $seasonId     = $params['record_id'] ?? '';
     header("Location: " . $redirectBack);
     exit();
 }
+// HTTP route /efficiency-management (registered in the router).
 public function indexEfficency(array $params = [])
 {
     AuthHelper::checkRole([
@@ -309,6 +314,7 @@ public function indexEfficency(array $params = [])
         ]
     );
 }
+// HTTP route /efficiency-file-upload (registered in the router).
 public function efficiencyRegistration(array $params = []): void
 {
     AuthHelper::checkRole([
@@ -420,6 +426,7 @@ public function efficiencyRegistration(array $params = []): void
     header('Location: ' . $redirectBack);
     exit();
 }
+// HTTP route /efficiency-file-update (registered in the router).
 public function efficiencyUpdate(array $params = []): void
 {
     AuthHelper::checkRole([
@@ -535,6 +542,7 @@ public function efficiencyUpdate(array $params = []): void
     exit();
 }
 
+// HTTP route /bsc-plan-remove (registered in the router).
 public function delete(): void
 {
     AuthHelper::checkRole(['hr_director', 'hr_officer']);

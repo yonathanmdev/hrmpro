@@ -1,4 +1,5 @@
 <?php
+// Employee model source; the active registration, profile and approval queries are maintained in EmployeeRegistration.
 namespace App\Models;
 
 class Employee {

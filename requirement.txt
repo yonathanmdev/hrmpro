@@ -1,0 +1,223 @@
+HRM server requirements and installation
+========================================
+
+For Ubuntu, follow steps 1 through 5. For cPanel, follow step 1 and then
+the cPanel section. Finish with "Verify the installation" on either host.
+Replace hrm.example.com with a dedicated hostname. Keep the capitalized /HRM
+path because some JavaScript uses it directly.
+
+Before you start
+----------------
+
+* Get a complete database for this code version. A new site needs the schema,
+  reference data and an active system_admin account. For a move, take a
+  consistent private database backup and the matching storage/uploads/ tree.
+  Git excludes SQL files. The BSC script and AUDIT_LOGGING_README.md alone
+  cannot create a working database. There is no default login or installer.
+* Obtain public/dist/ and public/plugins/ from the working release (AdminLTE
+  3.2.0 and plugins). Both Git and the cPanel workflow omit them. Composer
+  installs PHP libraries only. The packaging command below includes the assets.
+* Test privately with synthetic records first. Before using real data, fix
+  registration and resets that store plaintext in users.txt_password. Keep
+  only password hashes and address any existing plaintext copies. Also remove
+  database exception details from src/Config/Database.php responses and check
+  access to each employee file in FileController.php before serving it.
+  See [OWASP password storage guidance](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html).
+
+Server requirements
+-------------------
+
+* Apache 2.4 with mod_rewrite, HTTPS and a document root ending in /public.
+  Keep .env, source, uploads, logs and database exports outside the web root.
+* PHP 8.x, at least 8.1 per composer.lock. Use a maintained version such as
+  PHP 8.3. Enable PDO, pdo_mysql, fileinfo, mbstring, session, json, hash,
+  ctype, filter, iconv and PCRE. Enable OpenSSL for SMTP and cURL for SMS.
+  Check both web PHP and CLI PHP. Composer checks only declared dependencies.
+* Composer 2 with composer.json and composer.lock. The direct packages are
+  ramsey/uuid, vlucas/phpdotenv, monolog/monolog and phpmailer/phpmailer.
+* MySQL with InnoDB, utf8mb4 and JSON functions. The example uses MySQL 8.
+  Match the source database engine and version when restoring an existing site.
+* PHP needs writable temporary and session directories and space for uploads
+  and backups. Allow 150M per employee document and 170M for the whole POST,
+  including the photo (up to 5 MiB), guarantor letter and form data. Two
+  150 MiB documents will exceed that total. Check proxy limits too.
+  See [PHP upload limits](https://www.php.net/manual/en/ini.core.php#ini.post-max-size).
+
+1. Package a complete release on the source computer
+---------------------------------------------------
+
+Run from the project root. Check that both asset files exist before packaging.
+The archive leaves out local .htaccess files, .env, storage and vendor.
+
+    ls public/dist/css/adminlte.min.css public/plugins/jquery/jquery.min.js
+    tar --exclude='*.sql' -czf ~/hrm-release.tar.gz \
+        .env.example composer.json composer.lock deploy src tests views \
+        public/index.php public/css public/dist public/images public/js \
+        public/plugins requirement.txt README.md
+
+For cPanel, use File Manager to upload the archive. For Ubuntu, replace
+deployuser with your SSH account and copy the archive to its home directory.
+
+    scp ~/hrm-release.tar.gz deployuser@hrm.example.com:~/
+
+Transfer the trusted SQL export for this database separately over a private
+connection. The Ubuntu commands assume the export is saved as ~/hrm.sql.
+
+2. Install the stack on a fresh Ubuntu 24.04 server
+---------------------------------------------------
+
+Use a non-root deployment account with sudo. Install the application in a new
+directory. The project root stays private and PHP can read it via www-data.
+
+    sudo apt-get update
+    sudo apt-get install apache2 libapache2-mod-php php-cli php-mysql \
+        php-mbstring php-curl composer unzip mysql-server openssl curl nano
+    sudo a2enmod rewrite ssl
+    sudo systemctl enable --now apache2 mysql
+    sudo install -d -o "$(id -un)" -g www-data -m 2750 /srv/hrm
+    cd /srv/hrm
+    umask 0027
+    tar -xzf ~/hrm-release.tar.gz
+    composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction
+    composer check-platform-reqs --no-dev
+    php -m
+    sudo -u www-data php -r 'require "vendor/autoload.php"; echo "Autoload OK\n";'
+
+For an existing site, restore its uploads under storage/uploads/ before
+setting permissions. Preserve the filenames and subdirectories.
+
+    sudo install -d -o www-data -g www-data -m 0750 storage storage/logs \
+        storage/uploads storage/uploads/images storage/uploads/documents
+    sudo chown -R www-data:www-data storage
+    sudo chmod -R u=rwX,g=rX,o= storage
+
+Keep the code and .env read-only for Apache. Do not use chmod 777.
+
+3. Create and import the database
+----------------------------------
+
+Run sudo mysql and enter the following SQL once. Save the generated password
+for DB_PASS. The application account only needs access to the HRM database.
+See [Ubuntu's MySQL setup](https://ubuntu.com/server/docs/how-to/databases/install-mysql/).
+
+    CREATE DATABASE hrm CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+    CREATE USER 'hrm_app'@'localhost' IDENTIFIED BY RANDOM PASSWORD;
+    GRANT SELECT, INSERT, UPDATE, DELETE ON hrm.* TO 'hrm_app'@'localhost';
+    EXIT
+
+Review the export for database names or USE statements before import. Load
+it into the empty database with the administrator account. Stop on any error.
+
+    chmod 600 ~/hrm.sql
+    sudo mysql --default-character-set=utf8mb4 hrm < ~/hrm.sql
+    mysql -u hrm_app -p hrm
+
+At the MySQL prompt, run these spot checks. The first result should be at
+least 1 and the remaining queries should return without column or table errors.
+
+    SELECT COUNT(*) FROM users WHERE role='system_admin' AND status='active';
+    SELECT uuid, metadata FROM audit_logs LIMIT 0;
+    SELECT fiscal_year, updated_by FROM evaluation_seasons LIMIT 0;
+    SELECT otp_hash, channel, attempts FROM password_resets LIMIT 0;
+    SELECT ip FROM otp_failures LIMIT 0;
+    EXIT
+
+4. Set up the environment
+-------------------------
+
+From /srv/hrm, create .env once. Generate APP_KEY for a new site. Preserve
+the existing key during a move so outstanding SMS codes still work.
+
+    test -e .env || install -m 0640 .env.example .env
+    openssl rand -hex 32
+    nano .env
+
+* Set APP_ENV=production and set APP_KEY to the new or preserved key.
+* Set BASE_URL and APP_URL to https://hrm.example.com/HRM with your actual
+  hostname, no trailing slash and no /public. APP_URL builds reset links.
+* Set DB_HOST=localhost, DB_NAME=hrm, DB_USER=hrm_app, DB_PASS to the
+  generated database password and DB_CHARSET=utf8mb4. Quote values containing
+  spaces or #. Leave SESSION_PATH empty to use PHP's session directory.
+* For email resets set MAIL_HOST, MAIL_PORT (usually 587), MAIL_USERNAME,
+  MAIL_PASSWORD, MAIL_FROM and MAIL_FROM_NAME for authenticated STARTTLS.
+* For SMS set SMS_API_URL and SMS_API_KEY. The gateway must accept a KEY
+  header and JSON fields msisdn and text. Leave unused integrations empty.
+
+    sudo chgrp www-data .env
+    chmod 0640 .env
+    sudo -u www-data test -r .env && echo "PHP can read .env"
+
+5. Enable the Ubuntu Apache site
+--------------------------------
+
+Point DNS to this server and configure a certificate for the hostname.
+For a public DNS name reachable on port 80, one option is to run the following
+before enabling the site. Skip this if you already have a certificate.
+
+    sudo apt-get install certbot python3-certbot-apache
+    sudo certbot certonly --apache -d hrm.example.com
+
+Copy the example below. Replace every hrm.example.com in the installed file
+and verify both certificate paths. Restrict access to your test network until
+you have addressed the production issues under "Before you start".
+
+    sudo cp deploy/hrm.conf /etc/apache2/sites-available/hrm.conf
+    sudoedit /etc/apache2/sites-available/hrm.conf
+    sudo a2ensite hrm.conf
+    sudo apache2ctl configtest && sudo systemctl reload apache2
+
+The virtual host serves /srv/hrm/public only. Its rewrite rules map /HRM/login
+to index.php?action=login and /HRM/public/... to static files. AllowOverride
+None bypasses the repository's local .htaccess rules. The PHP settings in the
+example are for mod_php. With PHP-FPM, use the host's PHP handler and set the
+limits in the site's PHP configuration instead of using php_admin_* directives.
+
+cPanel installation
+-------------------
+
+1. Extract the release into a private directory such as /home/ACCOUNT/hrm.
+   Set a dedicated domain's document root to /home/ACCOUNT/hrm/public. If
+   restricted, ask the provider to map only public/. Enable HTTPS redirects.
+2. Select PHP and extensions as listed above. In Terminal, run both Composer
+   commands from step 2 in the project root. Without Terminal, run Composer
+   on a matching PHP system and upload the entire resulting vendor/ directory.
+   The existing FTP workflow on main does not run Composer or set up the site.
+3. Create the database and user in cPanel. Import the export in phpMyAdmin,
+   grant the runtime privileges from step 3 and run its SELECT checks. Use
+   the full account-prefixed database and user names in .env.
+4. Show hidden files in File Manager. Copy .env.example to .env and fill it
+   in as in step 4. Create the storage directories listed in step 2. If PHP
+   runs as your account, use 0600 for .env and 0700 for those directories.
+   Restore matching uploads when moving an existing site.
+5. Create or edit public/.htaccess on the server. Copy just the block between
+   the HRM routes comments in deploy/hrm.conf, replacing any local HRM rules.
+   Preserve any PHP handler lines managed by the host. Disable directory
+   listings. In MultiPHP INI Editor, enable file_uploads, disable display_errors
+   and set upload_max_filesize=150M, post_max_size=170M and memory_limit=256M.
+   Preserve the hosting-specific rules and .env on subsequent deployments.
+   See [cPanel's MultiPHP INI Editor](https://docs.cpanel.net/cpanel/software/multiphp-ini-editor-for-cpanel/).
+
+Verify the installation
+-----------------------
+
+    base=https://hrm.example.com/HRM
+    curl -fsS "$base/login" | grep 'form action="login_process"'
+    curl -fsSI "$base/public/dist/css/adminlte.min.css"
+    curl -fsSI "$base/public/plugins/jquery/jquery.min.js"
+    curl -sSI "$base/.env"
+
+Expect the login form, two HTTP 200 responses with CSS and JavaScript content,
+and 403 or 404 for .env. A 200 alone does not confirm database connectivity.
+Sign in at /HRM/login using the active administrator's email and password.
+Check the dashboard and logout. With a test HR account, upload and open a
+small sample document. Test each configured reset channel with a test account.
+For errors, check /var/log/apache2/error.log or cPanel's Errors page.
+
+Optional lossless upload optimization on Ubuntu
+-----------------------------------------------
+
+    sudo apt-get install qpdf libjpeg-turbo-progs optipng coreutils util-linux php-gd
+    php tests/upload-optimizer.php
+
+PHP needs proc_open and proc_close for optimization. GD supports the test.
+HRM keeps the original upload when optimization is unavailable. See README.md.

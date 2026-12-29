@@ -1,4 +1,4 @@
-<?php 
+<?php /* EmployeeRegistrationController::showOnBoardingForm provides the onboarding record for review; employee-onboadring-approve is the decision route. */
 use App\Helpers\EthiopianDateHelper; 
 ?>
 
@@ -103,7 +103,7 @@ use App\Helpers\EthiopianDateHelper;
             <div class="col-md-3 mb-3">
               <label class="text-muted small d-block">የቅጥር ቀን</label>
               <?php
-                $empdateParts = explode('-', $employee['date_of_employed']);
+                $empdateParts = explode('-', $employee['original_hire_date'] ?? $employee['date_of_employed']);
                 $empethDate   = EthiopianDateHelper::toEthCalendar($empdateParts[2] ?? 1, $empdateParts[1] ?? 1, $empdateParts[0] ?? 2000);
               ?>
               <div class="border-bottom py-1 font-weight-bold">
@@ -212,7 +212,7 @@ use App\Helpers\EthiopianDateHelper;
                 <i class="fas fa-shield-alt"></i> HR Director ማረጋገጫ ፎርም
               </span>
               <a href="<?= rtrim($_ENV['BASE_URL'], '/') ?>/employee-registration"
-                 class="btn btn-default border mr-2 px-4">ዝጋ</a>
+                 class="btn btn-default border mr-2 px-4"><i class="fas fa-times mr-1" aria-hidden="true"></i> ዝጋ</a>
               <?php if (isset($userRole) && $userRole === 'hr_director'): ?>
               <button type="submit" class="btn btn-success btn-lg px-5 shadow">
                 <i class="fas fa-check-circle mr-2"></i> አጽድቅ

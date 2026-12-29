@@ -1,4 +1,5 @@
 <?php
+// Institution registration, updates, cascading deletion, restoration and archive. OrgController handles forms and decisions.
 namespace App\Models;
 
 use PDO;
@@ -19,7 +20,7 @@ class Organization {
      * @param string $id በኮንትሮለር የተፈጠረ UUID
      * @param string $name የተመዘገበው የድርጅት ስም
      */
-   public function create($id, $orgName, $orgDescription, $registeredBy, $orgAlternateName, $imageName, $postal_code, $phone_number) {
+   public function create($id, $orgName, $orgDescription, $registeredBy, $orgAlternateName, $imageName, $postal_code, $phone_number, string $headerStyle = 'iso') {
     try {
         $this->db->beginTransaction();
 
@@ -46,6 +47,7 @@ class Organization {
             'postal_code' => $postal_code,
             'level' => 1,
             'logo_url' => $imageName,
+            'letter_header_style' => $headerStyle,
             'registered_by' => $registeredBy
         ]);
 
@@ -73,7 +75,8 @@ class Organization {
                 b.alt_name,
                 b.phone_number,
                 b.postal_code,
-                b.logo_url
+                b.logo_url,
+                b.letter_header_style
             FROM organizations o
             LEFT JOIN branches b ON b.organization_id = o.id
             WHERE o.status = 'active'
@@ -92,7 +95,7 @@ class Organization {
         $stmt->execute([$id]);
         return $stmt->fetch(PDO::FETCH_ASSOC);
     }
-public function updateOrganization($id, $branchId, $name, $description, $orgAlternateName, $imageName, $phone_number, $postal_code) {
+public function updateOrganization($id, $branchId, $name, $description, $orgAlternateName, $imageName, $phone_number, $postal_code, string $headerStyle) {
     try {
         // Begin transaction — both updates must succeed or both rollback
         $this->db->beginTransaction();
@@ -114,7 +117,9 @@ public function updateOrganization($id, $branchId, $name, $description, $orgAlte
             $orgAlternateName,
             $imageName,
             $phone_number,
-            $postal_code
+            $postal_code,
+            $headerStyle,
+            $id
         );
         // 3. Commit if both succeeded
         $this->db->commit();
@@ -129,6 +134,7 @@ public function updateOrganization($id, $branchId, $name, $description, $orgAlte
    // ============================================================
     // SOFT DELETE
     // ============================================================
+    // Apply organization deletion with its related hierarchy rules and retain archive information.
     public function softDelete(string $id, string $userId): array
 {
     try {
@@ -277,6 +283,7 @@ public function findAllDeleted(): array
 }
 
 
+// Restore the organization and related deletion state according to the recorded operation.
 public function restore(string $id, string $userId): array
 {
     try {
@@ -359,6 +366,7 @@ public function restore(string $id, string $userId): array
 // ============================================================
 // PURGE (hard delete)
 // ============================================================
+// Archive eligible organization records before permanent removal.
 public function purge(string $id, string $archiveId, string $entityType = 'organization'): array
 {
     try {
@@ -457,6 +465,7 @@ public function findAllArchived(): array
 // ============================================================
 // RESTORE FROM ARCHIVE
 // ============================================================
+// Recreate institution data from the selected archive record.
 public function restoreFromArchive(string $originalId, string $restoredBy): array
 {
     try {
@@ -523,6 +532,9 @@ foreach ($branches as $branch) {
             organization_id,
             parent_id,
             name,
+            alt_name,
+            logo_url,
+            letter_header_style,
             level,
             status,
             registered_by,
@@ -531,7 +543,7 @@ foreach ($branches as $branch) {
             deleted_at,
             deletion_source
         ) VALUES (
-            ?, ?, ?, ?, ?,
+            ?, ?, ?, ?, ?, ?, ?, ?,
             'active',
             ?, ?, NOW(), NULL, NULL
         )
@@ -546,6 +558,9 @@ foreach ($branches as $branch) {
         $branch['organization_id'],  // organization_id
         $branch['parent_id'],        // parent_id
         $branch['name'],             // name
+        $branch['alt_name'] ?? '',
+        $branch['logo_url'] ?? '',
+        $branch['letter_header_style'] ?? 'iso',
         $branch['level'],            // level
         $branch['registered_by'],    // registered_by
         $branch['created_at'],       // created_at

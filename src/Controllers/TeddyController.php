@@ -1,4 +1,5 @@
 <?php
+// Render registration screens used by Teddyroutes.php; the developer list comes from the Developer model.
 namespace App\Controllers;
 use App\Models\Developer;
 // 1. BaseControllerን እንዲወርስ (Extends) እናደርጋለን
@@ -9,6 +10,7 @@ class TeddyController extends BaseController {
      */
  
  
+    // HTTP route /register-employee (registered in the router).
     public function showemployee() {
         // 2. ለዳሽቦርዱ የሚያስፈልጉ ዳታዎችን እዚህ ማዘጋጀት ትችላለን
         // ለምሳሌ፡ የተመዘገቡ ተጠቃሚዎችን ብዛት ከሞዴል መጥራት ትችላለህ
@@ -22,6 +24,7 @@ class TeddyController extends BaseController {
         // 'dashboard' ማለት views/dashboard.php ማለት ነው
         $this->render('register-employee', $data);
     }
+    // HTTP route /register-developer (registered in the router).
     public function showdeveloper() {
         // 2. ለዳሽቦርዱ የሚያስፈልጉ ዳታዎችን እዚህ ማዘጋጀት ትችላለን
         // ለምሳሌ፡ የተመዘገቡ ተጠቃሚዎችን ብዛት ከሞዴል መጥራት ትችላለህ

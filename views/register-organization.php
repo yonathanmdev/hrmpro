@@ -1,4 +1,5 @@
-<?php $is_organization_page = true; ?>
+<?php /* OrgController::showRegisterForm supplies organization registration/list data. organizations-logic.js manages editing and deletion. */ $is_organization_page = true; ?>
+<link rel="stylesheet" href="css/branch-letter-header.css">
 <!-- Main content -->
 <section class="content">
   <div class="container-fluid">
@@ -33,6 +34,7 @@
         <th>#</th>
         <th>የተቋሙ ስም </th>
         <th>የተቋሙ ዓይነት</th>
+        <th>የዋና መሥሪያ ቤቱ ራስጌ</th>
         <th>Action</th>
       </tr>
     </thead>
@@ -43,11 +45,13 @@
             <td><?= $index + 1 ?></td>
             <td><?= htmlspecialchars($row['name']) ?></td>
             <td><?= htmlspecialchars($row['organization_type']) ?></td>
+            <td><?= ($row['letter_header_style'] ?? '') === 'regional' ? 'የአማራ ክልል' : 'ISO' ?></td>
            <td class="text-center align-middle">
   <div class="btn-group btn-group-sm shadow-sm" role="group">
                <button class="btn btn-outline-secondary btn-sm edit-org" 
                       data-id="<?= $row['id'] ?>" 
                       data-branch-id="<?= $row['branch_id'] ?>"
+                      data-header-style="<?= htmlspecialchars($row['letter_header_style'] ?? 'iso') ?>"
                       data-name="<?= htmlspecialchars($row['name']) ?>"
                       data-description="<?= htmlspecialchars($row['organization_type']) ?>"
                       data-alt-name="<?= htmlspecialchars($row['alt_name']) ?>"
@@ -155,15 +159,16 @@
                 <label class="mb-1" for="logo"><small class="font-weight-bold">ሎጎ</small></label>
                 <input type="file" class="form-control-file" id="logo" name="logo" accept="image/*" required>
               </div>
+          <?php require __DIR__ . '/partials/letter-header-choice.php'; ?>
         </div>
 
         <!-- Footer -->
         <div class="modal-footer justify-content-between">
           <button type="button" class="btn btn-default btn-sm" data-dismiss="modal">
-            ዝጋ
+            <i class="fas fa-times mr-1" aria-hidden="true"></i> ዝጋ
           </button>
           <button type="submit" class="btn btn-primary btn-sm">
-            መዝግብ
+            <i class="fas fa-save mr-1" aria-hidden="true"></i> መዝግብ
           </button>
         </div>
 

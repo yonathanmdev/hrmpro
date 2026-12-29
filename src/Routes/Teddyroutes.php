@@ -1,4 +1,5 @@
 <?php
+// Route names for developer registration, annual leave, separation and benefits. Each entry maps URL to controller method and authentication requirement.
 // src/Routes/Teddyroutes.php
 
 return [
@@ -8,5 +9,45 @@ return [
     'register-developer'         => ['TeddyController', 'showdeveloper', true],
     'register-dev-process'       => ['TeddybackendContoller', 'handleDeveloperRegistration', true],
     'employee-leave'             => ['EmployeeOnleaveController', 'showOnLeavePage', true],
-    'employee-rest-store' => ['EmployeeOnleaveController', 'anualRestRegstration', true],
+    'employee-leave-list'        => ['EmployeeOnleaveController', 'showRegisteredLeaves', true],
+    'employee-rest-store'        => ['EmployeeOnleaveController', 'anualRestRegstration', true],
+    'employee-rest-update'       => ['EmployeeOnleaveController', 'updateLeave', true],
+    'employee-rest-delete'       => ['EmployeeOnleaveController', 'deleteLeave', true],
+    'employee-leave-take'        => ['EmployeeOnleaveController', 'showLeaveTakePage', true],
+    'employee-leave-take-store'  => ['EmployeeOnleaveController', 'storeLeaveUsage', true],
+    'employee-leave-edit'        => ['EmployeeOnleaveController', 'showLeaveEditPage', true],
+    'employee-leave-edit-store'  => ['EmployeeOnleaveController', 'updateLeaveUsage', true],
+    'employee-leave-tracking'    => ['EmployeeOnleaveController', 'showLeaveTracking', true],
+    'employee-leave-return'      => ['EmployeeOnleaveController', 'recordLeaveReturn', true],
+    'employee-leave-change-status' => ['EmployeeOnleaveController', 'changeLeaveUsageStatus', true],
+    'employee-leave-report'      => ['EmployeeOnleaveController', 'leaveReport', true],
+    'employee-separation'          => ['EmployeeSeparationController', 'showForm', true],
+    'employee-separation-submit'   => ['EmployeeSeparationController', 'submit', true],
+    'employee-separation-edit'     => ['EmployeeSeparationController', 'showEdit', true],
+    'employee-separation-update'   => ['EmployeeSeparationController', 'update', true],
+    'employee-separation-requests' => ['EmployeeSeparationController', 'showRequests', true],
+    'employee-separation-report'   => ['EmployeeSeparationReportController', 'index', true],
+    'employee-separation-request'  => ['EmployeeSeparationController', 'showRequest', true],
+    'employee-separation-decide'   => ['EmployeeSeparationController', 'decide', true],
+    'employee-separation-manage'   => ['EmployeeSeparationController', 'manage', true],
+    'employee-separation-count'    => ['EmployeeSeparationController', 'countPending', true],
+    'employee-separation-print'    => ['EmployeeSeparationController', 'printRequest', true],
+    'employee-separation-archive' => ['EmployeeArchiveController', 'show', true],
+    'employee-separation-archive-file' => ['EmployeeArchiveController', 'attachment', true],
+    // Benefits menu and forms enter through these URLs. EmployeeBenefitsController handles reads and POST writes.
+    'employee-benefits'         => ['EmployeeBenefitsController', 'form', true],
+    'employee-benefits-submit'  => ['EmployeeBenefitsController', 'save', true],
+    'employee-benefits-list'    => ['EmployeeBenefitsController', 'list', true],
+    'employee-benefits-history' => ['EmployeeBenefitsController', 'employeeHistory', true],
+    'employee-benefits-edit'    => ['EmployeeBenefitsController', 'edit', true],
+    'employee-benefits-update'  => ['EmployeeBenefitsController', 'update', true],
+    'employee-benefits-remove'  => ['EmployeeBenefitsController', 'remove', true],
+    'employee-benefits-letter'  => ['EmployeeBenefitsController', 'letter', true],
+    'employee-benefits-letter-save' => ['EmployeeBenefitsController', 'saveLetter', true],
+    // Employee dossier: a scoped list, native Excel/ZIP export, PDF/print view and attachments.
+    'employee-dossier' => ['EmployeeDossierController', 'index', true],
+    'employee-dossier-export' => ['EmployeeDossierController', 'export', true],
+    'employee-dossier-print' => ['EmployeeDossierController', 'print', true],
+    'employee-dossier-file' => ['EmployeeDossierController', 'attachment', true],
+    'employee-dossier-letter' => ['EmployeeDossierController', 'letter', true],
 ];

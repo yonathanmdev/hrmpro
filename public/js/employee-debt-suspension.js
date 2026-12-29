@@ -1,3 +1,4 @@
+// Employee search, debt request modal and deletion controls; sends requests to DebtSuspensionController.
 $(document).ready(function() {
     // ፕሮጀክትህ ያለበትን ትክክለኛ Path እዚህ ጋር አረጋግጥ
     

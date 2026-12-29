@@ -1,10 +1,11 @@
+<?php /* Organization edit dialog populated by organizations-logic.js; saves through OrgController::handleEditOrganization. */ ?>
 <div class="modal fade" id="editOrgModal">
   <div class="modal-dialog">
     <div class="modal-content">
       <form 
         id="editOrgForm" 
         method="POST" 
-        action="<?= rtrim($_ENV['BASE_URL'], '/') ?>/update-organization"
+        action="<?= rtrim($_ENV['BASE_URL'], '/') ?>/update-organization-process"
         enctype="multipart/form-data"
       >
 
@@ -115,13 +116,14 @@
               <a id="current_logo_preview" href="#" target="_blank" style="display:none;">ተመልክት</a>
             </small>
           </div>
+          <?php require __DIR__ . '/letter-header-choice.php'; ?>
 
         </div>
 
         <!-- Footer -->
         <div class="modal-footer justify-content-between">
           <button type="button" class="btn btn-default btn-sm" data-dismiss="modal">
-            ዝጋ
+            <i class="fas fa-times mr-1" aria-hidden="true"></i> ዝጋ
           </button>
           <button type="submit" class="btn btn-warning btn-sm">
             <i class="fas fa-save mr-1"></i> አስተካክል

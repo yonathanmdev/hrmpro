@@ -1,3 +1,4 @@
+<?php /* Experience correction modal populated by search-company-job-title.js; saves through ExperiencesController::updateExperience. */ ?>
 <!-- ===== Edit Experience Modal ===== -->
 <div class="modal fade" id="editExperienceModal" tabindex="-1" role="dialog">
   <div class="modal-dialog modal-lg" role="document">
@@ -114,7 +115,7 @@
 
         <!-- 3. Modal Footer -->
         <div class="modal-footer justify-content-between">
-          <button type="button" class="btn btn-default btn-sm" data-dismiss="modal">ዝጋ</button>
+          <button type="button" class="btn btn-default btn-sm" data-dismiss="modal"><i class="fas fa-times mr-1" aria-hidden="true"></i> ዝጋ</button>
           <button type="submit" class="btn btn-warning btn-sm" id="editSubmitBtn">
             <i class="fas fa-save mr-1"></i> አስተካክል
           </button>

@@ -1,3 +1,4 @@
+// Interactive employee edit form, field validation and changes before employee-edit-save reaches EmployeeRegistrationController.
 $(document).ready(function() {
     // Initialize form validation
     $('#employee-edit-form').validate({
@@ -230,8 +231,16 @@ unhighlight: function (element, errorClass, validClass) {
 },
 
 submitHandler: function(form) {
+    const postLimit = Number(form.dataset.postMaxBytes);
+    const totalBytes = Array.from(form.querySelectorAll('input[type="file"]'))
+        .reduce((total, input) => total + (input.files[0]?.size || 0), 0);
+    if (postLimit > 0 && totalBytes >= postLimit) {
+        this.showErrors({
+            employee_file201: `የቅጹና የፋይሎቹ አጠቃላይ መጠን ከ${postLimit / 1024 / 1024} MB መብለጥ የለበትም። እባክዎ የፋይሎቹን መጠን ይቀንሱ።`
+        });
+        return false;
+    }
     const submitBtn = $(form).find('button[type="submit"]');
-    const originalText = submitBtn.html();
     submitBtn.prop('disabled', true)
              .html('<i class="fas fa-spinner fa-spin"></i> በማስተካከል ላይ...');
     form.submit();
@@ -307,7 +316,7 @@ $.validator.addMethod('noFutureDate', function(value, element) {
 // Custom validation methods — outside document.ready
 $.validator.addMethod('filesize', function(value, element, param) {
     return this.optional(element) || (element.files[0].size <= param);
-}, 'ፋይል ከፍተኛ ነው።');
+}, maxBytes => `የፋይሉ መጠን ከ${maxBytes / 1024 / 1024} MB መብለጥ የለበትም።`);
 
   // Job change confirmation
 $('#job_property_id').on('change', function() {

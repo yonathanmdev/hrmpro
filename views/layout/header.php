@@ -1,3 +1,4 @@
+<?php /* Shared document head, stylesheet setup and opening application layout. BaseController includes it before protected page views. */ ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -35,11 +36,14 @@
   <link rel="stylesheet" href="dist/css/adminlte.min.css">
    <link rel="stylesheet" href="css/delete.css">
    <link rel="stylesheet" href="css/position-toggles.css">
+   <link rel="stylesheet" href="css/request-loader.css">
+   <script src="js/request-loader.js" defer></script>
    <script nonce="<?php echo $GLOBALS['nonce']; ?>">
     window.BASE_URL = "<?= rtrim($_ENV['BASE_URL'], '/') ?>";
 </script>
 </head>
 <body class="hold-transition sidebar-mini">
+<?php require __DIR__ . '/../partials/request-loader.php'; ?>
 <div class="wrapper">
   <!-- Navbar -->
   <?php include_once 'navbar.php'; ?>

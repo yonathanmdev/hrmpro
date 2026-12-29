@@ -1,4 +1,5 @@
 <?php
+// Legacy registration route handlers in Teddyroutes.php, including developer creation. The active position registration workflow is handled by DirectorController.
 namespace App\Controllers;
 
 use App\Models\Director;
@@ -9,6 +10,7 @@ use App\Models\Developer;
 class TeddybackendContoller extends BaseController {
 
   
+    // HTTP route /register-employee-process (registered in the router).
     public function handlePositionRegistration() {
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $director_uuid = $_POST['director_name'] ?? '';
@@ -36,6 +38,7 @@ class TeddybackendContoller extends BaseController {
         }
     }
 
+// HTTP route /register-dev-process (registered in the router).
 public function handleDeveloperRegistration() {
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 

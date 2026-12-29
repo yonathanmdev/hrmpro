@@ -1,4 +1,5 @@
 <?php
+// Developer registration and listing persistence for TeddyController and TeddybackendContoller.
 namespace App\Models;
 use PDO;
 

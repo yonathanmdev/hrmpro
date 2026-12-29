@@ -1,9 +1,59 @@
 <?php
+// Shared Gregorian/Ethiopian conversion, date parsing and weekday/exclusion calculations. Keep the matching browser calendar in public/js/ethiopian-calendar.js in sync.
 
 namespace App\Helpers;
 
-class EthiopianDateHelper {
+use DateTimeImmutable;
+use DateTimeZone;
 
+class EthiopianDateHelper {
+    public const TIME_ZONE = 'Africa/Addis_Ababa';
+
+    // Parse a stored or submitted Gregorian date in the format expected by the model.
+    public static function parseGregorianDate(mixed $value): ?DateTimeImmutable
+    {
+        if (!is_string($value) || !preg_match('/^[1-9]\d{3}-\d{2}-\d{2}$/D', $value)) {
+            return null;
+        }
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value, new DateTimeZone(self::TIME_ZONE));
+        return $date && $date->format('Y-m-d') === $value ? $date : null;
+    }
+
+    // Count working weekdays between leave start and expected return.
+    public static function countWeekdays(DateTimeImmutable $start, DateTimeImmutable $return): int
+    {
+        if ($return <= $start) {
+            return 0;
+        }
+
+        $days = $start->diff($return)->days;
+        $weekdays = intdiv($days, 7) * 5;
+        $firstWeekday = (int) $start->format('N') - 1;
+        // Departure is included. The return date is the first day back at work.
+        for ($offset = 0; $offset < $days % 7; $offset++) {
+            if (($firstWeekday + $offset) % 7 < 5) {
+                $weekdays++;
+            }
+        }
+        return $weekdays;
+    }
+
+    // Validate explicitly excluded dates within the selected leave interval.
+    public static function excludedWeekdays(DateTimeImmutable $start, DateTimeImmutable $return, array $values): array
+    {
+        $dates = [];
+        foreach ($values as $value) {
+            $date = self::parseGregorianDate($value);
+            if ($date && $date >= $start && $date < $return && (int) $date->format('N') <= 5) {
+                $dates[$value] = true;
+            }
+        }
+        $excluded = array_keys($dates);
+        sort($excluded, SORT_STRING);
+        return $excluded;
+    }
+
+    // Convert Gregorian day/month/year into an Ethiopian calendar date for display.
     public static function toEthCalendar($day, $month, $year) {
         // Your logic starts here
         $gregday = (int)$day;

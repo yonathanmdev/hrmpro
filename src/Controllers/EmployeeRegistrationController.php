@@ -1,4 +1,5 @@
 <?php
+// Employee entry, position assignment, profile/edit, onboarding approval and deletion approval/restoration. EmployeeRegistration owns persistence; FileUploadTrait handles documents.
 namespace App\Controllers;
 use DateTime;
 use App\Models\EmployeeRegistration;
@@ -6,10 +7,19 @@ use App\Models\User;
 use App\Models\Position;
 use App\Models\EmployeeGuarantor;
 use App\Helpers\AuthHelper;
+use App\Helpers\UploadLimits;
 use Ramsey\Uuid\Uuid;
 use \App\Traits\FileUploadTrait;
 class EmployeeRegistrationController extends BaseController {
     use FileUploadTrait;
+
+    private const EMPLOYEE_FILES = [
+        'employee_image' => ['images', 'የሰራተኛው ፎቶ'],
+        'employee_file201' => ['documents', 'የ201 ፋይል'],
+        'guarantor_letter' => ['documents', 'የተያዥ ደብዳቤ'],
+    ];
+
+    // HTTP route /employee-active (registered in the router).
     public function showForm() {
          AuthHelper::checkRole(['hr_director', 'hr_officer']);
         $user = $_SESSION['user'] ?? [];
@@ -39,6 +49,7 @@ class EmployeeRegistrationController extends BaseController {
     }
 
 
+    // HTTP route /employee-edit (registered in the router).
     public function showEditForm($params = []){
    
            AuthHelper::checkRole(['hr_director', 'hr_officer']);
@@ -93,25 +104,30 @@ class EmployeeRegistrationController extends BaseController {
         'params'        => $params,   // ← add this
         'source'        => $source,   // ← add this for convenience,
         'guarantor'     => $guarantor, // ← add guarantor data
+        'uploadLimits'  => UploadLimits::employeeForm(),
     ];
 
         $this->render('employee-edit', $data);
     }
 
+// HTTP route /employee-edit-save (registered in the router).
 public function handleEdit($params = []) {
     AuthHelper::checkRole(['hr_director', 'hr_officer']);
 
-    $source = $_POST['source'] ?? '';
+    $source = $_POST['source'] ?? $_GET['source'] ?? '';
     $uuid   = $_POST['uuid'] ?? null;
 
     $allowedSources = ['employee-registration', 'employee-active'];
-    if (!in_array($source, $allowedSources)) {
+    if (!in_array($source, $allowedSources, true)) {
         $source = 'employee-registration';
     }
 
     $redirectUrl = rtrim($_ENV['BASE_URL'], '/') . '/' . $source;
 
+    // An oversized POST also drops the hidden employee ID.
+    $this->checkEmployeeUploads($redirectUrl);
     if (!$uuid) {
+        $_SESSION['error'] = 'የሰራተኛው መለያ አልተገኘም። እባክዎ ቅጹን እንደገና ይክፈቱ።';
         header("Location: " . $redirectUrl);
         exit();
     }
@@ -126,13 +142,6 @@ public function handleEdit($params = []) {
         exit();
     }
 
-    $validationErrors = $this->validateEmployeeData($_POST);
-    if (!empty($validationErrors)) {
-        $_SESSION['error'] = implode('<br>', $validationErrors);
-        header("Location: " . $redirectUrl);
-        exit();
-    }
-
     $employeeModel   = new EmployeeRegistration($this->db);
     $currentEmployee = $employeeModel->getEmployeeByUuid($uuid);
 
@@ -142,14 +151,29 @@ public function handleEdit($params = []) {
         exit();
     }
 
+    $approvedAssignmentStart = $currentEmployee['approved_assignment_start_date'] ?? null;
+    $validationData = $_POST;
+    if ($approvedAssignmentStart) {
+        $validationData['date_of_employed'] = $currentEmployee['original_hire_date'] ?? $currentEmployee['date_of_employed'];
+    }
+    $validationErrors = $this->validateEmployeeData($validationData);
+    if (!empty($validationErrors)) {
+        $_SESSION['error'] = implode('<br>', $validationErrors);
+        header("Location: " . $redirectUrl);
+        exit();
+    }
+
     $oldJobId   = $currentEmployee['job_property_id'];
     $newJobId   = trim($_POST['job_property_id'] ?? '');
+    $expectedJobId = $_POST['original_job_property_id'] ?? $oldJobId;
+    if ($expectedJobId !== $oldJobId || ($currentEmployee['status'] === 'inactive' && $newJobId !== $oldJobId)) {
+        $_SESSION['error'] = 'የሠራተኛውን የመደብ መረጃ ከፍተው ያረጋግጡ።';
+        header("Location: " . $redirectUrl);
+        exit();
+    }
     $employeeId = trim($currentEmployee['employee_id']);
 
-    // ── Handle employee_image and file201 uploads (optional on edit) ─────────
-    $imageName   = $this->uploadFile('employee_image', 'images')   ?? $currentEmployee['employee_image'];
-    $file201Name = $this->uploadFile('employee_file201', 'documents') ?? $currentEmployee['employee_file201'];
-
+    $uploads = [];
     try {
         $positionModel = new Position($this->db);
         $position      = $positionModel->getPositionById($newJobId);
@@ -171,7 +195,8 @@ public function handleEdit($params = []) {
         $existingGuarantor = $guarantorModel->getByEmployeeId($uuid);
         $guarantorData     = null;
 
-        if ($position['wastna'] === 'ተያዥ የሚያስፈልገዉ') {
+        $needsGuarantor = $position['wastna'] === 'ተያዥ የሚያስፈልገዉ';
+        if ($needsGuarantor) {
             $guarantorName  = trim($_POST['guarantor_name'] ?? '');
             $guarantorPhone = trim($_POST['guarantor_phone'] ?? '');
 
@@ -180,65 +205,31 @@ public function handleEdit($params = []) {
                 header("Location: " . $redirectUrl);
                 exit();
             }
-// ── ADD: phone format check ───────────────────────────────────────
-if (!preg_match('/^[0-9]{10}$/', $guarantorPhone)) {
-    $_SESSION['error'] = 'የተያዥ ስልክ ቁጥር ትክክለኛ 10 አሃዝ መሆን አለበት።';
-    header("Location: " . $redirectUrl);
-    exit();
-}
-            $newFileUploaded = !empty($_FILES['guarantor_letter']['name']) &&
-                               $_FILES['guarantor_letter']['error'] !== UPLOAD_ERR_NO_FILE;
 
-            if ($newFileUploaded) {
-                // New file uploaded — replace old one
-                $guarantorLetter = $this->uploadFile('guarantor_letter', 'documents');
-
-                if (!$guarantorLetter) {
-                    $errorCode = $_FILES['guarantor_letter']['error'] ?? UPLOAD_ERR_NO_FILE;
-                    $_SESSION['error'] = 'የተያዥ ፋይል ሊያያዝ አልቻለም። ' . $this->getUploadErrorMessage($errorCode);
-                    header("Location: " . $redirectUrl);
-                    exit();
-                }
-
-                // Delete old file from disk
-                if (!empty($existingGuarantor['guarantor_letter'])) {
-                    $oldPath = dirname(__DIR__, 2) . '/storage/uploads/documents/' . $existingGuarantor['guarantor_letter'];
-                    if (file_exists($oldPath)) unlink($oldPath);
-                }
-
-            } elseif (!empty($existingGuarantor['guarantor_letter'])) {
-                // No new file — keep existing
-                $guarantorLetter = $existingGuarantor['guarantor_letter'];
-
-            } else {
-                // No new file and no existing file — required
+            if (empty($existingGuarantor['guarantor_letter'])
+                && ($_FILES['guarantor_letter']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
                 $_SESSION['error'] = 'እባክዎ የዋስትና ደብዳቤ ያስገቡ።';
                 header("Location: " . $redirectUrl);
                 exit();
             }
+        }
 
+        $uploads = $this->storeEmployeeUploads($needsGuarantor, $redirectUrl);
+        $imageName = $uploads['employee_image'] ?? $currentEmployee['employee_image'];
+        $file201Name = $uploads['employee_file201'] ?? $currentEmployee['employee_file201'];
+        if ($needsGuarantor) {
             $guarantorData = [
                 'id'              => $existingGuarantor['id'] ?? Uuid::uuid4()->toString(),
                 'employee_id'     => $uuid,
                 'guarantor_name'  => $guarantorName,
                 'guarantor_phone' => $guarantorPhone,
-                'guarantor_letter'=> $guarantorLetter,
+                'guarantor_letter'=> $uploads['guarantor_letter'] ?? $existingGuarantor['guarantor_letter'],
             ];
-
-        } else {
-            // Job changed to non-guarantor — soft delete and remove file
-            if ($existingGuarantor) {
-                if (!empty($existingGuarantor['guarantor_letter'])) {
-                    $oldPath = dirname(__DIR__, 2) . '/storage/uploads/documents/' . $existingGuarantor['guarantor_letter'];
-                    if (file_exists($oldPath)) unlink($oldPath);
-                }
-                $guarantorModel->softDeleteByEmployeeId($uuid);
-            }
         }
 
         // ── Build $data ───────────────────────────────────────────────────────
         $data = [
-            'employee_id'           => trim($position['job_identifier_no']),
+            'employee_id'           => $oldJobId === $newJobId ? $employeeId : trim($position['job_identifier_no']),
             'pension_number'        => trim($_POST['pension_number'] ?? '') ?: null,
             'first_name'            => trim($_POST['first_name'] ?? ''),
             'father_name'           => trim($_POST['father_name'] ?? ''),
@@ -249,7 +240,7 @@ if (!preg_match('/^[0-9]{10}$/', $guarantorPhone)) {
             'phone_number'          => trim($_POST['phone_number'] ?? '') ?: null,
             'yegabcha_huneta'       => trim($_POST['yegabcha_huneta'] ?? ''),
             'job_property_id'       => $newJobId,
-            'date_of_employed'      => trim($_POST['date_of_employed'] ?? '') ?: null,
+            'date_of_employed'      => $approvedAssignmentStart ?? (trim($_POST['date_of_employed'] ?? '') ?: null),
             'level_of_education'    => trim($_POST['level_of_education'] ?? ''),
             'department'            => trim($_POST['department'] ?? '') ?: null,
             'employment_situation'  => trim($_POST['employment_situation'] ?? ''),
@@ -266,12 +257,27 @@ if (!preg_match('/^[0-9]{10}$/', $guarantorPhone)) {
             'remark'                => trim($_POST['remark'] ?? '') ?: null,
         ];
 
-        // ── Persist ───────────────────────────────────────────────────────────
-    if ($employeeModel->updateEmployee($uuid, $data, $guarantorData)) {
-    // ── Already there ─────────────────────────────────────────────
-    if ($oldJobId != $newJobId) {
-        $employeeModel->assignJob($newJobId, $branchId, (string) $oldJobId);
+        $removeGuarantor = !$needsGuarantor && !empty($existingGuarantor);
+        $saved = $employeeModel->updateEmployee($uuid, $data, $guarantorData, $removeGuarantor, $expectedJobId);
+    } catch (\PDOException $e) {
+        error_log("Employee Edit Error: " . $e->getMessage());
+        $saved = false;
+    }
 
+    if (!$saved) {
+        $this->cleanupFiles($uploads);
+        $_SESSION['error'] = 'የሰራተኛ ማስተካከያ ሂደት አልተሳካም።';
+        header("Location: " . $redirectUrl);
+        exit();
+    }
+
+    // The previous letter must stay available until the employee update commits.
+    $this->cleanupUploadedFile(
+        isset($uploads['guarantor_letter']) || $removeGuarantor,
+        $existingGuarantor['guarantor_letter'] ?? null
+    );
+
+    if ($oldJobId != $newJobId) {
         \App\Helpers\AuditHelper::log(
             action:     'employee_job_changed',
             entityType: 'employee',
@@ -304,7 +310,7 @@ if (!preg_match('/^[0-9]{10}$/', $guarantorPhone)) {
             ],
             metadata: ['changed_by' => $user['id']]
         );
-    } elseif ($existingGuarantor && $position['wastna'] !== 'ተያዥ የሚያስፈልገዉ') {
+    } elseif ($removeGuarantor) {
         \App\Helpers\AuditHelper::log(
             action:     'guarantor_removed',
             entityType: 'employee',
@@ -340,17 +346,46 @@ if (!preg_match('/^[0-9]{10}$/', $guarantorPhone)) {
 
     $_SESSION['success'] = 'ሰራተኛው መረጃ በትክክል ተስተካከለ።';
 
-} else {
-    $_SESSION['error'] = 'የሰራተኛ ማስተካከያ ሂደት አልተሳካም።';
-} 
-    } catch (\PDOException $e) {
-        error_log("Employee Edit Error: " . $e->getMessage());
-        $_SESSION['error'] = "ማስተካከያው አልተሳካም። እንደገና ይሞክሩ።";
-    }
-
     header("Location: " . $redirectUrl);
     exit();
 }
+
+    // Check the submitted document sizes and upload status before storing the files.
+    private function checkEmployeeUploads(string $redirectUrl): void {
+        $error = UploadLimits::postError();
+        foreach (self::EMPLOYEE_FILES as $field => [, $label]) {
+            $error ??= UploadLimits::fileError($_FILES[$field] ?? [], UploadLimits::employeeBytes($field), $label);
+        }
+        if ($error !== null) {
+            $_SESSION['error'] = $error;
+            header("Location: " . $redirectUrl);
+            exit();
+        }
+    }
+
+    // Required fields have already been checked. Only an omitted file can keep its old value.
+    // Use the shared upload handling and record stored paths for registration/edit.
+    private function storeEmployeeUploads(bool $needsGuarantor, string $redirectUrl): array {
+        $uploads = [];
+        foreach (self::EMPLOYEE_FILES as $field => [$folder, $label]) {
+            if (($field === 'guarantor_letter' && !$needsGuarantor)
+                || ($_FILES[$field]['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+                continue;
+            }
+
+            $fileName = $this->uploadFile($field, $folder, UploadLimits::employeeBytes($field));
+            if ($fileName === null) {
+                $this->cleanupFiles($uploads);
+                $_SESSION['error'] = "{$label} ማስቀመጥ አልተቻለም። የፋይሉን አይነት ያረጋግጡና እንደገና ይሞክሩ።";
+                header("Location: " . $redirectUrl);
+                exit();
+            }
+            $uploads[$field] = $fileName;
+        }
+        return $uploads;
+    }
+
+    // HTTP route /employee-registration-save (registered in the router).
     public function handleRegistration() {
     AuthHelper::checkRole(['hr_director', 'hr_officer']);
 
@@ -369,7 +404,9 @@ if (!preg_match('/^[0-9]{10}$/', $guarantorPhone)) {
         exit();
     }
 
-    // ── 1. Server-side validation ────────────────────────────────────────────
+    $redirectUrl = rtrim($_ENV['BASE_URL'], '/') . '/employee-registration';
+    $this->checkEmployeeUploads($redirectUrl);
+
     $validationErrors = $this->validateEmployeeData($_POST);
     if (!empty($validationErrors)) {
         $_SESSION['error'] = implode('<br>', $validationErrors);
@@ -377,7 +414,6 @@ if (!preg_match('/^[0-9]{10}$/', $guarantorPhone)) {
         exit();
     }
 
-    // ── 2. Required file presence checks ────────────────────────────────────
     if (empty($_FILES['employee_image']['name']) || $_FILES['employee_image']['error'] === UPLOAD_ERR_NO_FILE) {
         $_SESSION['error'] = 'እባክዎ የሰራተኛ ፎቶ ይምረጡ።';
         header("Location: " . rtrim($_ENV['BASE_URL'], '/') . "/employee-registration");
@@ -390,26 +426,8 @@ if (!preg_match('/^[0-9]{10}$/', $guarantorPhone)) {
         exit();
     }
 
-    // ── 3. Upload required files ─────────────────────────────────────────────
-    $imageName   = $this->uploadFile('employee_image', 'images');
-    $file201Name = $this->uploadFile('employee_file201', 'documents');
-
-    if (!$imageName || !$file201Name) {
-        $messages = [];
-
-        if (!$imageName) {
-            $messages[] = 'Photo: ' . $this->getUploadErrorMessage($_FILES['employee_image']['error'] ?? UPLOAD_ERR_NO_FILE);
-        }
-        if (!$file201Name) {
-            $messages[] = 'File201: ' . $this->getUploadErrorMessage($_FILES['employee_file201']['error'] ?? UPLOAD_ERR_NO_FILE);
-        }
-
-        $_SESSION['error'] = 'ፋይል ሊያያዝ አልቻለም። ' . implode(' | ', $messages);
-        header("Location: " . rtrim($_ENV['BASE_URL'], '/') . "/employee-registration");
-        exit();
-    }
-
-    // ── 4. Position fetch + guarantor handling ───────────────────────────────
+    // Check the position and guarantor before storing any files.
+    $uploads = [];
     try {
         $positionModel = new Position($this->db);
         $position      = $positionModel->getPositionById(trim($_POST['job_property_id'] ?? ''));
@@ -428,9 +446,9 @@ if (!preg_match('/^[0-9]{10}$/', $guarantorPhone)) {
 
         $guarantorName   = null;
         $guarantorPhone  = null;
-        $guarantorLetter = null;
+        $needsGuarantor = $position['wastna'] === 'ተያዥ የሚያስፈልገዉ';
 
-        if ($position['wastna'] === 'ተያዥ የሚያስፈልገዉ') {
+        if ($needsGuarantor) {
             $guarantorName  = trim($_POST['guarantor_name'] ?? '');
             $guarantorPhone = trim($_POST['guarantor_phone'] ?? '');
 
@@ -451,19 +469,11 @@ if (!preg_match('/^[0-9]{10}$/', $guarantorPhone)) {
                 header("Location: " . rtrim($_ENV['BASE_URL'], '/') . "/employee-registration");
                 exit();
             }
-
-            $guarantorLetter = $this->uploadFile('guarantor_letter', 'documents');
-
-            if (!$guarantorLetter) {
-                $errorCode = $_FILES['guarantor_letter']['error'] ?? UPLOAD_ERR_NO_FILE;
-                $_SESSION['error'] = 'የተያዥ ፋይል ሊያያዝ አልቻለም። ' . $this->getUploadErrorMessage($errorCode);
-                header("Location: " . rtrim($_ENV['BASE_URL'], '/') . "/employee-registration");
-                exit();
-            }
-
         }
 
-        // ── 5. Build data arrays ─────────────────────────────────────────────
+        $uploads = $this->storeEmployeeUploads($needsGuarantor, $redirectUrl);
+
+        // Build employee and guarantor records.
         $employeeUuid = Uuid::uuid4()->toString();
 
         $data = [
@@ -493,24 +503,23 @@ if (!preg_match('/^[0-9]{10}$/', $guarantorPhone)) {
             'effeciency'            => $this->normalizeDecimal($_POST['effeciency'] ?? null),
             'level_of_effeciency'   => trim($_POST['level_of_effeciency'] ?? '') ?: null,
             'no_of_files_in_folder' => isset($_POST['no_of_files_in_folder']) ? (int) $_POST['no_of_files_in_folder'] : 0,
-            'employee_image'        => $imageName,
-            'employee_file201'      => $file201Name,
+            'employee_image'        => $uploads['employee_image'],
+            'employee_file201'      => $uploads['employee_file201'],
             'remark'                => trim($_POST['remark'] ?? '') ?: null,
             'reg_by'                => $user['id'],
         ];
 
         $guarantorData = null;
-        if ($position['wastna'] === 'ተያዥ የሚያስፈልገዉ') {
+        if ($needsGuarantor) {
             $guarantorData = [
                 'id'              => Uuid::uuid4()->toString(),
                 'employee_id'     => $employeeUuid,
                 'guarantor_name'  => $guarantorName,
                 'guarantor_phone' => $guarantorPhone,
-                'guarantor_letter'=> $guarantorLetter,
+                'guarantor_letter'=> $uploads['guarantor_letter'],
             ];
         }
 
-        // ── 6. Persist ───────────────────────────────────────────────────────
         $employeeModel = new EmployeeRegistration($this->db);
 
         if ($employeeModel->createEmployee($data, $guarantorData)) {
@@ -526,12 +535,12 @@ if (!preg_match('/^[0-9]{10}$/', $guarantorPhone)) {
 
             $_SESSION['success'] = 'ሰራተኛው መረጃ በትክክል ተመዝግቧል።';
         } else {
-            $this->cleanupFiles($imageName, $file201Name, $guarantorLetter);
+            $this->cleanupFiles($uploads);
             $_SESSION['error'] = 'የሰራተኛ መመዝገቢያ ሂደት አልተሳካም።';
         }
 
     } catch (\PDOException $e) {
-        $this->cleanupFiles($imageName, $file201Name, $guarantorLetter ?? null);
+        $this->cleanupFiles($uploads);
         error_log("Employee Registration Error: " . $e->getMessage());
         $_SESSION['error'] = "ምዝገባው አልተሳካም። እንደገና ይሞክሩ።";
     }
@@ -541,22 +550,11 @@ if (!preg_match('/^[0-9]{10}$/', $guarantorPhone)) {
 }
 
 // ── Helper: delete uploaded files on failure ─────────────────────────────────
-private function cleanupFiles(?string $imageName, ?string $file201Name, ?string $guarantorLetter): void {
-    $map = [
-        'images'    => $imageName,
-        'documents' => $file201Name,
-        'documents' => $guarantorLetter,
-    ];
-
-    foreach ($map as $folder => $fileName) {
-        if (!empty($fileName)) {
-            $path = dirname(__DIR__, 2) . '/storage/uploads/' . $folder . '/' . $fileName;
-            if (file_exists($path)) {
-                unlink($path);
-            }
+    private function cleanupFiles(array $uploads): void {
+        foreach ($uploads as $field => $fileName) {
+            $this->cleanupUploadedFile(true, $fileName, self::EMPLOYEE_FILES[$field][0]);
         }
     }
-}
 
     private function normalizeDecimal($value): ?string {
         if ($value === null || trim($value) === '') {
@@ -568,6 +566,7 @@ private function cleanupFiles(?string $imageName, ?string $file201Name, ?string 
     }
 
 
+    // Validate employee profile fields before storing employee/job information.
     private function validateEmployeeData(array $data): array {
         $errors = [];
 
@@ -694,6 +693,7 @@ private function cleanupFiles(?string $imageName, ?string $file201Name, ?string 
 
         return $errors;
     }
+    // HTTP route /employee-views (registered in the router).
     public function employeeDetails($params = []) {
            AuthHelper::checkRole(['hr_director', 'hr_officer']);
         $uuid = $params['uuid'] ?? $_GET['uuid'] ?? null;
@@ -732,6 +732,7 @@ $guarantorModel = new EmployeeGuarantor($this->db);
 
         $this->render('employee-views', $data);
     }
+ // HTTP route /onBoardingEmployees (registered in the router).
  public function onboardingEmployees() {
     $user = $_SESSION['user'] ?? [];
     $organizationId = $user['organization_id'] ?? null;
@@ -744,6 +745,7 @@ $guarantorModel = new EmployeeGuarantor($this->db);
     echo json_encode(['count' => $count]);
     exit(); // <-- add this to stop any extra output
 }
+ // HTTP route /employee-registration (registered in the router).
  public function listofOnboardingEmployees() {
          AuthHelper::checkRole(['hr_director', 'hr_officer']);
         $user = $_SESSION['user'] ?? [];
@@ -767,8 +769,10 @@ $jobs = [];
             'employees' => $employees,
         ];
 
+        $data['uploadLimits'] = UploadLimits::employeeForm();
         $this->render('employee-registration', $data);
     }
+// HTTP route /employee-onboarding-views (registered in the router).
 public function showOnBoardingForm($params = []) {
            AuthHelper::checkRole(['hr_director', 'hr_officer']);
         $uuid = $params['uuid'] ?? $_GET['uuid'] ?? null;
@@ -808,6 +812,7 @@ public function showOnBoardingForm($params = []) {
         $this->render('employee-onboarding-views', $data);
     }
     
+     // HTTP route /employee-onboadring-approve (registered in the router).
      public function handleOnboardingApproval() {
            AuthHelper::checkRole(['hr_director']);
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -858,6 +863,7 @@ public function showOnBoardingForm($params = []) {
 // ================================================================
     // STAGE 1 — Officer requests deletion
     // ================================================================
+    // HTTP route /request-employee-deletion (registered in the router).
     public function requestDeletion($params = []): void
     {
         AuthHelper::checkRole(['hr_officer', 'hr_director']);
@@ -902,30 +908,21 @@ public function showOnBoardingForm($params = []) {
         }
 
         $model           = new EmployeeRegistration($this->db);
-        $currentEmployee = $model->getEmployeeByUuid($uuid);
+        $currentEmployee = $model->findDeletionEmployee($uuid, $organizationId, $branchId);
 
-        if (!$currentEmployee) {
+        if (!$currentEmployee || !in_array((int) $currentEmployee['is_deleted'], [0, 3], true)) {
             echo json_encode([
                 'status'  => 'error',
-                'message' => 'ሰራተኛ አልተገኘም።'
-            ]);
-            return;
-        }
-
-        if ($currentEmployee['is_deleted'] !== 0) {
-            echo json_encode([
-                'status'  => 'error',
-                'message' => 'ሰራተኛው አስቀድሞ ለመሰረዝ ቀርቧል።'
+                'message' => 'ሠራተኛው ለስረዛ አልተገኘም ወይም የስረዛ ጥያቄ አለው።'
             ]);
             return;
         }
 
 
         try {
-            $success = $model->requestDeletion($uuid, [
+            $success = $model->requestDeletion($uuid, $organizationId, $branchId, [
                 'deleted_by'       => $user['id'],
                 'deletion_reason'  => $reason,
-                'deletion_source'  => $source,
             ]);
 
             if (!$success) {
@@ -970,6 +967,7 @@ public function showOnBoardingForm($params = []) {
         }
     }
 
+// HTTP route /employee-deletions-request-count (registered in the router).
 function countPendingDeletions() {
     AuthHelper::checkRole(['hr_director']);
     $user = $_SESSION['user'] ?? [];
@@ -984,6 +982,7 @@ function countPendingDeletions() {
   // ================================================================
     // Show pending deletions page (Director)
     // ================================================================
+    // HTTP route /employee-deletion-requests (registered in the router).
     public function showPendingDeletions($params = []): void
     {
         AuthHelper::checkRole(['hr_director']);
@@ -1002,12 +1001,14 @@ function countPendingDeletions() {
             'pending'  => $pending,
             'approved' => $approved,
             'rejected' => $rejected,
+            'restoreCsrfToken' => $_SESSION['employee_deletion_restore_csrf'] ??= bin2hex(random_bytes(32)),
         ]);
     }
 
  // ================================================================
     // STAGE 2 — Director approves deletion
     // ================================================================
+    // HTTP route /approve-employee-deletion (registered in the router).
     public function approveDeletion($params = []): void
     {
         AuthHelper::checkRole(['hr_director']);
@@ -1028,6 +1029,8 @@ function countPendingDeletions() {
         }
 
         $user = $_SESSION['user'] ?? [];
+        $organizationId = (string) ($user['organization_id'] ?? '');
+        $branchId = (string) ($user['branch_id'] ?? '');
 
         // Verify director password
         $userModel = new User($this->db);
@@ -1040,9 +1043,9 @@ function countPendingDeletions() {
         }
 
         $model           = new EmployeeRegistration($this->db);
-        $currentEmployee = $model->getEmployeeByUuid($uuid);
+        $currentEmployee = $model->findDeletionEmployee($uuid, $organizationId, $branchId);
 
-        if (!$currentEmployee || $currentEmployee['is_deleted'] !== 1) {
+        if (!$currentEmployee || (int) $currentEmployee['is_deleted'] !== 1) {
             echo json_encode([
                 'status'  => 'error',
                 'message' => 'ሰራተኛ አልተገኘም ወይም ጥያቄው ትክክል አይደለም።'
@@ -1052,7 +1055,7 @@ function countPendingDeletions() {
 
 
         try {
-            $success = $model->approveDeletion($uuid, [
+            $success = $model->approveDeletion($uuid, $organizationId, $branchId, [
                 'approved_by' => $user['id'],
             ]);
 
@@ -1086,7 +1089,7 @@ function countPendingDeletions() {
            
             echo json_encode([
                 'status'  => 'success',
-                'message' => 'ሰራተኛው በቋሚነት ተሰርዟል።'
+                'message' => 'የሠራተኛው ስረዛ ጸድቋል።'
             ]);
 
         } catch (\Exception $e) {
@@ -1100,6 +1103,7 @@ function countPendingDeletions() {
     // ================================================================
     // STAGE 3 — Director rejects deletion
     // ================================================================
+    // HTTP route /reject-employee-deletion (registered in the router).
     public function rejectDeletion($params = []): void
     {
         AuthHelper::checkRole(['hr_director']);
@@ -1120,6 +1124,8 @@ function countPendingDeletions() {
         }
 
         $user = $_SESSION['user'] ?? [];
+        $organizationId = (string) ($user['organization_id'] ?? '');
+        $branchId = (string) ($user['branch_id'] ?? '');
 
         // Verify director password
         $userModel = new User($this->db);
@@ -1132,9 +1138,9 @@ function countPendingDeletions() {
         }
 
         $model           = new EmployeeRegistration($this->db);
-        $currentEmployee = $model->getEmployeeByUuid($uuid);
+        $currentEmployee = $model->findDeletionEmployee($uuid, $organizationId, $branchId);
 
-        if (!$currentEmployee || $currentEmployee['is_deleted'] !== 1) {
+        if (!$currentEmployee || (int) $currentEmployee['is_deleted'] !== 1) {
             echo json_encode([
                 'status'  => 'error',
                 'message' => 'ሰራተኛ አልተገኘም ወይም ጥያቄው ትክክል አይደለም።'
@@ -1144,7 +1150,7 @@ function countPendingDeletions() {
 
 
         try {
-            $success = $model->rejectDeletion($uuid, [
+            $success = $model->rejectDeletion($uuid, $organizationId, $branchId, [
                 'approved_by'      => $user['id'],
                 'rejection_reason' => $rejectionReason,
             ]);
@@ -1190,5 +1196,65 @@ function countPendingDeletions() {
         }
     }
 
+    // HTTP route /employee-restore-deletion (registered in the router).
+    public function restoreDeletion(): void
+    {
+        AuthHelper::checkRole(['hr_director']);
+        header('Content-Type: application/json; charset=UTF-8');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->deletionRestoreResponse(405, 'የተሳሳተ ጥያቄ ነው።');
+            return;
+        }
+
+        $input = json_decode(file_get_contents('php://input'), true);
+        $submittedToken = $input['csrf_token'] ?? null;
+        $token = $_SESSION['employee_deletion_restore_csrf'] ?? null;
+        $user = $_SESSION['user'] ?? [];
+        $organization = $user['organization_id'] ?? null;
+        $branch = $user['branch_id'] ?? null;
+        $actor = $user['id'] ?? null;
+        if (!$organization || !$branch || !$actor || !is_string($token) || !is_string($submittedToken)
+            || !hash_equals($token, $submittedToken)) {
+            $this->deletionRestoreResponse(403, 'ገጹን አድሰው እንደገና ይሞክሩ።');
+            return;
+        }
+
+        $uuid = $input['id'] ?? null;
+        $reason = is_string($input['reason'] ?? null) ? trim($input['reason']) : '';
+        $password = $input['confirm_password'] ?? null;
+        if (!is_string($uuid) || !Uuid::isValid($uuid) || $reason === '' || mb_strlen($reason, 'UTF-8') > 500
+            || !is_string($password) || $password === '') {
+            $this->deletionRestoreResponse(422, 'ፓስዋርዱንና እስከ 500 ፊደላት የሚደርስ የመመለሻ ምክንያት ያስገቡ።');
+            return;
+        }
+
+        try {
+            if (!(new User($this->db))->verifyPassword($actor, $password)) {
+                $this->deletionRestoreResponse(403, 'ፓስዋርዱ ትክክል አይደለም።');
+                return;
+            }
+            $previous = (new EmployeeRegistration($this->db))->restoreApprovedDeletion($uuid, $organization, $branch);
+            if (!$previous) {
+                $this->deletionRestoreResponse(409, 'ለመመለስ የሚቻል የጸደቀ ስረዛ አልተገኘም።');
+                return;
+            }
+        } catch (\PDOException $error) {
+            error_log('Could not restore employee deletion: ' . $error->getMessage());
+            $this->deletionRestoreResponse(500, 'የተሰረዘውን መዝገብ መመለስ አልተቻለም።');
+            return;
+        }
+
+        \App\Helpers\AuditHelper::log('deletion_restored', 'employee', $uuid, $previous, ['is_deleted' => 0], [
+            'restoration_reason' => $reason,
+        ]);
+        $this->deletionRestoreResponse(200, 'የሠራተኛው መዝገብ ተመልሷል።');
+    }
+
+    // Send the result of restoring an approved employee deletion.
+    private function deletionRestoreResponse(int $code, string $message): void
+    {
+        http_response_code($code);
+        echo json_encode(['status' => $code === 200 ? 'success' : 'error', 'message' => $message], JSON_UNESCAPED_UNICODE);
+    }
 
 }

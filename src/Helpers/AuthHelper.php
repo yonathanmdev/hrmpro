@@ -1,4 +1,5 @@
 <?php
+// Shared role authorization check used by controllers before serving protected screens or changing data.
 // src/Helpers/AuthHelper.php
 namespace App\Helpers;
 

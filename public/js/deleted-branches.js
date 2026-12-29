@@ -1,3 +1,4 @@
+// Submit deleted branch restoration to restore-branch (OrgController) and update the table.
 // public/js/deleted-organizations.js
 
 document.addEventListener('DOMContentLoaded', function () {

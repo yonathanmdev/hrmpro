@@ -1,3 +1,4 @@
+// Interactive employee registration form and input validation; EmployeeRegistrationController handles the actual registration.
 $.validator.addMethod('ageRange', function(value, element, param) {
     if (this.optional(element)) return true;
     var birthDate = new Date(value);
@@ -48,7 +49,7 @@ $.validator.addMethod('noFutureDate', function(value, element) {
 // Custom validation methods — outside document.ready
 $.validator.addMethod('filesize', function(value, element, param) {
     return this.optional(element) || (element.files[0].size <= param);
-}, 'ፋይል ከፍተኛ ነው።');
+}, maxBytes => `የፋይሉ መጠን ከ${maxBytes / 1024 / 1024} MB መብለጥ የለበትም።`);
 $(document).ready(function() {
 
     // Initialize form validation
@@ -134,13 +135,11 @@ $(document).ready(function() {
             },
             employee_image: {
                 required: true,
-                extension: "jpg|jpeg|png|gif",
-                filesize: 5242880
+                extension: "jpg|jpeg|png"
             },
             employee_file201: {
                 required: true,
-                extension: "pdf|doc|docx|jpg|jpeg|png",
-                filesize: 10485760
+                extension: "pdf|jpg|jpeg|png"
             },
             remark: {
                 maxlength: 500
@@ -214,13 +213,11 @@ $(document).ready(function() {
             },
             employee_image: {
                 required: "ፎቶ አስፈላጊ ነው።",
-                extension: "ፎቶ ፋይል መሆን አለበት (jpg, jpeg, png, gif)።",
-                filesize: "ፎቶ ፋይል 5MB ከመብለጫ ቀር መሆን አለበት።"
+                extension: "የፎቶ ፋይል ይምረጡ (jpg, jpeg, png)።"
             },
             employee_file201: {
                 required: "የት/ት ማስረጃ እና ሌሎች ፋይል አስፈላጊ ነው።",
-                extension: "ትክክለኛ ፋይል አይነት ያስገቡ (pdf, doc, docx, jpg, jpeg, png)።",
-                filesize: "ፋይል 10MB ከመብለጫ ቀር መሆን አለበት።"
+                extension: "ትክክለኛ ፋይል አይነት ያስገቡ (pdf, jpg, jpeg, png)።"
             }
         },
         errorElement: 'span',
@@ -264,6 +261,15 @@ $(document).ready(function() {
             $el.removeClass('is-invalid');
         },
         submitHandler: function(form) {
+            const postLimit = Number(form.dataset.postMaxBytes);
+            const totalBytes = Array.from(form.querySelectorAll('input[type="file"]'))
+                .reduce((total, input) => total + (input.files[0]?.size || 0), 0);
+            if (postLimit > 0 && totalBytes >= postLimit) {
+                this.showErrors({
+                    employee_file201: `የቅጹና የፋይሎቹ አጠቃላይ መጠን ከ${postLimit / 1024 / 1024} MB መብለጥ የለበትም። እባክዎ የፋይሎቹን መጠን ይቀንሱ።`
+                });
+                return false;
+            }
             const submitBtn = $(form).find('button[type="submit"]');
             submitBtn.prop('disabled', true)
                      .html('<i class="fas fa-spinner fa-spin"></i> በመመዝገብ ላይ...');

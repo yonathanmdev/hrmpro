@@ -3,6 +3,7 @@
 # Ignore everything inside the folder named 'myfolder'
 material/
 vendor/
+/storage/backups/
 storage/
 # Ignore main .htaccess at project root
 /.htaccess
@@ -11,4 +12,6 @@ storage/
 /public/.htaccess
 .env
 *.sql
-.env
+!database/annual-leave-usage.sql
+!database/employee-separation.sql
+!database/branch-letter-header.sql

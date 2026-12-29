@@ -1,7 +1,8 @@
+<?php /* Shared edit branch dialog populated by branches-logic.js; submissions go to OrgController::handleEditBranch. */ ?>
 <div class="modal fade" id="editBranchModal">
   <div class="modal-dialog">
     <div class="modal-content">
-      <form id="editBranchForm">
+      <form id="editBranchForm" method="post" enctype="multipart/form-data" action="<?= htmlspecialchars(rtrim($_ENV['BASE_URL'], '/') . '/update-branch-process') ?>">
         <!-- 1. Modal Header -->
         <div class="modal-header">
           <h6 class="modal-title font-weight-bold">
@@ -13,7 +14,6 @@
         </div>
         <div class="modal-body">
           <input type="hidden" id="edit_branch_id" name="id">
-          <input type="hidden" id="edit_branch_logo_url" name="existing_logo_url">
 
           <div class="form-group mb-2">
             <label for="edit_branch_name" class="mb-1"><small class="font-weight-bold">የተቋሙ ስም</small></label>
@@ -78,12 +78,13 @@
             </small>
           </div>
 
+          <?php require __DIR__ . '/letter-header-choice.php'; ?>
         </div>
        <div class="modal-footer justify-content-between">
              <button type="button" class="btn btn-default btn-sm" data-dismiss="modal">
-            ዝጋ
+            <i class="fas fa-times mr-1" aria-hidden="true"></i> ዝጋ
           </button>
-          <button type="submit" class="btn btn-warning btn-sm">አስተካክል</button>
+          <button type="submit" class="btn btn-warning btn-sm"><i class="fas fa-edit mr-1" aria-hidden="true"></i> አስተካክል</button>
         </div>
       </form>
     </div>

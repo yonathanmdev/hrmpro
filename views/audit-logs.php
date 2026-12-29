@@ -1,3 +1,4 @@
+<?php /* AuditController supplies log filters, detail data and statistics. Update the log table, filter controls and display here. */ ?>
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -133,7 +134,7 @@
       <h1 class="page-title">Audit Log</h1>
       <p class="page-sub">Complete activity history for your HRM system</p>
     </div>
-    <button class="btn" id="btnExport">&#x21E9; Export CSV</button>
+    <button class="btn" id="btnExport"><i class="fas fa-file-csv mr-1" aria-hidden="true"></i> Export CSV</button>
   </div>
 
   <!-- Stat cards -->
@@ -155,7 +156,7 @@
       <option value="week">This week</option>
       <option value="month">This month</option>
     </select>
-    <button class="btn btn-sm" id="btnReset">Clear filters</button>
+    <button class="btn btn-sm" id="btnReset"><i class="fas fa-eraser mr-1" aria-hidden="true"></i> Clear filters</button>
   </div>
 
   <!-- Table -->
@@ -198,7 +199,7 @@
   <div class="detail-panel" id="detailPanel">
     <div class="detail-header">
       <span class="detail-title">Entry detail</span>
-      <button class="btn btn-sm" id="btnCloseDetail">&#x2715; Close</button>
+      <button class="btn btn-sm" id="btnCloseDetail"><i class="fas fa-times mr-1" aria-hidden="true"></i> Close</button>
     </div>
     <div id="detailContent"></div>
   </div>
@@ -288,7 +289,7 @@ function renderTable(rows) {
       <td style="font-family:monospace;font-size:12px" title="${r.entity_id ?? ''}">${r.entity_id ? r.entity_id.slice(0,20)+'…' : '—'}</td>
       <td style="font-family:monospace;font-size:12px">${esc(r.ip_address ?? '—')}</td>
       <td style="color:${r.has_changes ? 'var(--info)' : 'var(--muted)'}; font-size:12px;">${r.has_changes ? 'Yes' : '—'}</td>
-      <td><button class="btn btn-sm" onclick="loadDetail('${r.id}')">View</button></td>
+      <td><button class="btn btn-sm" onclick="loadDetail('${r.id}')"><i class="fas fa-eye mr-1" aria-hidden="true"></i> View</button></td>
     </tr>
   `).join('');
 

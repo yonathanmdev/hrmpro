@@ -1,3 +1,4 @@
+<?php /* TeddyController::showdeveloper supplies developer details and registration form; TeddybackendContoller::handleDeveloperRegistration saves them. */ ?>
 <section class="content">
   <div class="container-fluid">
     <div class="card card-primary card-outline">
@@ -35,8 +36,8 @@
                   <td><?= htmlspecialchars($developer['active_time']) ?></td>
                   <td><?= number_format($developer['payment'], 2) ?></td>
                   <td>
-                    <button class="btn btn-sm btn-info">Edit</button>
-                    <button class="btn btn-sm btn-danger">Delete</button>
+                    <button class="btn btn-sm btn-info"><i class="fas fa-edit mr-1" aria-hidden="true"></i> Edit</button>
+                    <button class="btn btn-sm btn-danger"><i class="fas fa-trash-alt mr-1" aria-hidden="true"></i> Delete</button>
                   </td>
                 </tr>
               <?php endforeach; ?>
@@ -90,8 +91,8 @@
           </div>
         </div>
         <div class="modal-footer justify-content-between">
-          <button type="button" class="btn btn-default" data-dismiss="modal">ዝጋ</button>
-          <button type="submit" class="btn btn-primary">መረጃውን መዝግብ</button>
+          <button type="button" class="btn btn-default" data-dismiss="modal"><i class="fas fa-times mr-1" aria-hidden="true"></i> ዝጋ</button>
+          <button type="submit" class="btn btn-primary"><i class="fas fa-save mr-1" aria-hidden="true"></i> መረጃውን መዝግብ</button>
         </div>
       </form>
     </div>

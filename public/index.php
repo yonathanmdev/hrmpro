@@ -1,4 +1,12 @@
 <?php
+// Main request flow: load configuration and session -> merge src/Routes -> check authentication -> instantiate src/Controllers -> call the route method. Controllers use src/Models for data and views for HTML.
+// የፕሮጀክቱ ኮድ መፈለጊያ መመሪያ
+// 1. የሜኑ ቦታ ለመቀየር views/layout/sidebar.php ይክፈቱ።
+// 2. የገጹን URL በ src/Routes ፋይሎች ውስጥ ይፈልጉ፤ ከዚያ Controller እና method ይገኛሉ።
+// 3. በ src/Controllers የምዝገባ፣ ማጽደቂያ፣ ፍለጋና የገጽ መክፈቻ ሥራዎች ይገኛሉ።
+// 4. የዳታቤዝ ጥያቄዎችንና የሂሳብ ሕጎችን ለማረም src/Models እና src/Helpers ይመልከቱ።
+// 5. የቅጽ፣ የዝርዝርና የደብዳቤ መልክ views ውስጥ፤ የገጹ ተግባራት public/js ውስጥ ይገኛሉ።
+// 6. የዳታቤዝ ሰንጠረዥ አወቃቀርና ማዘመኛ ስክሪፕቶች database ውስጥ ይገኛሉ።
 require_once __DIR__ . '/../vendor/autoload.php';
 
 // 1. .env ፋይሉን መጫን
@@ -93,6 +101,33 @@ if (!isset($routes[$action])) {
 /* ---------------- AUTH ---------------- */
 if ($requiresAuth) {
     \App\Controllers\AuthController::checkAuth();
+}
+
+// Check every file before an update can mistake a rejected replacement for an omitted file.
+// Employee registration and edit validate their own per-field limits and redirects.
+if ($_SERVER['REQUEST_METHOD'] === 'POST'
+    && !in_array($action, ['employee-registration-save', 'employee-edit-save'], true)
+    && ($_FILES || str_starts_with(strtolower($_SERVER['CONTENT_TYPE'] ?? ''), 'multipart/form-data'))) {
+    $uploadError = \App\Helpers\UploadLimits::defaultUploadError();
+    if ($uploadError !== null) {
+        if (str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json')
+            || strcasecmp($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '', 'XMLHttpRequest') === 0) {
+            header('Content-Type: application/json');
+            echo json_encode(['status' => 'error', 'success' => false, 'message' => $uploadError]);
+        } else {
+            $_SESSION['error'] = $uploadError;
+            // BASE_URL may be a path such as /HRM. Only redirect to a local path.
+            $base = rtrim((string) parse_url($_ENV['BASE_URL'], PHP_URL_PATH), '/') . '/';
+            $from = parse_url($_SERVER['HTTP_REFERER'] ?? '');
+            $path = $from['path'] ?? '';
+            $back = $base . 'dashboard';
+            if (str_starts_with($path, $base) && !str_starts_with($path, '//') && !str_contains($path, '\\')) {
+                $back = $path . (isset($from['query']) ? '?' . $from['query'] : '');
+            }
+            header('Location: ' . $back, true, 303);
+        }
+        exit;
+    }
 }
 
 /* ---------------- CONTROLLER ---------------- */

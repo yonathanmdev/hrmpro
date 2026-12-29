@@ -1,3 +1,4 @@
+// Reusable client interactions for selecting and attaching employee document files. PHP upload controllers enforce server validation.
 document.addEventListener('DOMContentLoaded', function () {
 
   // ─── DOM ELEMENTS (ከ var ይልቅ በ const ተተክተዋል - መረጃቸው አይቀየርም) ───
@@ -45,17 +46,7 @@ document.addEventListener('DOMContentLoaded', function () {
   // ─── Reset modal on close ────────────────────────────────────
   if (modal) {
     // AdminLTE 3 / Bootstrap 4 ለሞዳል መዝጊያ 'hidden.bs.modal' ይጠቀማል
-    modal.addEventListener('hidden.bs.modal', function () {
-      resetModal();
-    });
-  }
-
-  // ─── 1. "ፋይል መዝግብ" (UPLOAD) ቁልፍ ሲጫን (Event Listener) ──────
-  const btnUpload = document.getElementById('btnOpenUploadModal');
-  if (btnUpload) {
-    btnUpload.addEventListener('click', function () {
-      if (fileInput) fileInput.required = true;
-    });
+    $(modal).on('hidden.bs.modal', resetModal);
   }
 
   // ─── 2. "አስተካክል" (EDIT) ቁልፎች ሲጫኑ (Event Listener) ─────────

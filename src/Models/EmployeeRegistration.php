@@ -1,4 +1,5 @@
 <?php
+// Employee CRUD, position assignment, onboarding and deletion approval/restoration. EmployeeRegistrationController supplies requests; EmployeeSalary adds current pay to profile data.
 namespace App\Models;
 use App\Helpers\AmharicNormalizer;
 use App\Models\EmployeeGuarantor;
@@ -9,34 +10,31 @@ class EmployeeRegistration {
     public function __construct($db) {
         $this->db = $db;
     }
+// Reserve an available job property for the selected employee during registration.
 public function assignJob(string $newJobId, string $branchId, ?string $oldJobId = null): void
 {
-    // 🔒 lock new job
-    $stmt = $this->db->prepare("
-        SELECT id, allow_multiple, vacancy_count, current_filled
-        FROM job_property
-        WHERE id = ?
-        AND branch_id = ?
-        AND is_deleted = 0
-        AND status = 'active'
-        FOR UPDATE
-    ");
-    $stmt->execute([$newJobId, $branchId]);
-    $newJob = $stmt->fetch(\PDO::FETCH_ASSOC);
-
-    if (!$newJob) {
-        throw new \Exception("Invalid job");
+    if ($newJobId === $oldJobId) {
+        return;
     }
 
-    // 🔁 if changing job → release old job
-    if ($oldJobId && $oldJobId !== $newJobId) {
+    $jobIds = $oldJobId ? [$oldJobId, $newJobId] : [$newJobId];
+    sort($jobIds, SORT_STRING);
+    $stmt = $this->db->prepare("
+        SELECT id, allow_multiple, vacancy_count, current_filled, is_deleted, status
+        FROM job_property
+        WHERE id = ? AND branch_id = ?
+        FOR UPDATE
+    ");
+    $jobs = [];
+    foreach ($jobIds as $id) {
+        $stmt->execute([$id, $branchId]);
+        $jobs[$id] = $stmt->fetch(PDO::FETCH_ASSOC);
+        $stmt->closeCursor();
+    }
 
-        $stmt = $this->db->prepare("
-            UPDATE job_property
-            SET current_filled = 0
-            WHERE id = ?
-        ");
-        $stmt->execute([$oldJobId]);
+    $newJob = $jobs[$newJobId];
+    if (!$newJob || (int) $newJob['is_deleted'] !== 0 || $newJob['status'] !== 'active') {
+        throw new \Exception("Invalid job");
     }
 
     // 🚨 enforce rules BEFORE increment
@@ -52,14 +50,18 @@ public function assignJob(string $newJobId, string $branchId, ?string $oldJobId 
         }
     }
 
-    // ➕ increment new job
+    if ($oldJobId && $jobs[$oldJobId]) {
+        $this->db->prepare('UPDATE job_property SET current_filled = GREATEST(COALESCE(current_filled, 0) - 1, 0) WHERE id = ?')
+            ->execute([$oldJobId]);
+    }
     $stmt = $this->db->prepare("
         UPDATE job_property
-        SET current_filled = current_filled + 1
+        SET current_filled = GREATEST(COALESCE(current_filled, 0), 0) + 1
         WHERE id = ?
     ");
     $stmt->execute([$newJobId]);
 }
+ // Insert the employee profile and its related registration records.
  public function createEmployee(array $data, ?array $guarantorData = null): bool {
         try {
             $fullNameRaw = $data['first_name'] . ' ' . $data['father_name'] . ' ' . $data['g_father_name'];
@@ -143,6 +145,7 @@ $this->assignJob($data['job_property_id'], $data['branch_id']);            // In
         }
     } 
 
+    // Read employees scoped to the organization and branch for the employee list.
     public function getEmployeesByBranch(string $organizationId, string $branchId) {
         $sql = "
             SELECT 
@@ -177,10 +180,15 @@ $this->assignJob($data['job_property_id'], $data['branch_id']);            // In
         return $stmt->fetchAll(\PDO::FETCH_ASSOC);
     }
 
+    // Load the profile with job/related data and the salary breakdown shared by the letters.
     public function getEmployeeByUuid(string $uuid) {
+        $hireDate = EmployeeSeparation::originalHireDateSql();
+        $approvedDate = self::approvedAssignmentStartSql();
         $sql = "
             SELECT 
                 e.*,
+                {$hireDate} AS original_hire_date,
+                {$approvedDate} AS approved_assignment_start_date,
                 jp.job_name,
                 jp.salary,
                 jp.dereja,
@@ -193,16 +201,36 @@ $this->assignJob($data['job_property_id'], $data['branch_id']);            // In
 
         $stmt = $this->db->prepare($sql);
         $stmt->execute([$uuid]);
-        return $stmt->fetch(\PDO::FETCH_ASSOC);
+        $employee = $stmt->fetch(\PDO::FETCH_ASSOC);
+        // Add the current total salary and step for profiles and letters using the shared benefits calculation.
+        return $employee ? array_replace($employee, (new EmployeeSalary($this->db))->breakdown($employee)) : false;
     }
 
-    public function updateEmployee(string $uuid, array $data, ?array $guarantorData = null): bool {
+    // Choose the recorded effective assignment start for employees with an approved move.
+    private static function approvedAssignmentStartSql(): string
+    {
+        return "(SELECT s.effective_date FROM employee_separations s
+            WHERE s.employee_uuid = e.uuid AND s.organization_id = e.organization_id AND s.branch_id = e.branch_id
+              AND s.movement = 'internal' AND s.status = 'completed'
+            ORDER BY s.effective_date DESC, s.registered_date DESC, s.id DESC LIMIT 1)";
+    }
+
+    // Update the employee profile and related job assignment within a transaction.
+    public function updateEmployee(
+        string $uuid,
+        array $data,
+        ?array $guarantorData = null,
+        bool $removeGuarantor = false,
+        ?string $expectedJobId = null
+    ): bool {
         try {
             // Start transaction
             $this->db->beginTransaction();
 
-            // Get current employee data for comparison
-            $currentEmployee = $this->getEmployeeByUuid($uuid);
+            $lock = $this->db->prepare('SELECT branch_id, job_property_id, status FROM employees_table WHERE uuid = ? FOR UPDATE');
+            $lock->execute([$uuid]);
+            $currentEmployee = $lock->fetch(PDO::FETCH_ASSOC);
+            $lock->closeCursor();
             if (!$currentEmployee) {
                 throw new \Exception("Employee not found");
             }
@@ -210,14 +238,22 @@ $this->assignJob($data['job_property_id'], $data['branch_id']);            // In
             $normalizedFullName = AmharicNormalizer::normalize($fullNameRaw);
             $oldJobId = $currentEmployee['job_property_id'];
             $newJobId = $data['job_property_id'];
-// 🔥 handle job safely
-$oldJobId = $currentEmployee['job_property_id'];
-$newJobId = $data['job_property_id'];
+            if ($expectedJobId !== null && $expectedJobId !== $oldJobId) {
+                throw new \Exception("Employee position changed since the edit form was opened");
+            }
+            if ($oldJobId !== $newJobId) {
+                if ($currentEmployee['status'] === 'inactive') {
+                    throw new \Exception("Inactive employee cannot occupy another position");
+                }
+                $this->assignJob($newJobId, $currentEmployee['branch_id'], $oldJobId);
+            }
 
-// ── Only reassign job if it actually changed
-if ($oldJobId != $newJobId) {
-    $this->assignJob($newJobId, $currentEmployee['branch_id'], $oldJobId);
-}
+            $approvedDate = self::approvedAssignmentStartSql();
+            $period = $this->db->prepare("SELECT {$approvedDate} FROM employees_table e WHERE e.uuid = ?");
+            $period->execute([$uuid]);
+            $assignmentStart = $period->fetchColumn() ?: $data['date_of_employed'];
+            $period->closeCursor();
+
             // Update employee
             $sql = "UPDATE employees_table SET
                 employee_id = ?, pension_number = ?, first_name = ?, father_name = ?, g_father_name = ?, mother_name = ?,
@@ -241,7 +277,7 @@ if ($oldJobId != $newJobId) {
                 $data['phone_number'],
                 $data['yegabcha_huneta'],
                 $data['job_property_id'],
-                $data['date_of_employed'],
+                $assignmentStart,
                 $data['level_of_education'],
                 $data['department'],
                 $data['employment_situation'],
@@ -262,6 +298,10 @@ if ($oldJobId != $newJobId) {
 
             if (!$result1) {
                 throw new \Exception("Failed to update employee");
+            }
+            if ($oldJobId !== $newJobId) {
+                // A new job assignment begins with its own salary and step history.
+                (new EmployeeSalary($this->db))->changeAssignment($uuid);
             }
 /*
             // Handle job change if job was changed
@@ -285,16 +325,24 @@ if ($oldJobId != $newJobId) {
                 }
             }
 */
-            // Commit transaction
-          if ($guarantorData !== null) {
-            $guarantorModel = new EmployeeGuarantor($this->db);
-            $guarantorModel->upsertWithinTransaction($guarantorData);
-        }  $this->db->commit();
+            // Save or remove the guarantor in the same transaction as the employee files.
+            if ($guarantorData !== null || $removeGuarantor) {
+                $guarantorModel = new EmployeeGuarantor($this->db);
+                $saved = $removeGuarantor
+                    ? $guarantorModel->softDeleteByEmployeeId($uuid)
+                    : $guarantorModel->upsertWithinTransaction($guarantorData);
+                if (!$saved) {
+                    throw new \Exception("Failed to update guarantor");
+                }
+            }
+            $this->db->commit();
             return true;
 
         } catch (\Exception $e) {
             // Rollback transaction on error
-            $this->db->rollBack();
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
             error_log("Employee update transaction failed: " . $e->getMessage());
             return false;
         }
@@ -348,59 +396,86 @@ public function getOnboardingEmployees(string $organizationId, string $branchId)
         return $stmt->fetchAll(\PDO::FETCH_ASSOC);
     }
 
+   // Move an approved new employee out of the onboarding state.
    public function approveOnBoardingEmployee(string $uuid): bool {
     $sql = "UPDATE employees_table SET status = 'Active' WHERE uuid = ?";
     $stmt = $this->db->prepare($sql);
     return $stmt->execute([$uuid]);
 }
-public function autoSearch(string $term, string $branchId, ?string $source = null) {
-    $cleanTerm = AmharicNormalizer::normalize($term);
+// Apply the calling module's eligibility rule and search name/employee identifier within its scope.
+public function autoSearch(string $term, string $branchId, ?string $source = null, ?string $organizationId = null): array
+{
+    $term = trim(preg_replace('/[\s፡]+/u', ' ', $term) ?? '');
+    if ($term === '') {
+        return [];
+    }
 
-    // Determine the status condition based on the source
-    $statusCondition = ($source === 'onleave') ? "e.status = 'Active'" : "e.status != 'Onboarding'";
+    $employeeScope = match ($source) {
+        'employee-separation', 'promotion' => EmployeeSeparation::IN_SERVICE_EMPLOYEE,
+        // The benefits search uses the same eligibility condition as the registration form.
+        'employee-benefits' => EmployeeSalary::ELIGIBLE_EMPLOYEE,
+        'onleave', 'annual-leave-take' => "e.status IN ('Active', 'On Leave') AND e.is_deleted <> 2",
+        default => "e.status <> 'Onboarding' AND e.is_deleted <> 2",
+    };
+    $scope = "e.branch_id = ? AND {$employeeScope}";
+    $params = [$branchId];
+    if ($organizationId !== null) {
+        $scope .= ' AND e.organization_id = ?';
+        $params[] = $organizationId;
+    }
 
-    // The query follows the order: branch_id, then status, then is_deleted
-    $sql = "SELECT 
-                e.uuid, 
-                e.first_name, 
-                e.father_name, 
-                e.g_father_name, 
-                e.employee_id, 
-                e.employee_image, 
-                e.deletion_source
+    $escapeLike = static fn (string $value): string => strtr($value, ['!' => '!!', '%' => '!%', '_' => '!_']);
+    $name = $escapeLike($term);
+    $normalized = $escapeLike(AmharicNormalizer::normalize($term));
+    $stmt = $this->db->prepare("SELECT e.uuid, e.first_name, e.father_name, e.g_father_name, e.employee_id,
+                   e.employee_image, e.deletion_source, e.status
             FROM employees_table e
-            WHERE e.branch_id = ? 
-            AND $statusCondition
-            AND e.is_deleted != 2
-            AND e.full_name_normalized LIKE ? 
-           LIMIT 10";
-
-    $stmt = $this->db->prepare($sql);
-    $stmt->execute([$branchId, "%$cleanTerm%"]);
-    
-    return $stmt->fetchAll(\PDO::FETCH_ASSOC);
+            WHERE {$scope} AND (
+                e.full_name_normalized LIKE ? ESCAPE '!'
+                OR CONCAT_WS(' ', e.first_name, e.father_name, e.g_father_name) LIKE ? ESCAPE '!'
+                OR e.employee_id LIKE ? ESCAPE '!'
+            )
+            ORDER BY CASE WHEN e.employee_id = ? THEN 0 WHEN e.first_name LIKE ? ESCAPE '!' THEN 1 ELSE 2 END,
+                e.first_name, e.father_name, e.g_father_name, e.uuid
+            LIMIT 10");
+    $stmt->execute([...$params, "%{$normalized}%", "%{$name}%", "%{$name}%", $term, "{$name}%"]);
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
 // ================================================================
     // STAGE 1 — Officer requests deletion
     // ================================================================
-    public function requestDeletion(string $uuid, array $data): bool
+    public function findDeletionEmployee(string $uuid, string $organizationId, string $branchId): array|false
+    {
+        $stmt = $this->db->prepare('SELECT * FROM employees_table WHERE uuid = ? AND organization_id = ? AND branch_id = ?');
+        $stmt->execute([$uuid, $organizationId, $branchId]);
+        return $stmt->fetch(PDO::FETCH_ASSOC);
+    }
+
+    // Record the officer's employee deletion request for director approval.
+    public function requestDeletion(string $uuid, string $organizationId, string $branchId, array $data): bool
     {
         $sql = "UPDATE employees_table SET
                     is_deleted       = 1,
                     deleted_at       = NOW(),
                     deleted_by       = :deleted_by,
                     deletion_reason  = :deletion_reason,
-                    deletion_source  = :deletion_source
+                    deletion_source  = 'INDIVIDUAL',
+                    deletion_approved_by = NULL,
+                    deletion_approved_at = NULL,
+                    deletion_rejection_reason = NULL
                 WHERE uuid = :uuid
-                AND is_deleted != 2";
+                AND organization_id = :organization AND branch_id = :branch
+                AND is_deleted IN (0, 3)";
 
         $stmt = $this->db->prepare($sql);
-        return $stmt->execute([
+        $stmt->execute([
             'uuid'             => $uuid,
+            'organization'     => $organizationId,
+            'branch'           => $branchId,
             'deleted_by'       => $data['deleted_by'],
             'deletion_reason'  => $data['deletion_reason'],
-            'deletion_source'  => $data['deletion_source'],
         ]);
+        return $stmt->rowCount() === 1;
     }
   // Count pending deletions (for navbar badge)
     public function countPendingDeletions(string $branch_id): int
@@ -433,7 +508,8 @@ public function autoSearch(string $term, string $branchId, ?string $source = nul
 // ================================================================
     // STAGE 2 — Director approves deletion
     // ================================================================
-   public function approveDeletion(string $uuid, array $data): bool
+   // Apply an approved deletion and coordinate employee/job state in the transaction.
+   public function approveDeletion(string $uuid, string $organizationId, string $branchId, array $data): bool
 {
     try {
 
@@ -446,31 +522,20 @@ public function autoSearch(string $term, string $branchId, ?string $source = nul
         }
 
         $stmt = $this->db->prepare("
-            SELECT job_property_id, branch_id
-            FROM employees_table
-            WHERE uuid = ?
-            FOR UPDATE
-        ");
-        $stmt->execute([$uuid]);
-
-        $employee = $stmt->fetch(\PDO::FETCH_ASSOC);
-
-        if (!$employee) {
-            throw new \Exception("Employee not found");
-        }
-
-        $stmt = $this->db->prepare("
             UPDATE employees_table
             SET
                 is_deleted = 2,
                 deletion_approved_by = :approved_by,
                 deletion_approved_at = NOW()
             WHERE uuid = :uuid
-              AND is_deleted = 1
+              AND organization_id = :organization AND branch_id = :branch
+              AND is_deleted = 1 AND deletion_source = 'INDIVIDUAL'
         ");
 
         $stmt->execute([
             'uuid' => $uuid,
+            'organization' => $organizationId,
+            'branch' => $branchId,
             'approved_by' => $data['approved_by']
         ]);
 
@@ -510,7 +575,8 @@ public function autoSearch(string $term, string $branchId, ?string $source = nul
     // ================================================================
     // STAGE 3 — Director rejects deletion
     // ================================================================
-    public function rejectDeletion(string $uuid, array $data): bool
+    // Record the director's rejection and return the employee to the appropriate state.
+    public function rejectDeletion(string $uuid, string $organizationId, string $branchId, array $data): bool
     {
         $sql = "UPDATE employees_table SET
                     is_deleted                = 3,
@@ -518,14 +584,49 @@ public function autoSearch(string $term, string $branchId, ?string $source = nul
                     deletion_approved_at      = NOW(),
                     deletion_rejection_reason = :rejection_reason
                 WHERE uuid = :uuid
-                AND is_deleted = 1";
+                AND organization_id = :organization AND branch_id = :branch
+                AND is_deleted = 1 AND deletion_source = 'INDIVIDUAL'";
 
         $stmt = $this->db->prepare($sql);
-        return $stmt->execute([
+        $stmt->execute([
             'uuid'             => $uuid,
+            'organization'     => $organizationId,
+            'branch'           => $branchId,
             'approved_by'      => $data['approved_by'],
             'rejection_reason' => $data['rejection_reason'],
         ]);
+        return $stmt->rowCount() === 1;
+    }
+
+    // Restore a previously approved deletion and reconcile employee and position state.
+    public function restoreApprovedDeletion(string $uuid, string $organizationId, string $branchId): array|false
+    {
+        $scope = "uuid = ? AND organization_id = ? AND branch_id = ?
+            AND is_deleted = 2 AND deletion_source = 'INDIVIDUAL'";
+        $this->db->beginTransaction();
+        try {
+            $lookup = $this->db->prepare("SELECT is_deleted, deletion_source, deleted_by, deleted_at,
+                deletion_reason, deletion_approved_by, deletion_approved_at FROM employees_table WHERE $scope FOR UPDATE");
+            $lookup->execute([$uuid, $organizationId, $branchId]);
+            $previous = $lookup->fetch(PDO::FETCH_ASSOC);
+            $lookup->closeCursor();
+            if (!$previous) {
+                $this->db->rollBack();
+                return false;
+            }
+
+            $this->db->prepare("UPDATE employees_table SET is_deleted = 0 WHERE $scope")
+                ->execute([$uuid, $organizationId, $branchId]);
+            $this->db->prepare("UPDATE employees_guarantors SET is_deleted = 0, deletion_source = 'INDIVIDUAL'
+                WHERE employee_id = ? AND is_deleted = 1 AND deletion_source = 'CASCADE'")->execute([$uuid]);
+            $this->db->commit();
+            return $previous;
+        } catch (\Throwable $error) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $error;
+        }
     }
 // Get approved deletions archive
     public function getApprovedDeletions(string $branchId): array

@@ -1,150 +1,233 @@
 <?php
-use App\Helpers\EthiopianDateHelper; 
+// EmployeeOnleaveController::showOnLeavePage supplies entitlement years and balances. Annual leave create/edit/delete actions go through Teddyroutes.php.
+use App\Helpers\EthiopianDateHelper;
 
-$is_anual_rest_registration = true; ?>
-<!-- ሰንጠረዥ እና ዋና ይዘት gyugy fffddf - -->
+$escape = static fn ($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+$baseUrl = rtrim($_ENV['BASE_URL'], '/');
+$employeeName = trim(implode(' ', [
+    $employee['first_name'] ?? '',
+    $employee['father_name'] ?? '',
+    $employee['g_father_name'] ?? '',
+]));
+$yearCounts = array_count_values(array_column($anualRestData, 'budget_year'));
+$duplicateYears = array_keys(array_filter($yearCounts, static fn (int $count): bool => $count > 1));
+rsort($duplicateYears, SORT_NUMERIC);
+?>
+
 <section class="content">
     <div class="container-fluid">
         <div class="card shadow-sm border-0 card-primary card-outline">
-
-            <!-- Header -->
-            <div class="card-header bg-white d-flex align-items-center justify-content-between py-2">
-                <h6 class="m-0 font-weight-bold text-dark">
-                    <?= htmlspecialchars(trim(($employee['first_name'] ?? '') . ' ' . ($employee['father_name'] ?? ''))) ?> የአመት እረፍት
-                </h6>
-                <div class="ml-auto">
-                    <button type="button" class="btn btn-sm btn-primary" data-toggle="modal" data-target="#addannualRestModal">
-                        <i class="fas fa-plus mr-1"></i> የአመት እረፍት መዝግብ
+            <div class="card-header bg-white d-flex flex-wrap align-items-center justify-content-between py-2">
+                <h6 class="m-0 font-weight-bold text-dark"><?= $escape($employeeName) ?> የዓመት እረፍት</h6>
+                <div>
+                    <a href="<?= $escape($baseUrl . '/employee-leave-list') ?>" class="btn btn-sm btn-outline-secondary">
+                        <i class="fas fa-list mr-1" aria-hidden="true"></i> የተመዘገበ ዝርዝር
+                    </a>
+                    <a href="<?= $escape($baseUrl . '/employee-leave-tracking?employee=' . rawurlencode($employee['uuid'])) ?>"
+                       class="btn btn-sm btn-outline-secondary"><i class="fas fa-history mr-1" aria-hidden="true"></i> የእረፍት ታሪክ</a>
+                    <?php if ($availableDays > 0): ?>
+                        <a href="<?= $escape($baseUrl . '/employee-leave-take/' . rawurlencode($employee['uuid'])) ?>"
+                           class="btn btn-sm btn-success"><i class="fas fa-calendar-plus mr-1" aria-hidden="true"></i> ፈቃድ መውጣት መዝግብ</a>
+                    <?php endif; ?>
+                    <button type="button" class="btn btn-sm btn-primary" data-toggle="modal" data-target="#annualLeaveModal">
+                        <i class="fas fa-plus mr-1" aria-hidden="true"></i> የዓመት እረፍት መዝግብ
                     </button>
                 </div>
             </div>
 
-           <div class="card-body p-0">
-    <table id="example1" data-empty-msg="ምንም የአመት እረፍት አልተመዘገበም።" class="table table-bordered table-striped table-hover small mb-0" style="color: #000;">
-        <thead class="thead-light">
-            <tr>
-                <th>#</th>
-                <th>ሙሉ ስም</th>
-                <th>በጀት</th>
-                <th>የአመት እረፍት ብዛት (በቀን)</th>
-                <th>ሁኔታ</th>
-                <th>Actions</th>
-            </tr>
-        </thead>
-        <tbody>
-            <?php if (!empty($anualRestData)): ?>
-                <?php foreach ($anualRestData as $index => $rest): ?>
-                    <tr>
-                        <td><?= $index + 1 ?></td>
-                        <td><?= htmlspecialchars($employee['first_name'] ?? '') . ' ' . htmlspecialchars($employee['father_name'] ?? '') ?></td>
-                        <td><?= htmlspecialchars($rest['budget_year'] ?? 'N/A') ?></td>
-                        <td><?= htmlspecialchars($rest['restaamout'] ?? 'N/A') ?></td>
-                        <td>
+            <div class="card-body">
+                <div class="border rounded p-3 mb-3">
+                    <div class="font-weight-bold">መጠቀም የሚቻል የዓመት እረፍት፦ <?= $availableDays ?> ቀናት</div>
+                    <div class="small text-muted">የበጀት ዓመታት፦ <?= $escape(implode('፣ ', $eligibleYears)) ?> ዓ.ም.</div>
+                </div>
+                <?php if ($duplicateYears): ?>
+                    <div class="alert alert-warning" role="alert">
+                        በ<strong><?= $escape(implode('፣ ', $duplicateYears)) ?></strong> የበጀት ዓመት ከአንድ በላይ መዝገብ አለ።
+                        መዝገቦቹን አረጋግጠው ለእያንዳንዱ ዓመት ትክክለኛውን መዝገብ ብቻ ያስቀሩ።
+                        <?php if (array_intersect($duplicateYears, $eligibleYears)): ?>
+                            ማጣራት የሚጠይቁ ቀናት በአሁኑ ድምር አልተካተቱም።
+                        <?php endif; ?>
+                    </div>
+                <?php endif; ?>
+                <table id="example1" data-empty-msg="ምንም የዓመት እረፍት አልተመዘገበም።"
+                       class="table table-bordered table-striped table-hover small mb-0">
+                    <thead class="thead-light">
+                        <tr>
+                            <th scope="col">#</th>
+                            <th scope="col">የበጀት ዓመት (ዓ.ም.)</th>
+                            <th scope="col">የተመዘገቡ ቀናት</th>
+                            <th scope="col">የተቀነሱ ቀናት</th>
+                            <th scope="col">ቀሪ ቀናት</th>
+                            <th scope="col">ሁኔታ</th>
+                            <th scope="col">የተመዘገበበት ቀን</th>
+                            <th scope="col">መዝጋቢ</th>
+                            <th scope="col">ተግባር</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($anualRestData as $index => $rest): ?>
                             <?php
-                                $status = $rest['status'] ?? 'unknown';
-                                $badgeClass = match ($status) {
-                                    'approved' => 'success',
-                                    'pending'  => 'warning',
-                                    'rejected' => 'danger',
-                                    default    => 'secondary',
-                                };
+                            $registeredDate = substr($rest['registered_date'] ?? '', 0, 10);
+                            $date = EthiopianDateHelper::parseGregorianDate($registeredDate);
+                            $registeredDateLabel = '—';
+                            if ($date) {
+                                $ethiopianDate = EthiopianDateHelper::toEthCalendar(
+                                    $date->format('j'),
+                                    $date->format('n'),
+                                    $date->format('Y')
+                                );
+                                $registeredDateLabel = EthiopianDateHelper::getMonthName($ethiopianDate['month'])
+                                    . ' ' . $ethiopianDate['day'] . ' ' . $ethiopianDate['year'];
+                            }
+                            $registrar = trim((string) ($rest['registered_by_name'] ?? ''));
+                            if ($registrar === '') {
+                                $registrar = trim((string) ($rest['registered_by'] ?? ''));
+                            }
+                            $year = (int) $rest['budget_year'];
+                            $eligible = in_array($year, $eligibleYears, true);
+                            $usedDays = (int) $rest['used_days'];
+                            $remainingDays = max(0, (int) $rest['remaining_days']);
+                            [$status, $badge] = match (true) {
+                                $year > $eligibleYears[0] => ['የወደፊት በጀት ዓመት', 'secondary'],
+                                $remainingDays === 0 => ['ጥቅም ላይ ውሏል', 'secondary'],
+                                !$eligible => ['ጊዜው ያለፈ (የተቃጠለ)', 'secondary'],
+                                $yearCounts[$year] > 1 => ['ማጣራት የሚጠይቅ', 'warning'],
+                                default => ['መጠቀም የሚቻል', 'success'],
+                            };
                             ?>
-                            <span class="badge badge-<?= $badgeClass ?>">
-                                <?= ucfirst(htmlspecialchars($status)) ?>
-                            </span>
-                        </td>
-                        <td>
-                            <button class="btn btn-sm btn-info">Edit</button>
-                            <button class="btn btn-sm btn-danger">Delete</button>
-                        </td>
-                    </tr>
-                <?php endforeach; ?>
-            <?php endif; ?>
-        </tbody>
-    </table>
-</div>
+                            <tr>
+                                <td><?= $index + 1 ?></td>
+                                <td><?= $escape($rest['budget_year']) ?></td>
+                                <td><?= $escape($rest['restaamout']) ?></td>
+                                <td><?= $usedDays ?></td>
+                                <td><?= $remainingDays ?></td>
+                                <td><span class="badge badge-<?= $badge ?>"><?= $escape($status) ?></span></td>
+                                <td data-order="<?= $escape($registeredDate) ?>"><?= $escape($registeredDateLabel) ?></td>
+                                <td><?= $escape($registrar === '' ? '—' : $registrar) ?></td>
+                                <td class="text-nowrap">
+                                    <?php if ($eligible): ?>
+                                        <button type="button" class="btn btn-sm btn-outline-primary"
+                                                data-toggle="modal" data-target="#annualLeaveModal"
+                                                data-record-id="<?= $escape($rest['rest_table_id']) ?>"
+                                                data-budget-year="<?= $escape($rest['budget_year']) ?>"
+                                                data-leave-days="<?= $escape($rest['restaamout']) ?>"
+                                                data-has-usage-history="<?= (int) $rest['has_usage_history'] ?>"
+                                                data-used-days="<?= $usedDays ?>">
+                                            <i class="fas fa-edit mr-1" aria-hidden="true"></i> አስተካክል
+                                        </button>
+                                    <?php endif; ?>
+                                    <?php if ($usedDays === 0): ?>
+                                        <button type="button" class="btn btn-sm btn-outline-danger"
+                                                data-toggle="modal" data-target="#deleteAnnualLeaveModal"
+                                                data-record-id="<?= $escape($rest['rest_table_id']) ?>"
+                                                data-budget-year="<?= $escape($rest['budget_year']) ?>">
+                                            <i class="fas fa-trash-alt mr-1" aria-hidden="true"></i> ሰርዝ
+                                        </button>
+                                    <?php endif; ?>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
             </div>
         </div>
     </div>
 </section>
 
-<?php // include 'partials/edit-experience-modal.php'; ?>
-
-<!-- ===== Add Annual Leave Modal ===== -->
-<div class="modal fade" id="addannualRestModal" tabindex="-1" role="dialog" aria-labelledby="addannualRestModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-md modal-dialog-centered" role="document">
-        <div class="modal-content shadow-lg border-0">
-            
-            <form id="addAnnualLeaveForm" action="<?= rtrim($_ENV['BASE_URL'], '/') ?>/employee-rest-store" method="post">
-                
-                <!-- 1. Modal Header -->
-                <div class="modal-header" style="background-color: #f8f9fa; border-bottom: 1px solid #dee2e6;">
-                    <h6 class="modal-title font-weight-bold text-dark" id="addannualRestModalLabel">
-                        <i class="fas fa-calendar-plus text-primary mr-1"></i> አዲስ ያልተጠቀመ የአመት እረፍት መዝግብ
-                    </h6>
-                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                        <span aria-hidden="true">&times;</span>
-                    </button>
-                </div>
-
-                <!-- 2. Modal Body -->
-                <div class="modal-body py-3">   
-                    <!-- ሰራተኛውን ለመለየት የሚረዳ ድብቅ አይዲ -->
-                    <input type="hidden" name="employee_uuid" id="employee_uuid" value="<?= htmlspecialchars($employee['uuid'] ?? '') ?>">
-
-                    <div class="row">
-                        <!-- በጀት አመት (Budget Year) -->
-                        <div class="col-md-6 form-group mb-3">
-                            <label for="budget_year" class="mb-1">
-                                <small class="font-weight-bold" style="color: #000;">የበጀት አመት (ዓ.ም)</small> <span class="text-danger">*</span>
-                            </label>
-                            <select name="budget_year" id="budget_year" class="form-control form-control-sm" style="color: #000;" required>
-                                <option value="">-- በጀት አመት ይምረጡ --</option>
-                                <?php 
-                                $current_year = 2018; 
-                                for ($i = 0; $i < 4; $i++) {
-                                    $year = $current_year - $i;
-                                    echo "<option value='{$year}'>{$year} በጀት አመት</option>";
-                                }
-                                ?>
-                            </select>
-                        </div>
-
-                        <!-- ያልተጠቀመበት የእረፍት ቀን ብዛት -->
-                        <div class="col-md-6 form-group mb-3">
-                            <label for="leave_days" class="mb-1">
-                                <small class="font-weight-bold" style="color: #000;">የአመት እረፍት ብዛት (በቀን)</small> <span class="text-danger">*</span>
-                            </label>
-                            <input type="number" name="leave_days" id="leave_days" class="form-control form-control-sm" 
-                                   min="1" max="30" placeholder="ከ 1 እስከ 30" autocomplete="off" style="color: #000;" required>
-                            <span id="days_error_msg" class="text-danger mt-1" style="display:none; font-size:11px; font-weight:bold;">
-                                <i class="fas fa-exclamation-circle mr-1"></i> በአንድ በጀት አመት ከ 30 ቀን መብለጥ አይችልም!
-                            </span>
-                        </div>
+<div class="modal fade" id="annualLeaveModal" tabindex="-1" aria-labelledby="annualLeaveModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form class="modal-content" id="addAnnualLeaveForm" action="<?= $escape($baseUrl . '/employee-rest-store') ?>"
+              data-update-action="<?= $escape($baseUrl . '/employee-rest-update') ?>" method="post">
+            <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
+            <input type="hidden" name="employee_uuid" value="<?= $escape($employee['uuid']) ?>">
+            <input type="hidden" name="rest_table_id" value="">
+            <div class="modal-header">
+                <h6 class="modal-title font-weight-bold" id="annualLeaveModalLabel">አዲስ ያልተጠቀመ የዓመት እረፍት መዝግብ</h6>
+                <button type="button" class="close" data-dismiss="modal" aria-label="ዝጋ"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <div class="form-row">
+                    <div class="col-md-6 form-group">
+                        <label for="budget_year">የበጀት ዓመት (ዓ.ም.)</label>
+                        <select name="budget_year" id="budget_year" class="form-control form-control-sm" required>
+                            <option value="">በጀት ዓመት ይምረጡ</option>
+                            <?php foreach ($eligibleYears as $year): ?>
+                                <option value="<?= $escape($year) ?>"><?= $escape($year) ?></option>
+                            <?php endforeach; ?>
+                        </select>
                     </div>
-
-                    <!-- ጠቅላላ መረጃ ማሳያ ካርድ -->
-                    <div class="row mt-2">
-                        <div class="col-md-12">
-                            <div class="p-2 rounded" style="background-color: #f1f3f5; border-left: 4px solid #17a2b8;">
-                                <small class="text-dark d-block" style="font-size: 11px; line-height: 1.4;">
-                                    <i class="fas fa-info-circle text-info mr-1"></i> <strong>የህግ ማሳሰቢያ፦</strong> 
-                                    በአንድ በጀት አመት የሚመዘገብ ከፍተኛው የእረፍት ቀን <strong>30 ቀን</strong> ሲሆን፣ የ3 ተከታታይ አመታት ድምር ከ <strong>90 ቀናት</strong> መብለጥ የለበትም።
-                                </small>
-                            </div>
-                        </div>
+                    <div class="col-md-6 form-group">
+                        <label for="leave_days">የዓመት እረፍት ብዛት (በቀን)</label>
+                        <input type="number" name="leave_days" id="leave_days" class="form-control form-control-sm"
+                               min="1" max="30" placeholder="ከ 1 እስከ 30" required>
                     </div>
                 </div>
-
-                <!-- 3. Modal Footer -->
-                <div class="modal-footer d-flex justify-content-between" style="background-color: #f8f9fa; border-top: 1px solid #dee2e6;">
-                    <button type="button" class="btn btn-default btn-sm font-weight-bold" data-dismiss="modal">ዝጋ</button>
-                    <button type="submit" class="btn btn-primary btn-sm font-weight-bold" id="submitLeaveBtn">
-                        <i class="fas fa-save mr-1"></i> መረጃውን መዝግብ
-                    </button>
-                </div>
-
-            </form>
-        </div>
+                <p class="small text-muted mb-0">
+                    በአንድ በጀት ዓመት እስከ <strong>30 ቀናት</strong> ይመዘገባሉ።
+                    የ3 ተከታታይ ዓመታት ድምር ከ <strong>90 ቀናት</strong> መብለጥ የለበትም።
+                </p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default btn-sm" data-dismiss="modal"><i class="fas fa-times mr-1" aria-hidden="true"></i> ዝጋ</button>
+                <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-save mr-1" aria-hidden="true"></i> መረጃውን አስቀምጥ</button>
+            </div>
+        </form>
     </div>
 </div>
+
+<div class="modal fade" id="deleteAnnualLeaveModal" tabindex="-1" aria-labelledby="deleteAnnualLeaveModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form class="modal-content" action="<?= $escape($baseUrl . '/employee-rest-delete') ?>" method="post">
+            <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
+            <input type="hidden" name="employee_uuid" value="<?= $escape($employee['uuid']) ?>">
+            <input type="hidden" name="rest_table_id" value="">
+            <div class="modal-header">
+                <h6 class="modal-title font-weight-bold" id="deleteAnnualLeaveModalLabel">የእረፍት ምዝገባ ማስወገድ</h6>
+                <button type="button" class="close" data-dismiss="modal" aria-label="ዝጋ"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                የ<strong id="deleteAnnualLeaveYear"></strong> በጀት ዓመት የእረፍት ምዝገባን ማስወገድ ይፈልጋሉ?
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default btn-sm" data-dismiss="modal"><i class="fas fa-arrow-left mr-1" aria-hidden="true"></i> ተመለስ</button>
+                <button type="submit" class="btn btn-danger btn-sm"><i class="fas fa-trash-alt mr-1" aria-hidden="true"></i> አዎ፣ አስወግድ</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script nonce="<?= $escape($GLOBALS['nonce']) ?>">
+document.addEventListener('DOMContentLoaded', function () {
+    const form = document.getElementById('addAnnualLeaveForm');
+    const storeAction = form.getAttribute('action');
+    const title = document.getElementById('annualLeaveModalLabel');
+    const storeTitle = title.textContent;
+    const yearField = form.elements.budget_year;
+
+    $('#annualLeaveModal').on('show.bs.modal', function (event) {
+        const record = event.relatedTarget?.dataset || {};
+        const editing = Boolean(record.recordId);
+        form.reset();
+        form.elements.leave_days.min = '1';
+        form.action = editing ? form.dataset.updateAction : storeAction;
+        title.textContent = editing ? 'የዓመት እረፍት ምዝገባ አስተካክል' : storeTitle;
+        form.elements.rest_table_id.value = record.recordId || '';
+
+        if (editing) {
+            yearField.value = record.budgetYear;
+            form.elements.leave_days.value = record.leaveDays;
+            form.elements.leave_days.min = String(Math.max(1, Number(record.usedDays || 0)));
+        }
+        const keepsOriginalYear = editing && record.hasUsageHistory === '1';
+        for (const option of yearField.options) {
+            option.disabled = keepsOriginalYear && option.value !== record.budgetYear;
+        }
+    });
+
+    $('#deleteAnnualLeaveModal').on('show.bs.modal', function (event) {
+        const record = event.relatedTarget?.dataset || {};
+        this.querySelector('input[name="rest_table_id"]').value = record.recordId || '';
+        document.getElementById('deleteAnnualLeaveYear').textContent = record.budgetYear || '';
+    });
+});
+</script>

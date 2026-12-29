@@ -1,4 +1,5 @@
 <?php
+// ScholarshipController::getDocument supplies employee attachment data. ArchiveController and delete-attached-files.js handle attachment upload/removal.
 use App\Helpers\EthiopianDateHelper; 
 $is_employee_archive_page = true;
 
@@ -222,12 +223,13 @@ $uuid = end($url_parts);
                 class="custom-file-input"
                 id="attachment"
                 accept=".pdf,.jpg,.jpeg,.png"
+                required
               >
               <label class="custom-file-label" for="attachment">
                 ፋይል ይምረጡ (PDF/Image)...
               </label>
             </div>
-            <small class="text-muted">የሚፈቀዱ ፋይሎች: PDF, JPG, PNG — ከፍተኛ መጠን: 5MB</small>
+            <small class="text-muted">የሚፈቀዱ ፋይሎች: PDF, JPG, PNG — ከፍተኛ መጠን: <?= \App\Helpers\UploadLimits::defaultBytes() / 1024 / 1024 ?> MB</small>
           </div>
 
         </div>

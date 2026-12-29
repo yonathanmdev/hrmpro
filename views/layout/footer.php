@@ -1,3 +1,4 @@
+<?php /* Shared footer markup and application footer text. */ ?>
 <footer class="main-footer d-flex align-items-center justify-content-between py-3 px-4" style="background: #ffffff; border-top: 1px solid #e2e8f0; font-size: 13px; color: #64748b;">
   
   <div>

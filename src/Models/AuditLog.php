@@ -1,4 +1,5 @@
 <?php
+// Database queries for audit events, details, filters and statistics. AuditHelper is the shared entry point for other modules.
 
 namespace App\Models;
 use Monolog\Logger;

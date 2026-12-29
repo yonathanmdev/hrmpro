@@ -1,4 +1,5 @@
 <?php
+// Normalize Amharic text for consistent matching and search operations.
 namespace App\Helpers;
 class AmharicNormalizer {
     

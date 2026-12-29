@@ -1,4 +1,4 @@
-<?php 
+<?php /* EmployeeRegistrationController::showEditForm supplies profile fields. employee-edit.js manages input and employee-edit-save sends updates to the controller. */
 use App\Helpers\EthiopianDateHelper; 
 $is_employee_edit_page = true; ?>
 <section class="content">
@@ -14,8 +14,11 @@ $is_employee_edit_page = true; ?>
       </div>
 
       <div class="card-body">
-        <form action="<?= rtrim($_ENV['BASE_URL'], '/') ?>/employee-edit-save" method="POST" enctype="multipart/form-data" id="employee-edit-form">
+        <form action="<?= rtrim($_ENV['BASE_URL'], '/') ?>/employee-edit-save?source=<?= rawurlencode($source) ?>"
+              method="POST" enctype="multipart/form-data" id="employee-edit-form"
+              data-post-max-bytes="<?= $uploadLimits['post'] ?>">
           <input type="hidden" name="uuid" value="<?= htmlspecialchars($employee['uuid'] ?? '') ?>">
+          <input type="hidden" name="original_job_property_id" value="<?= htmlspecialchars($employee['job_property_id'] ?? '') ?>">
 <input type="hidden" name="source" value="<?= htmlspecialchars($source) ?>">         <div class="row">
             <div class="col-md-4">
               <div class="form-group">
@@ -140,23 +143,29 @@ $ethDate = EthiopianDateHelper::toEthCalendar($dateParts[2], $dateParts[1], $dat
 </div>
             <div class="col-md-4">
               <div class="form-group">
-                <label for="date_of_employed">የቅጥር ቀን</label>
-             <?php
-                 
-                 // Split the database date (YYYY-MM-DD)
-$empdateParts = explode('-', $employee['date_of_employed']);
-$empethDate = EthiopianDateHelper::toEthCalendar($empdateParts[2], $empdateParts[1], $empdateParts[0]);
-?>
- <input type="text" 
-       class="ethiopian-date form-control" 
-       name="eth_date_of_employed" 
-       data-rule="past" 
-       data-gregorian="#date_of_employed" 
-       placeholder="ቀን/ወር/ዓ.ም ይምረጡ" 
-       value="<?= EthiopianDateHelper::getMonthName($empethDate['month']) ?> <?= $empethDate['day'] ?> <?= $empethDate['year'] ?>"
-       readonly 
-       style="background-color: #fff; cursor: pointer;">
-                <input type="date" class="d-none"  id="date_of_employed" name="date_of_employed" value="<?= htmlspecialchars($employee['date_of_employed'] ?? '') ?>">
+                <?php
+                $approvedStart = $employee['approved_assignment_start_date'] ?? null;
+                $assignmentDate = $approvedStart ?? $employee['date_of_employed'] ?? '';
+                $displayDate = static function (?string $value): string {
+                    $date = EthiopianDateHelper::parseGregorianDate($value);
+                    if (!$date) {
+                        return '';
+                    }
+                    $eth = EthiopianDateHelper::toEthCalendar($date->format('d'), $date->format('m'), $date->format('Y'));
+                    return EthiopianDateHelper::getMonthName($eth['month']) . ' ' . $eth['day'] . ' ' . $eth['year'];
+                };
+                ?>
+                <label for="eth_date_of_employed"><?= $approvedStart ? 'የአሁኑ መደብ መጀመሪያ ቀን' : 'የቅጥር ቀን' ?></label>
+                <input type="text" id="eth_date_of_employed" name="eth_date_of_employed"
+                       class="form-control<?= $approvedStart ? '' : ' ethiopian-date' ?>"
+                       data-rule="past" data-gregorian="#date_of_employed" placeholder="ቀን/ወር/ዓ.ም ይምረጡ"
+                       value="<?= htmlspecialchars($displayDate($assignmentDate)) ?>" readonly
+                       <?php if (!$approvedStart): ?>style="background-color: #fff; cursor: pointer;"<?php endif; ?>>
+                <input type="date" class="d-none" id="date_of_employed" name="date_of_employed"
+                       value="<?= htmlspecialchars($assignmentDate) ?>" <?= $approvedStart ? 'readonly' : '' ?>>
+                <?php if ($approvedStart): ?>
+                  <small class="form-text text-muted">የመጀመሪያ ቅጥር ቀን <?= htmlspecialchars($displayDate($employee['original_hire_date'] ?? $employee['date_of_employed'] ?? null)) ?></small>
+                <?php endif; ?>
               </div>
             </div>
           </div>
@@ -291,11 +300,13 @@ $empethDate = EthiopianDateHelper::toEthCalendar($empdateParts[2], $empdateParts
     <div class="form-group">
         <label for="edit_guarantor_letter">የተያዥ ደብዳቤ</label>
         <input type="file" class="form-control-file" id="edit_guarantor_letter" name="guarantor_letter"
+               data-rule-filesize="<?= $uploadLimits['guarantor_letter'] ?>"
                accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png">
+        <small class="form-text text-muted">ከፍተኛ መጠን: <?= $uploadLimits['guarantor_letter'] / 1024 / 1024 ?> MB</small>
 
         <?php if (!empty($guarantor['guarantor_letter'])): ?>
             <small class="form-text text-muted">አሁን ያለው ፋይል:
-                <a href="<?= rtrim($_ENV['BASE_URL'], '/') ?>?action=serve-file&file=<?= urlencode($guarantor['guarantor_letter']) ?>&type=document"
+                <a href="<?= rtrim($_ENV['BASE_URL'], '/') ?>/serve-file?file=<?= urlencode($guarantor['guarantor_letter']) ?>&type=document"
                    target="_blank">ተመልከት</a>
             </small>
             <small class="form-text text-muted">አዲስ ፋይል ካልመረጡ ያለው ይቆያል።</small>
@@ -310,20 +321,26 @@ $empethDate = EthiopianDateHelper::toEthCalendar($empdateParts[2], $empdateParts
             <div class="col-md-4">
               <div class="form-group">
                 <label for="employee_image">ፎቶ</label>
-                <input type="file" class="form-control-file" id="employee_image" name="employee_image" accept="image/*">
+                <input type="file" class="form-control-file" id="employee_image" name="employee_image"
+                       data-rule-filesize="<?= $uploadLimits['employee_image'] ?>"
+                       accept="image/jpeg,image/png,.jpg,.jpeg,.png">
+                <small class="form-text text-muted">ከፍተኛ መጠን: <?= $uploadLimits['employee_image'] / 1024 / 1024 ?> MB</small>
                 <?php if (!empty($employee['employee_image'])): ?>
                   <small class="form-text text-muted">አሁን የሆነ ፎቶ: 
-                    <a href="<?= rtrim($_ENV['BASE_URL'], '/') ?>?action=serve-file&file=<?= htmlspecialchars($employee['employee_image']) ?>&type=image" target="_blank">ተመልክት</a></small>
+                    <a href="<?= rtrim($_ENV['BASE_URL'], '/') ?>/serve-file?file=<?= urlencode($employee['employee_image']) ?>&type=image" target="_blank">ተመልክት</a></small>
                   <?php endif; ?>
               </div>
             </div>
             <div class="col-md-4">
               <div class="form-group">
                 <label for="employee_file201">የት/ት ማስረጃ እና ሌሎች</label>
-                <input type="file" class="form-control-file" id="employee_file201" name="employee_file201">
+                <input type="file" class="form-control-file" id="employee_file201" name="employee_file201"
+                       data-rule-filesize="<?= $uploadLimits['employee_file201'] ?>"
+                       accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png">
+                <small class="form-text text-muted">ከፍተኛ መጠን: <?= $uploadLimits['employee_file201'] / 1024 / 1024 ?> MB</small>
                 <?php if (!empty($employee['employee_file201'])): ?>
           <small class="form-text text-muted"> አሁን የሆነ ፋይል:
-          <a href="<?= rtrim($_ENV['BASE_URL'], '/') ?>?action=serve-file&file=<?= htmlspecialchars($employee['employee_file201']) ?>&type=document" target="_blank">ተመልክት</a>
+          <a href="<?= rtrim($_ENV['BASE_URL'], '/') ?>/serve-file?file=<?= urlencode($employee['employee_file201']) ?>&type=document" target="_blank">ተመልክት</a>
           </small>
           <?php endif; ?>
               </div>
@@ -367,8 +384,8 @@ $empethDate = EthiopianDateHelper::toEthCalendar($empdateParts[2], $empdateParts
                 <p class="mb-0">ወደ: <strong id="job-confirm-to"></strong></p>
             </div>
             <div class="modal-footer py-2">
-                <button type="button" class="btn btn-sm btn-secondary" data-dismiss="modal">ይቅር</button>
-                <button type="button" class="btn btn-sm btn-primary" id="jobConfirmYes">አዎ፣ ቀይር</button>
+                <button type="button" class="btn btn-sm btn-secondary" data-dismiss="modal"><i class="fas fa-times mr-1" aria-hidden="true"></i> ይቅር</button>
+                <button type="button" class="btn btn-sm btn-primary" id="jobConfirmYes"><i class="fas fa-check mr-1" aria-hidden="true"></i> አዎ፣ ቀይር</button>
             </div>
         </div>
     </div>

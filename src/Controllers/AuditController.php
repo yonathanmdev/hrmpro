@@ -1,4 +1,5 @@
 <?php
+// Audit log screen, filtered JSON, statistics and exports. AuditHelper calls AuditLog, and views/audit-logs.php presents the results.
 
 namespace App\Controllers;
 
@@ -22,6 +23,7 @@ class AuditController extends BaseController
     //  HTML page — just renders the Blade/PHP view; JS fetches all data via API
     // =========================================================================
 
+    // HTTP route /audit-logs (registered in the router).
     public function index(): void
     {
         AuthHelper::checkRole(['system_admin']);
@@ -35,6 +37,7 @@ class AuditController extends BaseController
     //  JSON — paginated table data
     // =========================================================================
 
+    // HTTP route /audit-logs-data (registered in the router).
     public function data(): void
     {
         AuthHelper::checkRole(['system_admin']);
@@ -65,6 +68,7 @@ class AuditController extends BaseController
     //  JSON — stat cards + filter-dropdown options
     // =========================================================================
 
+    // HTTP route /audit-logs-stats (registered in the router).
     public function stats(): void
     {
         AuthHelper::checkRole(['system_admin']);
@@ -83,6 +87,7 @@ class AuditController extends BaseController
     //  JSON — single entry (detail panel)
     // =========================================================================
 
+    // HTTP route /audit-logs-show (registered in the router).
     public function show($params=[]): void
     {
         AuthHelper::checkRole(['system_admin']);
@@ -107,6 +112,7 @@ class AuditController extends BaseController
     //  CSV export — streamed, chunked so memory stays flat
     // =========================================================================
 
+    // HTTP route /audit-logs-export (registered in the router).
     public function export(): void
     {
         AuthHelper::checkRole(['system_admin']);

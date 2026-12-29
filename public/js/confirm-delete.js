@@ -1,3 +1,4 @@
+// Shared confirmation dialogs for protected delete/purge actions. Individual modules supply the route and callback.
 // ============================================================
 // UNIVERSAL DELETE/PURGE MODAL — use confirmDelete() anywhere
 // ============================================================

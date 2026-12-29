@@ -1,3 +1,4 @@
+// Handle account edits/deletion controls for register-user.php; routes resolve to UserController.
 $(document).ready(function () {
 
     $(document).on("click", ".edit-user", function () {
@@ -5,7 +6,7 @@ $(document).ready(function () {
         const id = $(this).data("id");
 
 
-       fetch(`${BASE_URL}/edit-user?id=${id}`)
+       fetch(`${BASE_URL}/edit-user?id=${id}`, { hrmLoading: true })
             .then(res => res.json())
             .then(data => {
 

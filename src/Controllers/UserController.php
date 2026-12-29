@@ -1,15 +1,20 @@
 <?php
+// User registration, editing, deletion, restoration and administrator-triggered password reset. User/PasswordResetModel store account data; MailHelper and SmsHelper send reset information.
 namespace App\Controllers;
 use App\Models\Organization;
 use App\Models\Branch;
 use App\Models\User;
 use App\Models\Director;
+use App\Models\PasswordResetModel;
 use App\Helpers\AuthHelper;
+use App\Helpers\MailHelper;
+use App\Helpers\SmsHelper;
 use Ramsey\Uuid\Uuid;
 
 // 1. BaseControllerን እንዲወርስ እናደርጋለን
 class UserController extends BaseController {
     
+  // HTTP route /register-user (registered in the router).
   public function showRegisterForm() {
     AuthHelper::checkRole(['system_admin', 'org_admin']);
 
@@ -43,6 +48,7 @@ class UserController extends BaseController {
     ]);
 }
 
+   // HTTP route /register-process (registered in the router).
    public function handleRegistration() {
     AuthHelper::checkRole(['system_admin', 'org_admin']);
 
@@ -204,6 +210,7 @@ if (!\App\Helpers\SmsHelper::normalize($phone)) {
     }
 }
 
+// HTTP route /edit-user (registered in the router).
 public function getUserById()
 {
      AuthHelper::checkRole(['system_admin', 'org_admin']);
@@ -234,6 +241,7 @@ public function getUserById()
         ]);
     }
 }
+// HTTP route /edit-user-process (registered in the router).
 public function handleUpdateUser()
 {
     AuthHelper::checkRole(['system_admin', 'org_admin']);
@@ -295,17 +303,23 @@ public function handleUpdateUser()
     exit();
 }
 // in UserController, alongside showRegisterForm()
+// HTTP route /admin-reset-password (registered in the router).
 public function adminSendResetLink() {
     AuthHelper::checkRole(['system_admin', 'org_admin']);
 
     header('Content-Type: application/json');
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+        http_response_code(405);
+        echo json_encode(['status' => 'error', 'message' => 'የተሳሳተ ጥያቄ ነው።']);
+        return;
+    }
 
     $input       = json_decode(file_get_contents('php://input'), true) ?? [];
     $userId      = $input['user_id'] ?? null;
     $channel     = $input['channel'] ?? 'email';
     $requestedBy = $_SESSION['user']['id'] ?? null;
 
-    if (empty($userId)) {
+    if (!is_string($userId) || !Uuid::isValid($userId)) {
         echo json_encode(['status' => 'error', 'message' => 'User ID is required.']);
         exit();
     }
@@ -316,18 +330,18 @@ public function adminSendResetLink() {
     }
 
     $userModel = new User($this->db);
-    $user = $userModel->findById($userId);
+    $user = $userModel->findPasswordResetTarget($userId, $_SESSION['user']);
 
     if (!$user) {
         echo json_encode(['status' => 'error', 'message' => 'User not found.']);
         exit();
     }
 
-    $resetModel = new \App\Models\PasswordResetModel($this->db);
+    $resetModel = new PasswordResetModel($this->db);
 
     if ($channel === 'sms') {
         // ---------- SMS: 6-digit code ----------
-        if (empty($user['phone']) || !\App\Helpers\SmsHelper::normalize($user['phone'])) {
+        if (empty($user['phone']) || !SmsHelper::normalize($user['phone'])) {
             echo json_encode(['status' => 'error', 'message' => 'ተጠቃሚው ትክክለኛ ስልክ ቁጥር የለውም።']);
             exit();
         }
@@ -357,16 +371,16 @@ public function adminSendResetLink() {
         }
 
         $id = Uuid::uuid4()->toString();
-        $resetModel->invalidateForUser($user['id']);
-
         $rawToken  = bin2hex(random_bytes(32));
         $tokenHash = hash('sha256', $rawToken);
-        $resetModel->create($id, $user['id'], $tokenHash, $requestedBy);
-
-        $resetLink = rtrim($_ENV['APP_URL'], '/') . "/reset-password?token={$rawToken}&id={$id}";
+        $resetLink = rtrim($_ENV['APP_URL'] ?? '', '/') . "/reset-password?token={$rawToken}&id={$id}";
         $fullName  = trim($user['first_name'] . ' ' . $user['father_name']);
 
-        $sent    = \App\Helpers\MailHelper::sendResetLink($user['email'], $fullName, $resetLink);
+        $sent = filter_var($resetLink, FILTER_VALIDATE_URL) !== false && $this->deliverReset(
+            $resetModel, $user['id'], $id,
+            static fn (): bool => $resetModel->create($id, $user['id'], $tokenHash, $requestedBy)
+                && MailHelper::sendResetLink($user['email'], $fullName, $resetLink)
+        );
         $okMsg   = 'ማስፈንጠሪያ ወደ ተጠቃሚው ኢሜይል ተልኳል።';
         $failMsg = 'ኢሜይል መላክ አልተሳካም።';
     }
@@ -378,6 +392,7 @@ public function adminSendResetLink() {
 }
 
 
+// HTTP route /delete-user-process (registered in the router).
 public function delete(): void
 {
     AuthHelper::checkRole(['system_admin', 'org_admin']);
@@ -474,6 +489,7 @@ if($user['role'] === 'org_admin') {
         echo json_encode(['status' => 'error', 'message' => 'ስህተት ተፈጥሯል፤ እባክዎ በድጋሚ ይሞክሩ።']);
     }
 }
+// HTTP route /deleted-users (registered in the router).
 public function showDeletedLists() {
      AuthHelper::checkRole(['system_admin', 'org_admin']);
 
@@ -486,6 +502,7 @@ public function showDeletedLists() {
     ]);
    
 }
+ // HTTP route /restore-user (registered in the router).
  public function restore(): void
 {
     AuthHelper::checkRole(['system_admin', 'org_admin']);
@@ -541,6 +558,7 @@ public function showDeletedLists() {
     // ============================================================
     // PURGE (permanent delete)
     // ============================================================
+  // HTTP route /purge-user (registered in the router).
   public function purge(): void
 {
     AuthHelper::checkRole(['system_admin', 'org_admin']);
@@ -627,29 +645,50 @@ public function showDeletedLists() {
     ?string $requestedBy,
    string $intro = 'Your password reset code is'
 ): bool {
-    if (empty($_ENV['APP_KEY']) || !\App\Helpers\SmsHelper::normalize($phone)) {
+    if (empty($_ENV['APP_KEY']) || !SmsHelper::normalize($phone)) {
         return false;
     }
 
-    $resetModel = new \App\Models\PasswordResetModel($this->db);
-    $resetModel->invalidateForUser($userId);
+    $resetModel = new PasswordResetModel($this->db);
 
     $id      = Uuid::uuid4()->toString();
     $otp     = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
     $otpHash = hash_hmac('sha256', $otp, $_ENV['APP_KEY']);
     $dummy   = hash('sha256', bin2hex(random_bytes(32)));
 
-    $resetModel->createOtp($id, $userId, $dummy, $otpHash, $requestedBy);
-
-   $message = "HRM: {$intro} {$otp} (valid 10 min). Do not share it.\n"
+   $message = "HRM: {$intro} {$otp} (valid 1 hour). Do not share it.\n"
          . "Username: {$email}\n"
-         . rtrim($_ENV['APP_URL'], '/') . "/reset-by-sms";
+         . rtrim($_ENV['APP_URL'] ?? '', '/') . "/reset-by-sms";
 
-    $sent = \App\Helpers\SmsHelper::send($phone, $message);
+    return $this->deliverReset($resetModel, $userId, $id,
+        static fn (): bool => $resetModel->createOtp($id, $userId, $dummy, $otpHash, $requestedBy)
+            && SmsHelper::send($phone, $message)
+    );
+}
 
-    if (!$sent) {
-        $resetModel->invalidateForUser($userId);
+// Send a generated password-reset link or OTP through the selected delivery helper.
+private function deliverReset(PasswordResetModel $model, string $userId, string $id, callable $send): bool
+{
+    try {
+        $this->db->beginTransaction();
+        if (!$model->lockActiveUser($userId)) {
+            $this->db->rollBack();
+            return false;
+        }
+        $sent = $send();
+        if ($sent) {
+            $model->invalidateOtherRequests($userId, $id);
+        } else {
+            $model->markUsed($id);
+        }
+        $this->db->commit();
+        return $sent;
+    } catch (\Throwable $error) {
+        if ($this->db->inTransaction()) {
+            $this->db->rollBack();
+        }
+        error_log('Could not issue password reset: ' . $error->getMessage());
+        return false;
     }
-    return $sent;
 }
 }
