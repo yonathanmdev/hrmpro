@@ -5,6 +5,7 @@ namespace App\Controllers;
 
 use App\Helpers\AuditHelper;
 use App\Helpers\AuthHelper;
+use App\Models\Branch;
 use App\Models\EmployeeArchiveHistory;
 use App\Models\EmployeeSalary;
 use App\Models\WarrantyModel;
@@ -178,7 +179,7 @@ class WarrantyController extends BaseController
         // Warranty letters use the salary effective today or the salary preserved in the employee archive.
         $salary = $archived ? EmployeeSalary::fromSnapshot($archived) : (new EmployeeSalary($this->db))->breakdown($employee);
         $data['employee'] = array_replace($employee, $salary);
-        return $data + ['title' => 'የዋስትና ደብዳቤ'];
+        return $data + ['title' => 'የዋስትና ደብዳቤ', 'letterhead' => $data['branch']];
     }
 
     private function recordData(string $id, ?string $employeeId = null): ?array
@@ -196,7 +197,7 @@ class WarrantyController extends BaseController
         if (!$employee) {
             return null;
         }
-        $branch = $model->getBranch($organization, $branchId) ?: [];
+        $branch = (new Branch($this->db))->letterhead($organization, $branchId);
         $user = $_SESSION['user'];
         return compact('warranty', 'employee', 'branch', 'user');
     }

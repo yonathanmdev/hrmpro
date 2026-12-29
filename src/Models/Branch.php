@@ -5,14 +5,16 @@ namespace App\Models;
 use PDO;
 
 class Branch {
+    public const HEADER_STYLES = ['iso', 'regional'];
+
     private $db;
     public function __construct($db) { 
         $this->db = $db;
          }
 
     public function insertBranch($data) {
-        $sql = "INSERT INTO branches (id, organization_id, parent_id, name, alt_name, phone_number, postal_code, level, logo_url, registered_by) 
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+        $sql = "INSERT INTO branches (id, organization_id, parent_id, name, alt_name, phone_number, postal_code, level, logo_url, registered_by, letter_header_style)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
         $stmt = $this->db->prepare($sql);
         return $stmt->execute([
             $data['id'], 
@@ -24,8 +26,8 @@ class Branch {
             $data['postal_code'],
             $data['level'], 
             $data['logo_url'], 
-            $data['registered_by']
-            
+            $data['registered_by'],
+            $data['letter_header_style'] ?? 'iso'
         ]);
     }
 /**
@@ -62,6 +64,22 @@ public function getMainOfficeId($orgId) {
         return false;
     }
 }
+    // Use fresh branch details so header changes apply to users already signed in.
+    public function letterhead(string $organizationId, string $branchId): array
+    {
+        $stmt = $this->db->prepare("SELECT * FROM branches
+            WHERE organization_id = ? AND id = ? AND status = 'active' LIMIT 1");
+        $stmt->execute([$organizationId, $branchId]);
+        return $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
+    }
+
+    public function setHeaderStyle(string $organizationId, string $branchId, string $style): void
+    {
+        $stmt = $this->db->prepare("UPDATE branches SET letter_header_style = ?
+            WHERE organization_id = ? AND id = ? AND status = 'active'");
+        $stmt->execute([$style, $organizationId, $branchId]);
+    }
+
 public function getBranchById($branchId) {
     $sql = "SELECT name, alt_name, phone_number, postal_code, level, logo_url FROM branches WHERE id = ? LIMIT 1";
     try {
@@ -84,8 +102,9 @@ public function isSubBranchOf($branchId, $parentBranchId) {
     ]);
     return $stmt->fetchColumn() !== false;
 }
-public function updateBranch($id, $name, $alt_name, $logo_url, $phone_number, $postal_code) {
-        $sql = "UPDATE branches SET name = ?, logo_url = ?, alt_name = ?, phone_number = ?, postal_code = ? WHERE id = ? AND status = 'active'";
+public function updateBranch($id, $name, $alt_name, $logo_url, $phone_number, $postal_code, string $headerStyle, string $organizationId) {
+        $sql = "UPDATE branches SET name = ?, logo_url = COALESCE(?, logo_url), alt_name = ?, phone_number = ?, postal_code = ?,
+                letter_header_style = ? WHERE id = ? AND organization_id = ? AND status = 'active'";
         
         try {
             $stmt = $this->db->prepare($sql);
@@ -95,7 +114,9 @@ public function updateBranch($id, $name, $alt_name, $logo_url, $phone_number, $p
                 $alt_name,
                 $phone_number,
                 $postal_code,
-                $id
+                $headerStyle,
+                $id,
+                $organizationId
             ]);
         } catch (\PDOException $e) {
             throw $e;
@@ -415,8 +436,8 @@ public function restoreFromArchive(string $originalId, string $restoredBy): arra
 
         // 2. ረዳት ፈንክሽን (ለ INSERT ስራ ድግግሞሽን ለመቀነስ)
         $branchQuery = "
-            INSERT INTO branches (id, organization_id, parent_id, name, level, status, registered_by, created_at, updated_at, deleted_at, deletion_source) 
-            VALUES (?, ?, ?, ?, ?, 'active', ?, ?, NOW(), NULL, NULL)
+            INSERT INTO branches (id, organization_id, parent_id, name, alt_name, logo_url, letter_header_style, level, status, registered_by, created_at, updated_at, deleted_at, deletion_source)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, NOW(), NULL, NULL)
             ON DUPLICATE KEY UPDATE status = 'active', deleted_at = NULL, deletion_source = NULL, updated_at = NOW()
         ";
 
@@ -424,7 +445,8 @@ public function restoreFromArchive(string $originalId, string $restoredBy): arra
         $stmt = $this->db->prepare($branchQuery);
         $stmt->execute([
             $mainBranch['id'], $mainBranch['organization_id'], $mainBranch['parent_id'], 
-            $mainBranch['name'], $mainBranch['level'], $mainBranch['registered_by'], $mainBranch['created_at']
+            $mainBranch['name'], $mainBranch['alt_name'] ?? '', $mainBranch['logo_url'] ?? '', $mainBranch['letter_header_style'] ?? 'iso',
+            $mainBranch['level'], $mainBranch['registered_by'], $mainBranch['created_at']
         ]);
 
         // 4. ንዑስ ቅርንጫፎችን መመለስ
@@ -432,7 +454,8 @@ public function restoreFromArchive(string $originalId, string $restoredBy): arra
             $stmt = $this->db->prepare($branchQuery);
             $stmt->execute([
                 $sub['id'], $sub['organization_id'], $sub['parent_id'], 
-                $sub['name'], $sub['level'], $sub['registered_by'], $sub['created_at']
+                $sub['name'], $sub['alt_name'] ?? '', $sub['logo_url'] ?? '', $sub['letter_header_style'] ?? 'iso',
+                $sub['level'], $sub['registered_by'], $sub['created_at']
             ]);
         }
 

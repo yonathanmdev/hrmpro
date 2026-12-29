@@ -11,33 +11,78 @@ use \App\Traits\FileUploadTrait;
 class OrgController extends BaseController {
      use FileUploadTrait;
    // HTTP routes /register-organization, /register-branch (registered in the router).
-   public function showRegisterForm() {
-     AuthHelper::checkRole(['system_admin', 'org_admin']);
-    $organizations =[];
-    if ($_SESSION['user']['role'] === 'system_admin') {
-        $organizations = (new Organization($this->db))->getAll();
-        $this->render('register-organization', [
-        'title' => 'ድርጅት መመዝገቢያ',
-        'organizations' => $organizations
-    ]);
-    }
-    else {
-      $myBranchId = $_SESSION['user']['branch_id'];
-    // 2. ሞዴሉን መጥራት
-    $branchModel = new Branch($this->db);
-    $organizations = $branchModel->getImmediateSubBranches($myBranchId);
+    public function showRegisterForm(): void
+    {
+        AuthHelper::checkRole(['system_admin', 'org_admin']);
+        $csrfToken = $_SESSION['organization_csrf'] ??= bin2hex(random_bytes(32));
+        if ($_SESSION['user']['role'] === 'system_admin') {
+            $this->render('register-organization', [
+                'title' => 'ድርጅት መመዝገቢያ',
+                'csrfToken' => $csrfToken,
+                'organizations' => (new Organization($this->db))->getAll(),
+            ]);
+            return;
+        }
 
-    $this->render('register-branch', [
-        'title' => 'ቅርንጫፍ መመዝገቢያ',
-        'organizations' => $organizations
-    ]);
+        $branchModel = new Branch($this->db);
+        $this->render('register-branch', [
+            'title' => 'ቅርንጫፍ መመዝገቢያ',
+            'csrfToken' => $csrfToken,
+            'currentBranch' => $this->currentBranch(),
+            'organizations' => $branchModel->getImmediateSubBranches($_SESSION['user']['branch_id']),
+        ]);
     }
-   }
+
+    private function currentBranch(): array
+    {
+        $user = $_SESSION['user'];
+        return (new Branch($this->db))->letterhead($user['organization_id'] ?? '', $user['branch_id'] ?? '');
+    }
+
+    private function postedHeaderStyle(): ?string
+    {
+        $token = $_POST['csrf_token'] ?? null;
+        $style = $_POST['letter_header_style'] ?? null;
+        if (!is_string($token) || !isset($_SESSION['organization_csrf'])
+            || !hash_equals($_SESSION['organization_csrf'], $token)
+            || !in_array($style, Branch::HEADER_STYLES, true)) {
+            return null;
+        }
+        return $style;
+    }
+
+    // A branch administrator can change their own style without editing the branch record.
+    public function updateLetterHeader(): void
+    {
+        AuthHelper::checkRole(['org_admin']);
+        $style = $this->postedHeaderStyle();
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !$style || !($branch = $this->currentBranch())) {
+            http_response_code(403);
+            return;
+        }
+        try {
+            (new Branch($this->db))->setHeaderStyle($branch['organization_id'], $branch['id'], $style);
+            \App\Helpers\AuditHelper::log('branch_updated', 'branch', $branch['id'],
+                ['letter_header_style' => $branch['letter_header_style'] ?? 'iso'],
+                ['letter_header_style' => $style]);
+            $_SESSION['success'] = 'የቅርንጫፉ የደብዳቤ ራስጌ ተቀምጧል።';
+        } catch (\PDOException $e) {
+            error_log('Letter header update: ' . $e->getMessage());
+            $_SESSION['error'] = 'የደብዳቤ ራስጌውን ማስቀመጥ አልተቻለም።';
+        }
+        header('Location: ' . rtrim($_ENV['BASE_URL'], '/') . '/register-branch');
+    }
 
     // HTTP route /register-organization-process (registered in the router).
     public function handleRegistration() {
         AuthHelper::checkRole(['system_admin']);
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        $headerStyle = $this->postedHeaderStyle();
+        if (!$headerStyle) {
+            $_SESSION['error'] = 'ገጹን አድሰው የደብዳቤ ራስጌ ዓይነት ይምረጡ።';
+            header('Location: ' . rtrim($_ENV['BASE_URL'], '/') . '/register-organization');
+            exit();
+        }
         
         // 1. ዳታውን መቀበል
         $orgName = isset($_POST['org_name']) ? trim($_POST['org_name']) : '';
@@ -100,13 +145,14 @@ if (!$imageName) {
 
         try {
             // 4. ሞዴሉን መጥራት (ይህ ድርጅቱን እና Main Officeን በአንድ ላይ ይመዘግባል)
-            $result = $orgModel->create($id, $orgName, $orgDescription, $registeredBy, $orgAlternateName, $imageName, $postal_code, $phone_number);
+            $result = $orgModel->create($id, $orgName, $orgDescription, $registeredBy, $orgAlternateName, $imageName, $postal_code, $phone_number, $headerStyle);
 
             if ($result) {
                 // Log organization creation
                 \App\Helpers\AuditHelper::log('organization_created', 'organization', $id, null, [
                     'name' => $orgName,
                     'description' => $orgDescription,
+                    'letter_header_style' => $headerStyle,
                     'postal_code' => $postal_code,
                     'phone_number' => $phone_number,
                     'registered_by' => $registeredBy
@@ -139,12 +185,17 @@ if (!$imageName) {
     
 // HTTP route /update-organization-process (registered in the router).
 public function handleEditOrganization() {
-    AuthHelper::checkRole(['system_admin', 'org_admin']);
+    AuthHelper::checkRole(['system_admin']);
     header('Content-Type: application/json');
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $orgId            = isset($_POST['id'])                 ? trim($_POST['id'])                 : '';
         $branchId         = isset($_POST['branch_id'])          ? trim($_POST['branch_id'])          : '';
+        $headerStyle = $this->postedHeaderStyle();
+        if (!$headerStyle) {
+            echo json_encode(['status' => 'error', 'message' => 'ገጹን አድሰው የደብዳቤ ራስጌ ዓይነት ይምረጡ።']);
+            exit();
+        }
         $orgName          = isset($_POST['org_name'])           ? trim($_POST['org_name'])           : '';
         $orgAlternateName = isset($_POST['org_alternate_name']) ? trim($_POST['org_alternate_name']) : '';
         $orgDescription   = isset($_POST['org_description'])    ? trim($_POST['org_description'])    : '';
@@ -166,6 +217,14 @@ if (!preg_match('/^\d{1,6}$/', $postal_code)) {
     exit();
 }
 // ─────────────────────────────────────────────────────────────────────────
+        $orgModel = new Organization($this->db);
+        $mainOffice = (new Branch($this->db))->letterhead($orgId, $branchId);
+        $oldData = $orgModel->findById($orgId);
+        if (!$oldData || $oldData['status'] !== 'active' || (int) ($mainOffice['level'] ?? 0) !== 1) {
+            echo json_encode(['status' => 'error', 'message' => 'የተቋሙ ዋና መሥሪያ ቤት አልተገኘም።']);
+            exit();
+        }
+        $oldData['letter_header_style'] = $mainOffice['letter_header_style'] ?? 'iso';
         // ── Logo handling ─────────────────────────────────────────────────────
         // A file was actually chosen by the user
         $fileSubmitted = isset($_FILES['logo']) && $_FILES['logo']['error'] !== UPLOAD_ERR_NO_FILE;
@@ -186,22 +245,18 @@ if (!preg_match('/^\d{1,6}$/', $postal_code)) {
         }
         // ─────────────────────────────────────────────────────────────────────
 
-        $orgModel = new Organization($this->db);
-
         try {
-            $oldData = $orgModel->findById($orgId);
-
             // Pass null for $imageName so updateOrganization keeps the current logo
             $result = $orgModel->updateOrganization(
                 $orgId, $branchId, $orgName, $orgDescription,
-                $orgAlternateName, $imageName, $phone_number, $postal_code
+                $orgAlternateName, $imageName, $phone_number, $postal_code, $headerStyle
             );
 
             if ($result) {
                 \App\Helpers\AuditHelper::log(
                     'organization_updated', 'organization', $orgId,
                     $oldData,
-                    ['name' => $orgName, 'organization_type' => $orgDescription]
+                    ['name' => $orgName, 'organization_type' => $orgDescription, 'letter_header_style' => $headerStyle]
                 );
                 echo json_encode(['status' => 'success', 'message' => 'ድርጅቱ በተሳካ ሁኔታ ተሻሽሏል!']);
             } else {
@@ -232,7 +287,13 @@ public function handleBranchRegistration() {
         $phone_number = isset($_POST['branch_phone_number']) ? trim($_POST['branch_phone_number']) : '';
         $postal_code = isset($_POST['branch_postal_code']) ? trim($_POST['branch_postal_code']) : '';
         $branchModel =  new Branch($this->db);
-        $branchLevel = $branchModel->getBranchById($_SESSION['user']['branch_id']);
+        $headerStyle = $this->postedHeaderStyle();
+        if (!$headerStyle) {
+            $_SESSION['error'] = 'ገጹን አድሰው የደብዳቤ ራስጌ ዓይነት ይምረጡ።';
+            header('Location: ' . rtrim($_ENV['BASE_URL'], '/') . '/register-branch');
+            exit();
+        }
+        $branchLevel = $this->currentBranch();
         if (!$branchLevel || !isset($branchLevel['level'])) {
             $_SESSION['error'] = "የቅርንጫፍ መረጃ አልተገኘም!";
             header("Location: " . $_ENV['BASE_URL'] . "/register-branch");
@@ -296,6 +357,7 @@ if (!$imageName) {
                 'postal_code' => $postal_code,
                 'level' => $level,
                 'logo_url' => $imageName,
+                'letter_header_style' => $headerStyle,
                 'registered_by' => $registeredBy
             ]);
 
@@ -308,6 +370,7 @@ if (!$imageName) {
                     'alt_name' => $orgAlternateName,
                     'level' => $level,
                     'logo_url' => $imageName,
+                    'letter_header_style' => $headerStyle,
                     'registered_by' => $registeredBy
                 ]);
 
@@ -334,14 +397,20 @@ public function handleEditBranch() {
     header('Content-Type: application/json');
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {        
-        $orgId = isset($_POST['id']) ? trim($_POST['id']) : '';
-        $orgName = isset($_POST['branch_name']) ? trim($_POST['branch_name']) : '';
+        $branchId = isset($_POST['id']) ? trim($_POST['id']) : '';
+        $branchName = isset($_POST['branch_name']) ? trim($_POST['branch_name']) : '';
         $orgAlternateName = isset($_POST['branch_alternate_name']) ? trim($_POST['branch_alternate_name']) : '';
         $phone_number = isset($_POST['branch_phone_number']) ? trim($_POST['branch_phone_number']) : '';
         $postal_code = isset($_POST['branch_postal_code']) ? trim($_POST['branch_postal_code']) : '';
-        $existingLogoUrl = isset($_POST['existing_logo_url']) ? trim($_POST['existing_logo_url']) : '';
+        $headerStyle = $this->postedHeaderStyle();
+        $branchModel = new Branch($this->db);
+        $oldData = $branchModel->letterhead($_SESSION['user']['organization_id'] ?? '', $branchId);
+        if (!$headerStyle || empty($oldData['parent_id']) || $oldData['parent_id'] !== ($_SESSION['user']['branch_id'] ?? null)) {
+            echo json_encode(['status' => 'error', 'message' => 'የቅርንጫፉን መረጃና የደብዳቤ ራስጌ ምርጫ ያረጋግጡ።']);
+            exit();
+        }
 
-        if (empty($orgId) || empty($orgName)) {
+        if (empty($branchId) || empty($branchName)) {
             echo json_encode(['status' => 'error', 'message' => 'እባክዎ የተቋሙን መለያ እና ስም በትክክል ያስገቡ!']);
             exit();
         }
@@ -371,23 +440,17 @@ if (!preg_match('/^\d{1,6}$/', $postal_code)) {
                 echo json_encode(['status' => 'error', 'message' => $errorMessage]);
                 exit();
             }
-        } else {
-            // No new file uploaded, keep the current database image path intact
-            $imageName = $existingLogoUrl;
         }
 
-        $orgModel = new Branch($this->db);
-
         try {
-            // Get old data for logging
-            $oldData = $orgModel->getBranchById($orgId);
-            
-            // Pass the resolved image string to the model layer
-            $result = $orgModel->updateBranch($orgId, $orgName, $orgAlternateName, $imageName, $phone_number, $postal_code);
+            $result = $branchModel->updateBranch(
+                $branchId, $branchName, $orgAlternateName, $imageName,
+                $phone_number, $postal_code, $headerStyle, $oldData['organization_id']
+            );
 
             if ($result) {
                 // Log branch update
-                \App\Helpers\AuditHelper::log('branch_updated', 'branch', $orgId, $oldData, ['name' => $orgName]);
+                \App\Helpers\AuditHelper::log('branch_updated', 'branch', $branchId, $oldData, ['name' => $branchName, 'letter_header_style' => $headerStyle]);
 
                 echo json_encode(['status' => 'success', 'message' => 'ቅርንጫፉ በተሳካ ሁኔታ ተሻሽሏል!']);
                 exit();

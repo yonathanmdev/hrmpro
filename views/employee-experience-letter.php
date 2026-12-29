@@ -107,15 +107,16 @@ foreach ($assignmentExperiences as $experience) {
     $assignmentsByOfficeAndType[$experienceOffice($experience)][$experience['employment_type']][] = [$experience['start_date'], $end];
 }
 $baseUrl = rtrim($_ENV['BASE_URL'] ?? '', '/');
-$logo = $_SESSION['user']['logo_url'] ?? '';
 ?>
 <!DOCTYPE html>
 <html lang="am" dir="ltr"><head>
     <link rel="stylesheet" media="screen" href="<?= htmlspecialchars(rtrim($_ENV['BASE_URL'] ?? '', '/') . '/public/plugins/fontawesome-free/css/all.min.css', ENT_QUOTES, 'UTF-8') ?>">
+    <link rel="stylesheet" href="<?= htmlspecialchars($baseUrl . '/public/css/letter-header.css?v=3') ?>">
+    <script src="<?= htmlspecialchars($baseUrl . '/public/js/letter-reference.js') ?>" defer></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= htmlspecialchars($_SESSION['user']['branch_name']);?> — የሥራ ልምድ</title>
-    <script src="<?= htmlspecialchars($baseUrl . '/public/js/employee-experience-letter.js') ?>" defer></script>
+    <script src="<?= htmlspecialchars($baseUrl . '/public/js/employee-experience-letter.js?v=2') ?>" defer></script>
 
     <style>
         /* ═══════════════════════════════════════
@@ -778,95 +779,12 @@ $logo = $_SESSION['user']['logo_url'] ?? '';
     padding: 20px 32px 0;
 }
 
-.doc-header {
-    width: 100%;
-    border-collapse: collapse;
-    border: 1.5px solid #000;
-    table-layout: fixed;
-    background: #fff;
-}
-
-.doc-header td {
-    border: 1.5px solid #000;
-    padding: 4px 8px;
-    vertical-align: top;
-}
-
-.dh-label {
-    font-family: 'Times New Roman', serif;
-    font-size: 7.5pt;
-    font-weight: 700;
-    color: #000;
-    text-align: left;
-}
-
-/* Column widths: logo | main | issue | page */
-.dh-logo        { width: 24%; text-align: center; vertical-align: middle !important; }
-.dh-institution { width: 46%; }
-.dh-docno       { width: 30%; text-align: center; }
-.dh-issue       { width: 14%; text-align: center; }
-.dh-page        { width: 16%; text-align: center; }
-
-.dh-logo img {
-    width: 100%;
-    height: 19mm;
-    object-fit: contain;
-}
-
-.dh-institution { text-align: center; }
-.dh-name-am {
-    font-family: var(--letter-serif);
-    font-size: 13pt;
-    font-weight: 700;
-    margin-top: 6px;
-    line-height: 1.3;
-}
-.dh-name-en {
-    font-family: 'Times New Roman', serif;
-    font-size: 12pt;
-    font-weight: 700;
-    margin: 8px 0 4px;
-}
-
-.dh-value {
-    font-family: 'Times New Roman', serif;
-    font-size: 11pt;
-    font-weight: 700;
-    margin-top: 8px;
-}
-.dh-docno .dh-value { font-size: 12pt; font-weight: 600; margin-top: 12px; }
-
-.dh-title { text-align: center; }
-.dh-title-text {
-    font-family: var(--letter-serif);
-    font-size: 11pt;
-    font-weight: 700;
-    margin-top: 10px;
-}
-
      /* ══ META ══ */
 .meta-row {
-    display: flex; flex-direction: column; align-items: flex-end;
-    font-size: 9pt; color: #444; margin-bottom: calc(10px * var(--letter-spacing)); text-align: right;
+    font-size: 9pt; color: #444; margin-bottom: calc(10px * var(--letter-spacing));
 }
 .meta-row .ref { font-style: italic; }
 
-.ref-number-field {
-    display: inline-block;
-    width: 110px;              /* fixed so typing doesn't stretch the line */
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    text-align: left;          /* text reads left-to-right inside the fixed box */
-    border-bottom: 1px dotted #444;
-    outline: none;
-    vertical-align: baseline;
-}
-
-.ref-number-field:empty::before {
-    content: attr(data-placeholder);
-    color: #999;
-}
         /* ═══════════════════════════════════════
            EXPERIENCE TABLE
         ═══════════════════════════════════════ */
@@ -1073,7 +991,6 @@ $logo = $_SESSION['user']['logo_url'] ?? '';
         .letter-closing .total-exp-box {
             margin-inline: 32px;
         }
-        .dh-page .dh-value,
         .page-footer-right {
             white-space: nowrap;
         }
@@ -1147,53 +1064,12 @@ $logo = $_SESSION['user']['logo_url'] ?? '';
 <div class="preview-shell" id="letter-preview">
 <div class="page-wrap">
 <!-- ══ PRINT HEADER ══ -->
-<div class="print-header">
-    <table class="doc-header">
-        <tr>
-            <!-- Logo (spans both rows) -->
-            <td class="dh-logo" rowspan="2">
-                <?php if ($logo !== ''): ?>
-                    <img src="<?= htmlspecialchars($baseUrl . '/serve-file?' . http_build_query(['file' => $logo, 'type' => 'image'])) ?>"
-                         alt="Logo">
-                <?php endif; ?>
-            </td>
-
-            <!-- Institution name -->
-            <td class="dh-institution" colspan="2">
-                <div class="dh-label">Institution Name</div>
-                <div class="dh-name-am"><?= htmlspecialchars($_SESSION['user']['branch_name'] ?? '') ?></div>
-                <div class="dh-name-en">
-                    <?= htmlspecialchars(mb_strtoupper($_SESSION['user']['alt_name'] ?? '', 'UTF-8')) ?>
-                </div>
-            </td>
-
-            <!-- Document No. -->
-            <td class="dh-docno" colspan="2">
-                <div class="dh-label">Document No.</div>
-                <div class="dh-value">OF/BH/001</div>
-            </td>
-        </tr>
-        <tr>
-            <!-- Title -->
-            <td class="dh-title" colspan="2">
-                <div class="dh-label">Title</div>
-                <div class="dh-title-text">የሥራ ልምድ ማስረጃ</div>
-            </td>
-
-            <!-- Issue No. -->
-            <td class="dh-issue">
-                <div class="dh-label">Issue No.</div>
-                <div class="dh-value">1</div>
-            </td>
-
-            <!-- Page No. -->
-            <td class="dh-page">
-                <div class="dh-label">Page No.</div>
-                <div class="dh-value" data-letter-page-number></div>
-            </td>
-        </tr>
-    </table>
-</div><!-- /.print-header -->
+<?php
+$letterTitle = 'የሥራ ልምድ ማስረጃ';
+$documentNumber = 'OF/BH/001';
+$pageNumber = ''; // Filled by the experience letter paginator.
+require __DIR__ . '/partials/letter-header.php';
+?>
 
 <div class="letter-body">
 <div class="letter-page-content">
@@ -1204,11 +1080,10 @@ $logo = $_SESSION['user']['logo_url'] ?? '';
     <div class="report-title-band">
 
         <!-- ══ META ROW ══ -->
-       <!-- ══ META ROW ══ -->
 <div class="meta-row">
     <span class="ref">
         ቁጥር:
-        <span class="ref-number-field" contenteditable="plaintext-only" data-placeholder="_____/_____/___"><?= htmlspecialchars($employee['ref_number'] ?? '') ?></span>
+        <span class="ref-number-field" contenteditable="plaintext-only" role="textbox" aria-label="የደብዳቤ ቁጥር" spellcheck="false" data-placeholder="_____/_____/___"><?= htmlspecialchars($employee['ref_number'] ?? '') ?></span>
     </span>
     <span>
         ቀን:

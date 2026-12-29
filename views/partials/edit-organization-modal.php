@@ -5,7 +5,7 @@
       <form 
         id="editOrgForm" 
         method="POST" 
-        action="<?= rtrim($_ENV['BASE_URL'], '/') ?>/update-organization"
+        action="<?= rtrim($_ENV['BASE_URL'], '/') ?>/update-organization-process"
         enctype="multipart/form-data"
       >
 
@@ -116,6 +116,7 @@
               <a id="current_logo_preview" href="#" target="_blank" style="display:none;">ተመልክት</a>
             </small>
           </div>
+          <?php require __DIR__ . '/letter-header-choice.php'; ?>
 
         </div>
 

@@ -21,7 +21,8 @@ $salary = $details['salary'] ?? null;
 $leave = $details['unused_leave_days'] ?? null;
 $effective = EthiopianDateHelper::parseGregorianDate($record['effective_date']);
 $lastDay = $effective?->modify('-1 day')->format('Y-m-d');
-$fontUrl = rtrim($_ENV['BASE_URL'], '/') . '/public/fonts/abyssinica-sil/AbyssinicaSIL-Regular.ttf';
+$baseUrl = rtrim($_ENV['BASE_URL'], '/');
+$fontUrl = $baseUrl . '/public/fonts/abyssinica-sil/AbyssinicaSIL-Regular.ttf';
 $effectiveDateLabel = match (true) {
     $appliedInternal => 'ወደ አዲሱ መደብ የተዛወሩበት ቀን',
     $appliedExternal => 'የመልቀቂያ ቀን',
@@ -47,6 +48,8 @@ $fields = [
 <html lang="am">
 <head>
     <link rel="stylesheet" media="screen" href="<?= htmlspecialchars(rtrim($_ENV['BASE_URL'] ?? '', '/') . '/public/plugins/fontawesome-free/css/all.min.css', ENT_QUOTES, 'UTF-8') ?>">
+    <link rel="stylesheet" href="<?= htmlspecialchars($baseUrl . '/public/css/letter-header.css?v=3') ?>">
+    <script src="<?= htmlspecialchars($baseUrl . '/public/js/letter-reference.js') ?>" defer></script>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= $escape($title) ?></title>
@@ -58,16 +61,13 @@ $fields = [
         @page { size: A4; margin: 14mm 15mm; }
         body { font: 11pt/1.4 'Abyssinica Print', Nyala, sans-serif; color: #202938; background: #f2f4f7; margin: 0; }
         main { max-width: 180mm; margin: 20px auto; padding: 14mm; background: #fff; box-sizing: content-box; }
-        header { border-bottom: 2px solid #28384d; padding-bottom: 8px; margin-bottom: 12px; }
-        header p, h1 { margin: 0; }
-        h1 { font-size: 18pt; margin-top: 3px; }
-        .heading, .reference, .signature { display: flex; justify-content: space-between; gap: 14px; }
-        .document { text-align: right; font-size: 10pt; }
-        .reference { font-size: 9.5pt; margin-bottom: 10px; overflow-wrap: anywhere; }
+        .print-header { margin-bottom: 12px; }
+        h1 { font-size: 15pt; text-align: center; margin: 0 0 10px; }
+        .signature { display: flex; justify-content: space-between; gap: 14px; }
+        .meta-row { font-size: 9.5pt; margin-bottom: 10px; }
         .summary { margin: 0 0 8px; }
-        .context { color: #4b5563; }
-        table { border-collapse: collapse; width: 100%; margin: 8px 0; }
-        th, td { border: 1px solid #c2cad3; padding: 4px 7px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+        .details { border-collapse: collapse; width: 100%; margin: 8px 0; }
+        .details th, .details td { border: 1px solid #c2cad3; padding: 4px 7px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
         th { width: 47%; background: #f4f6f9; font-weight: normal; }
         tr { break-inside: avoid; }
         .signature { align-items: end; margin-top: 20px; }
@@ -75,6 +75,10 @@ $fields = [
         .signature-line { border-top: 1px solid; padding-top: 4px; min-width: 50mm; }
         .print-control { margin-bottom: 12px; }
         button { padding: 5px 12px; font: inherit; cursor: pointer; }
+        @media screen and (max-width: 700px) {
+            main { padding: 6mm; }
+            .signature { flex-wrap: wrap; }
+        }
         @media print {
             body { background: #fff; }
             main { margin: 0; padding: 0; max-width: none; }
@@ -83,21 +87,19 @@ $fields = [
     </style>
 </head>
 <body>
-<main>
+<main class="fluid-letter">
     <button type="button" class="print-control" id="print-separation"><i class="fas fa-print mr-1" aria-hidden="true"></i> አትም</button>
-    <header class="heading">
-        <div>
-            <p><?= $escape($record['organization_name']) ?></p>
-            <p class="context"><?= $escape($record['branch_name']) ?></p>
-            <h1><?= $escape($title) ?></h1>
-        </div>
-        <div class="document">
-            <p>የቅጽ ማጣቀሻ OF/HRD/017</p>
-            <p>እትም 1</p>
-        </div>
-    </header>
-    <div class="reference">
-        <span>ቁጥር <?= $escape($record['id']) ?></span>
+    <?php
+    $letterTitle = $title;
+    $documentNumber = 'OF/HRD/017';
+    $pageNumber = '1';
+    require __DIR__ . '/partials/letter-header.php';
+    ?>
+    <?php if ($regional): ?>
+        <h1><?= $escape($title) ?></h1>
+    <?php endif; ?>
+    <div class="meta-row">
+        <span>ቁጥር: <span class="ref-number-field" contenteditable="plaintext-only" role="textbox" aria-label="የደብዳቤ ቁጥር" spellcheck="false" data-placeholder="_____/_____/___"></span></span>
         <span>ቀን <?= $escape($formatDate($record['decision_date'] ?? $record['registered_date'])) ?></span>
     </div>
 
@@ -118,7 +120,7 @@ $fields = [
         <p class="summary">የጥያቄው ሁኔታ <strong><?= $escape($statuses[$status] ?? $status) ?></strong></p>
     <?php endif; ?>
 
-    <table aria-label="የሠራተኛው መረጃ">
+    <table class="details" aria-label="የሠራተኛው መረጃ">
         <tbody>
         <?php foreach ($fields as $index => $value): ?>
             <tr><th scope="row"><?= $escape($index) ?></th><td><?= $escape($display($value)) ?></td></tr>

@@ -4,6 +4,7 @@ namespace App\Controllers;
 use App\Helpers\AuthHelper;
 use App\Helpers\EthiopianDateHelper; 
 use App\Models\ExperienceModel;
+use App\Models\Branch;
 use App\Models\User;
 use App\Models\EmployeeRegistration;
 use App\Models\EmployeeArchiveHistory;
@@ -67,6 +68,7 @@ public function showExperienceLetter($params = []){
     }
     $this->renderPrintable('employee-experience-letter', [
         'title'          => 'የስራ ልምድ ደብዳቤ',
+        'letterhead'     => (new Branch($this->db))->letterhead($organizationId, $branchId),
         'experiences'    => $experiences,
         'employee'       => $employee,
         'positionPeriod' => $positionPeriod,

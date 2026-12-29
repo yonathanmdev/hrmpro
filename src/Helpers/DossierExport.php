@@ -2,6 +2,7 @@
 
 namespace App\Helpers;
 
+use App\Models\Branch;
 use App\Models\EmployeeDossier;
 use App\Models\EmployeeSeparation;
 use App\Models\WarrantyModel;
@@ -117,12 +118,13 @@ final class DossierExport
     /** Include the actual generated wording in the combined Excel and PDF/print dossier. */
     public static function includeLetterText(array $sections, PDO $db): array
     {
+        $letterhead = self::letterhead($sections, $db);
         $groups = self::groupByEmployee($sections);
         $employees = array_column($sections['employees'], null, 'uuid');
         foreach ($sections['letters'] as &$letter) {
             $uuid = $letter['dossier_employee'];
             try {
-                $html = self::renderLetter($letter, $employees[$uuid], $groups[$uuid], $db, false, null);
+                $html = self::renderLetter($letter, $employees[$uuid], $groups[$uuid], $db, $letterhead);
                 $letter['letter_text'] = self::letterText($html, $letter['letter_kind']);
             } catch (Throwable $error) {
                 error_log('HRM dossier letter text: ' . $error->getMessage());
@@ -287,18 +289,24 @@ final class DossierExport
                 'public/plugins/fontawesome-free/css/all.min.css',
                 'public/plugins/fontawesome-free/webfonts/fa-solid-900.woff2',
                 'public/plugins/fontawesome-free/webfonts/fa-regular-400.woff2',
+                'public/js/letter-reference.js',
                 'public/js/employee-experience-letter.js',
                 'public/js/employee-benefits-letter.js',
                 'public/js/employee-warranty-letter.js',
                 'public/js/employee-dossier-print.js',
-                'public/images/OF-HRD-007-frame.png',
+                'public/css/letter-header.css',
             ];
+            $letterhead = self::letterhead($sections, $db);
+            $regional = ($letterhead['letter_header_style'] ?? '') === 'regional';
+            if ($regional) {
+                $assets[] = 'public/images/region-logo.png';
+            }
             foreach ($assets as $asset) {
                 if (is_file(self::ROOT . $asset)) {
                     $zip->addFile(self::ROOT . $asset, $asset);
                 }
             }
-            $logo = $_SESSION['user']['logo_url'] ?? '';
+            $logo = $letterhead['logo_url'] ?? $_SESSION['user']['logo_url'] ?? '';
             $logoPath = is_string($logo) ? self::resolveFile($logo, ['images']) : null;
             if ($logoPath) {
                 $zip->addFile($logoPath, 'public/images/institution-logo-' . basename($logoPath));
@@ -309,7 +317,7 @@ final class DossierExport
                 foreach ($personal['letters'] as $letter) {
                     $letterText = null;
                     try {
-                        $html = self::renderLetter($letter, $employee, $personal, $db, true, $logoPath);
+                        $html = self::renderLetter($letter, $employee, $personal, $db, $letterhead, true, $logoPath);
                         if (!$zip->addFromString($letter['archive_path'], $html)) {
                             throw new RuntimeException('Cannot add letter.');
                         }
@@ -391,7 +399,7 @@ final class DossierExport
         }
         foreach ($sections['letters'] as $letter) {
             if ($letter['letter_kind'] === $kind && $letter['record_id'] === $id) {
-                return self::renderLetter($letter, $sections['employees'][0], $sections, $db, false, null);
+                return self::renderLetter($letter, $sections['employees'][0], $sections, $db, self::letterhead($sections, $db));
             }
         }
         return null;
@@ -451,7 +459,14 @@ final class DossierExport
         return $text;
     }
 
-    private static function renderLetter(array $letter, array $employee, array $personal, PDO $db, bool $offline, ?string $logoPath): string
+    // EmployeeDossier snapshots are scoped to a single organization and branch.
+    private static function letterhead(array $sections, PDO $db): array
+    {
+        $employee = $sections['employees'][0] ?? null;
+        return $employee ? (new Branch($db))->letterhead($employee['organization_id'], $employee['branch_id']) : [];
+    }
+
+    private static function renderLetter(array $letter, array $employee, array $personal, PDO $db, array $letterhead, bool $offline = false, ?string $logoPath = null): string
     {
         $base = $_ENV['BASE_URL'];
         $session = $_SESSION;
@@ -462,20 +477,23 @@ final class DossierExport
         unset($_SESSION['success'], $_SESSION['error']);
         if ($offline && !$logoPath) {
             $_SESSION['user']['logo_url'] = '';
+            $letterhead['logo_url'] = '';
         }
         try {
             $organization = $employee['organization_id'];
             $branch = $employee['branch_id'];
             $id = $letter['record_id'];
             $html = match ($letter['letter_kind']) {
-                'experience' => self::experienceLetter($employee, $personal),
+                'experience' => self::experienceLetter($employee, $personal, $letterhead),
                 'benefit' => self::render('employee-benefits-letter', [
+                    'letterhead' => $letterhead,
                     'record' => array_column($personal['benefits'], null, 'id')[$id] + [
                         'branch_name' => $employee['branch_name'], 'organization_name' => $employee['organization_name'],
                     ],
                 ]),
-                'separation' => self::separationLetter(array_column($personal['separations'], null, 'id')[$id]),
+                'separation' => self::separationLetter(array_column($personal['separations'], null, 'id')[$id], $letterhead),
                 'warranty' => self::render('employee-warranty-letter', [
+                    'letterhead' => $letterhead,
                     'employee' => $employee,
                     'warranty' => (new WarrantyModel($db))->getWarrantyDetails($id, $organization, $branch, $employee['uuid'], true)
                         ?: throw new RuntimeException('Warranty letter unavailable.'),
@@ -496,16 +514,17 @@ final class DossierExport
         }
     }
 
-    private static function separationLetter(array $record): string
+    private static function separationLetter(array $record, array $letterhead): string
     {
         $record['form_details'] = json_decode($record['form_details'] ?? '', true) ?: [];
         return self::render('employee-separation-print', [
+            'letterhead' => $letterhead,
             'record' => $record, 'reasons' => EmployeeSeparation::REASONS, 'statuses' => EmployeeSeparation::STATUSES,
             'formatDate' => static fn (?string $value): string => WarrantyLetter::date($value) ?: '—',
         ]);
     }
 
-    private static function experienceLetter(array $employee, array $personal): string
+    private static function experienceLetter(array $employee, array $personal, array $letterhead): string
     {
         // Use the same effective record selection and template as the online experience letter.
         $experiences = array_values(array_filter($personal['experiences'], static fn (array $row): bool => (int) $row['is_deleted'] === 0));
@@ -513,6 +532,7 @@ final class DossierExport
         $studyLeaves = array_map(static fn (array $row): array => ['start_date' => $row['agreement_date'], 'end_date' => $row['end_date']],
             array_values(array_filter($personal['scholarships'], static fn (array $row): bool => (int) $row['is_deleted'] === 0)));
         return self::render('employee-experience-letter', [
+            'letterhead' => $letterhead,
             'employee' => $employee, 'experiences' => $experiences, 'studyLeaves' => $studyLeaves,
             'positionPeriod' => EmployeeSeparation::positionPeriodFromHistory($personal['separations'], (string) $employee['job_property_id']),
             'isPrint' => true,

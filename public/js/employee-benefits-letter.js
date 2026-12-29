@@ -22,11 +22,15 @@
         cancel.hidden = !enabled;
         instructions.hidden = !enabled;
         for (const field of fields) {
+            if (field.dataset.letterField === 'reference') continue;
             if (enabled) field.contentEditable = 'plaintext-only';
             else field.removeAttribute('contenteditable');
         }
     }
     edit.addEventListener('click', () => {
+        // Preserve a number typed before opening the full letter editor.
+        const reference = paper.querySelector('[data-letter-field="reference"]');
+        originals.set(reference, reference.textContent);
         setEditing(true);
         fields.find(field => field.dataset.letterField === 'subject').focus();
     });

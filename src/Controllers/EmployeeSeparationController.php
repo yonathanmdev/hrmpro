@@ -7,6 +7,7 @@ use App\Helpers\AuditHelper;
 use App\Helpers\AuthHelper;
 use App\Helpers\EthiopianDateHelper;
 use App\Models\Anual_rest_Model;
+use App\Models\Branch;
 use App\Models\EmployeeArchiveHistory;
 use App\Models\EmployeeSeparation;
 use App\Models\Position;
@@ -365,7 +366,8 @@ class EmployeeSeparationController extends BaseController
     {
         $record = $this->authorizedRequest($params);
         header('Cache-Control: private, no-store');
-        $this->renderPrintable('employee-separation-print', compact('record') + $this->viewLabels());
+        $letterhead = (new Branch($this->db))->letterhead($record['organization_id'], $record['branch_id']);
+        $this->renderPrintable('employee-separation-print', compact('record', 'letterhead') + $this->viewLabels());
     }
 
     // Check the current role and organization/branch before viewing a request.

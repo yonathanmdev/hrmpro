@@ -22,6 +22,8 @@ $editable = static function (string $key, string $label) use ($esc, $content): s
 <html lang="am">
 <head>
     <link rel="stylesheet" media="screen" href="<?= htmlspecialchars(rtrim($_ENV['BASE_URL'] ?? '', '/') . '/public/plugins/fontawesome-free/css/all.min.css', ENT_QUOTES, 'UTF-8') ?>">
+    <link rel="stylesheet" href="<?= htmlspecialchars($baseUrl . '/public/css/letter-header.css?v=3') ?>">
+    <script src="<?= htmlspecialchars($baseUrl . '/public/js/letter-reference.js') ?>" defer></script>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= $esc($content['subject']) ?></title>
@@ -38,13 +40,13 @@ $editable = static function (string $key, string $label) use ($esc, $content): s
         .notice { padding: 9px 14px; border-radius: 5px; background: #e1f1e7; color: #195136; font-size: 11pt; }
         .notice.error { background: #fce7e5; color: #912c2c; }
         #edit-instructions { background: #eaf3ff; color: #24496e; }
-        article { width: 210mm; max-width: 100%; min-height: 297mm; padding: 22mm 22mm 24mm; margin: 0 auto 28px; background: white; box-shadow: 0 6px 24px rgba(23, 52, 80, .12); }
-        .meta { text-align: right; font-size: 11pt; }
-        .meta p { margin: 0; }
-        .reference { min-width: 35mm; display: inline-block; border-bottom: 1px dotted #43576a; }
-        .recipient { margin: 16mm 0 8mm; font-weight: bold; }
+        article { width: 210mm; max-width: 100%; min-height: 297mm; padding: 14mm 18mm 18mm; margin: 0 auto 28px; background: white; box-shadow: 0 6px 24px rgba(23, 52, 80, .12); }
+        .print-header { margin-bottom: 4mm; }
+        .meta-row { font-size: 11pt; }
+        .meta-row p { margin: 0; }
+        .recipient { margin: 8mm 0 5mm; font-weight: bold; }
         .recipient p { margin: 0; }
-        h1 { margin: 10mm 0 9mm; font-size: 14pt; text-align: center; text-decoration: underline; }
+        h1 { margin: 6mm 0; font-size: 14pt; text-align: center; text-decoration: underline; }
         .paragraph { text-align: justify; margin: 0 0 5mm; overflow-wrap: anywhere; }
         .letter-editable { white-space: pre-wrap; overflow-wrap: anywhere; }
         .letter-editable[contenteditable] { outline: 1px dashed #82a4ce; background: #f1f7ff; border-radius: 2px; }
@@ -54,7 +56,7 @@ $editable = static function (string $key, string $label) use ($esc, $content): s
         .editing .fact { background: #f0f1f3; border-radius: 3px; }
         .closing { margin: 12mm 0 0 auto; width: 70mm; text-align: center; break-inside: avoid; }
         .closing p { margin: 0; }
-        @page { size: A4 portrait; margin: 22mm; }
+        @page { size: A4 portrait; margin: 14mm 18mm 18mm; }
         @media print {
             body { background: white; color: black; }
             article { width: auto; max-width: none; min-height: 0; padding: 0; margin: 0; box-shadow: none; }
@@ -62,12 +64,12 @@ $editable = static function (string $key, string $label) use ($esc, $content): s
             .letter-editable[contenteditable], .editing .fact { outline: none; background: transparent; }
             .letter-editable[contenteditable]:empty::before { content: none; }
         }
-        @media (max-width: 700px) {
+        @media screen and (max-width: 700px) {
             .tools, .notice { margin: 12px; }
             article { padding: 12mm 6mm; }
         }
     </style>
-    <script src="<?= $esc($baseUrl . '/public/js/employee-benefits-letter.js') ?>" defer></script>
+    <script src="<?= $esc($baseUrl . '/public/js/employee-benefits-letter.js?v=2') ?>" defer></script>
 </head>
 <body>
     <nav class="tools" aria-label="የደብዳቤ ተግባሮች">
@@ -97,9 +99,15 @@ $editable = static function (string $key, string $label) use ($esc, $content): s
             <input type="hidden" name="csrf_token" value="<?= $esc($csrfToken) ?>">
         </form>
     <?php endif; ?>
-    <article id="benefit-letter-paper">
-        <div class="meta">
-            <p>ቁጥር <span class="reference"><?= $editable('reference', 'የደብዳቤ ቁጥር') ?></span></p>
+    <article id="benefit-letter-paper" class="fluid-letter">
+        <?php
+        $letterTitle = 'የደመወዝ ማስተካከያ ደብዳቤ';
+        $documentNumber = ''; // No controlled form number has been assigned to benefits.
+        $pageNumber = '1';
+        require __DIR__ . '/partials/letter-header.php';
+        ?>
+        <div class="meta-row">
+            <p>ቁጥር: <span class="ref-number-field" data-letter-field="reference" contenteditable="plaintext-only" role="textbox" aria-label="የደብዳቤ ቁጥር" spellcheck="false" data-placeholder="_____/_____/___"><?= $esc($content['reference']) ?></span></p>
             <p>ቀን <?= $esc($date) ?> ዓ.ም.</p>
         </div>
         <div class="recipient">

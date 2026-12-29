@@ -8,6 +8,8 @@ document.addEventListener('DOMContentLoaded', function() {
     document.addEventListener('click', function(e) {
     const btn = e.target.closest('.edit-org');
     if (btn) {
+        editForm.reset();
+        editForm.elements.letter_header_style.value = btn.dataset.headerStyle || 'iso';
         const id          = btn.getAttribute('data-id');
         const branch_id   = btn.getAttribute('data-branch-id');
         const name        = btn.getAttribute('data-name');
@@ -58,7 +60,7 @@ document.addEventListener('DOMContentLoaded', function() {
             submitBtn.disabled  = true;
             submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> በማደስ ላይ...';
 
-            fetch(BASE_URL + '/?action=update-organization-process', {
+            fetch(this.action, {
                 method: 'POST',
                 body: formData,
                 credentials: 'same-origin',

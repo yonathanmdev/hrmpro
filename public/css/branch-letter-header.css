@@ -1,0 +1,16 @@
+@font-face {
+    font-family: "Abyssinica Admin";
+    src: url("../fonts/abyssinica-sil/AbyssinicaSIL-Regular.ttf") format("truetype");
+    font-display: swap;
+    unicode-range: U+1200-139F, U+2D80-2DDF, U+AB00-AB2F;
+}
+body {
+    font-family: "Abyssinica Admin", "Source Sans Pro", sans-serif;
+}
+.letter-header-choice label {
+    cursor: pointer;
+}
+.letter-header-choice label:has(input:checked) {
+    background-color: #edf5ff;
+    color: #174d86;
+}

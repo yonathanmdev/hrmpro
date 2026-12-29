@@ -5,6 +5,7 @@ namespace App\Controllers;
 
 use App\Helpers\AuditHelper;
 use App\Helpers\AuthHelper;
+use App\Models\Branch;
 use App\Models\EmployeeSalary;
 use DomainException;
 use PDOException;
@@ -174,6 +175,7 @@ final class EmployeeBenefitsController extends BaseController
             return;
         }
         $this->renderPrintable('employee-benefits-letter', [
+            'letterhead' => (new Branch($this->db))->letterhead($organization, $branch),
             'record' => $record, 'csrfToken' => $this->csrfToken(),
         ]);
     }

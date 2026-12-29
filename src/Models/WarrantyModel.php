@@ -143,15 +143,6 @@ class WarrantyModel
         return $stmt->fetch(PDO::FETCH_ASSOC);
     }
 
-    public function getBranch(string $organization, string $branch): array|false
-    {
-        $stmt = $this->db->prepare(
-            'SELECT name, alt_name, phone_number, postal_code, logo_url FROM branches WHERE organization_id = ? AND id = ?'
-        );
-        $stmt->execute([$organization, $branch]);
-        return $stmt->fetch(PDO::FETCH_ASSOC);
-    }
-
     // Save a supporting warranty or release document and update the corresponding record status.
     public function attachDocument(
         string $id,

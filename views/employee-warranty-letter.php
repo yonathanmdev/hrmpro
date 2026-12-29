@@ -7,7 +7,6 @@ $field = static fn ($value, string $blank): string => $escape(trim((string) $val
 $inlineField = static fn ($value, string $blank, string $after = ' '): string =>
     trim((string) $value) === '' ? $blank : ' ' . $escape($value) . $after;
 $baseUrl = rtrim($_ENV['BASE_URL'], '/');
-$frameUrl = $baseUrl . '/public/images/OF-HRD-007-frame.png';
 $fontUrl = $baseUrl . '/public/fonts/abyssinica-sil/AbyssinicaSIL-Regular.ttf';
 $employeeName = trim(implode(' ', array_filter([
     $employee['first_name'] ?? '', $employee['father_name'] ?? '', $employee['g_father_name'] ?? '',
@@ -21,9 +20,11 @@ $backUrl = $baseUrl . (($warranty['status'] ?? '') === 'active' ? '/employee-has
 <html lang="am">
 <head>
     <link rel="stylesheet" media="screen" href="<?= htmlspecialchars(rtrim($_ENV['BASE_URL'] ?? '', '/') . '/public/plugins/fontawesome-free/css/all.min.css', ENT_QUOTES, 'UTF-8') ?>">
+    <link rel="stylesheet" href="<?= htmlspecialchars($baseUrl . '/public/css/letter-header.css?v=3') ?>">
+    <script src="<?= htmlspecialchars($baseUrl . '/public/js/letter-reference.js') ?>" defer></script>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>ዋስትና ቅጽ · OF/HRD/007</title>
+    <title>የዋስትና ደብዳቤ</title>
     <style>
         @font-face {
             font-family: 'Warranty Ethiopic';
@@ -66,7 +67,9 @@ $backUrl = $baseUrl . (($warranty['status'] ?? '') === 'active' ? '/employee-has
         .warranty-tools .verification-note { color: #6f3812; }
         .warranty-preview { width: min(100%, 612pt); margin: 12px auto 30px; overflow-x: auto; }
         .warranty-paper {
-            position: relative;
+            display: flex;
+            flex-direction: column;
+            padding: 14pt 36pt 36pt;
             width: 612pt;
             height: 792pt;
             background: #fff;
@@ -75,36 +78,13 @@ $backUrl = $baseUrl . (($warranty['status'] ?? '') === 'active' ? '/employee-has
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
         }
-        .warranty-frame {
-            position: absolute;
-            inset: 0;
-            width: 100%;
-            height: 100%;
-        }
-        .warranty-reference, .warranty-date {
-            position: absolute;
-            z-index: 1;
-            font-weight: bold;
-            text-align: right;
-        }
-        .warranty-reference { top: 122.8pt; right: 36pt; }
-        .warranty-date { top: 144.8pt; right: 108pt; }
-        .reference-number {
-            display: inline-block;
-            min-width: 129pt;
-            max-width: 300pt;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-            vertical-align: bottom;
-        }
-        .reference-number:empty::before { content: attr(data-placeholder); }
+        .print-header { flex: none; margin-bottom: 7pt; }
+        .meta-row { flex: none; font-weight: bold; }
+        .warranty-issue-note { text-align: center; font: bold 10pt "Times New Roman", serif; }
         .warranty-letter-body {
-            position: absolute;
-            top: 192.4pt;
-            bottom: 82pt;
-            left: 36pt;
-            right: 36pt;
+            flex: 1;
+            min-height: 0;
+            margin: 26pt 0 30pt;
             overflow-wrap: anywhere;
         }
         .warranty-letter-flow { display: flow-root; }
@@ -123,7 +103,7 @@ $backUrl = $baseUrl . (($warranty['status'] ?? '') === 'active' ? '/employee-has
             .warranty-paper { break-inside: avoid; }
         }
     </style>
-    <script src="<?= $escape($baseUrl . '/public/js/employee-warranty-letter.js') ?>" defer></script>
+    <script src="<?= $escape($baseUrl . '/public/js/employee-warranty-letter.js?v=3') ?>" defer></script>
 </head>
 <body>
     <nav class="warranty-tools" aria-label="የዋስትና ደብዳቤ ተግባሮች">
@@ -136,11 +116,16 @@ $backUrl = $baseUrl . (($warranty['status'] ?? '') === 'active' ? '/employee-has
     </nav>
     <main class="warranty-preview">
         <article class="warranty-paper" aria-label="የዋስትና ደብዳቤ">
-            <img class="warranty-frame" src="<?= $escape($frameUrl) ?>"
-                 alt="አብክመ ሥራና ክህሎት ቢሮ, ANRS LABOR AND SKILL BUREAU. ዋስትና ቅጽ OF/HRD/007. Issue No. 1, Page 1 of 1. PLEASE MAKE SURE THAT THIS IS THE CORRECT ISSUE BEFORE USE.">
-            <div class="warranty-reference">ቁጥር:- <span class="reference-number" contenteditable="plaintext-only"
-                    spellcheck="false" aria-label="የደብዳቤ ቁጥር" data-placeholder="------------------------"></span></div>
-            <div class="warranty-date">ቀን፡- <?= $field($issueDate, '---------------') ?>ዓ/ም</div>
+            <?php
+            $letterTitle = 'ዋስትና ቅጽ';
+            $documentNumber = 'OF/HRD/007';
+            $pageNumber = 'Page 1 of 1';
+            require __DIR__ . '/partials/letter-header.php';
+            ?>
+            <div class="meta-row">
+                <span>ቁጥር: <span class="ref-number-field reference-number" contenteditable="plaintext-only" role="textbox" aria-label="የደብዳቤ ቁጥር" spellcheck="false" data-placeholder="_____/_____/___"></span></span>
+                <span>ቀን፡- <?= $field($issueDate, '---------------') ?>ዓ/ም</span>
+            </div>
             <div class="warranty-letter-body">
                 <div class="warranty-letter-flow">
                     <p class="warranty-recipient">ለ<?= $field($warranty['to_whom'] ?? '', '------------------------------------------------') ?></p>
@@ -151,6 +136,9 @@ $backUrl = $baseUrl . (($warranty['status'] ?? '') === 'active' ? '/employee-has
                     <p class="warranty-closing">ከሠላምታ ጋር//</p>
                 </div>
             </div>
+            <?php if (!$regional): ?>
+                <footer class="warranty-issue-note">PLEASE MAKE SURE THAT THIS IS THE CORRECT ISSUE BEFORE USE</footer>
+            <?php endif; ?>
         </article>
     </main>
 </body>

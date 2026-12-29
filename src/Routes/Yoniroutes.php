@@ -23,6 +23,7 @@ return [
     'register-organization'         => ['OrgController', 'showRegisterForm', true],
     'register-organization-process' => ['OrgController', 'handleRegistration', true],
     'update-organization-process'   => ['OrgController', 'handleEditOrganization', true],
+    'update-letter-header'          => ['OrgController', 'updateLetterHeader', true],
     'delete-organization-process'   => ['OrgController', 'delete', true],
     'organization-deleted-lists'         => ['OrgController', 'showDeletedLists', true],
     'restore-organization'   => ['OrgController', 'restore', true],

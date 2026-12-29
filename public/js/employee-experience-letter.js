@@ -128,7 +128,8 @@
         }
 
         sheets.forEach(({ page }, index) => {
-            page.querySelector('[data-letter-page-number]').textContent = `Page ${index + 1} of ${sheets.length}`;
+            const headerNumber = page.querySelector('[data-letter-page-number]');
+            if (headerNumber) headerNumber.textContent = `Page ${index + 1} of ${sheets.length}`;
             page.querySelector('[data-letter-footer-number]').textContent = `ገጽ ${index + 1} / ${sheets.length}`;
         });
         return sheets;
